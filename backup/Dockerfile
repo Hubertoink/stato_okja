@@ -2,7 +2,7 @@ FROM postgres:16-alpine3.24 AS postgres-client
 
 # Backups need PostgreSQL clients, not the database server and its extensions.
 # Keep both stages on the same Alpine release for musl/library compatibility.
-FROM alpine:3.24 AS runner
+FROM alpine:3.25 AS runner
 
 # Refresh security fixes independently of the upstream PostgreSQL image rebuild.
 RUN apk upgrade --no-cache

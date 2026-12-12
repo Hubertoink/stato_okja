@@ -1,3 +1,4 @@
+import { trimFilenameSeparators } from '../common/filename';
 import { BadRequestException, Body, Controller, Get, NotFoundException, Param, Post, Req, Res, StreamableFile, UseGuards, UseInterceptors, UploadedFile } from '@nestjs/common';
 import { ApiConsumes, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { Throttle } from '@nestjs/throttler';
@@ -39,9 +40,7 @@ type UploadRequest = {
 
 function sanitizeBaseName(originalName: string) {
   const name = (originalName || 'file').toLowerCase().replace(/[^a-z0-9_.-]+/g, '-');
-  const parts = name.split('.');
-  const base = parts.join('.') || 'file';
-  return base.replace(/^-+/, '').replace(/-+$/, '') || 'file';
+  return trimFilenameSeparators(name) || 'file';
 }
 
 function makeFilename(originalName: string, ext: string) {

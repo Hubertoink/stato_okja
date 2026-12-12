@@ -354,13 +354,8 @@ function normalizeText(value) {
 }
 
 function decodeBasicHtml(value) {
-  return value
-    .replace(/&quot;/g, '"')
-    .replace(/&#39;/g, "'")
-    .replace(/&apos;/g, "'")
-    .replace(/&amp;/g, '&')
-    .replace(/&lt;/g, '<')
-    .replace(/&gt;/g, '>');
+  const entities = { quot: '"', '#39': "'", apos: "'", amp: '&', lt: '<', gt: '>' };
+  return value.replace(/&(quot|#39|apos|amp|lt|gt);/g, (_, key) => entities[key]);
 }
 
 function escapeRegExp(value) {

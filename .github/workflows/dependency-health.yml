@@ -1,0 +1,61 @@
+name: Dependency health
+
+on:
+  schedule:
+    - cron: '17 7 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  audit:
+    name: Audit ${{ matrix.directory }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        directory: ['.', desktop]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: 24.22.3
+      - name: Check locked packages including overrides
+        working-directory: ${{ matrix.directory }}
+        run: npm audit --package-lock-only --ignore-scripts --audit-level=high
+
+  dependabot:
+    name: Dependabot update failures
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Report recent Dependabot failures
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          workflow=$(gh api --paginate "repos/$GITHUB_REPOSITORY/actions/workflows" --jq '.workflows[] | select(.path == "dynamic/dependabot/dependabot-updates") | .id')
+          test -n "$workflow"
+          # Include long-running jobs and overlap delayed schedule starts.
+          since=$(date -u -d '7 days ago' +%FT%TZ)
+          cutoff=$(date -u -d '36 hours ago' +%FT%TZ)
+          # Historical failures before this monitor existed are outside its reporting window.
+          created=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/dependency-health.yml" --jq .created_at)
+          created=$(date -u -d "$created" +%FT%TZ)
+          if [[ "$created" > "$since" ]]; then since="$created"; fi
+          gh api --paginate --method GET "repos/$GITHUB_REPOSITORY/actions/workflows/$workflow/runs" \
+            -f created=">=$since" -f per_page=100 --jq '.workflow_runs[]' |
+            jq -r --arg cutoff "$cutoff" 'select(.updated_at >= $cutoff and (.conclusion == "failure" or .conclusion == "timed_out")) | .id' > failures
+          if [[ -s failures ]]; then
+            echo "## Failed Dependabot updates" >> "$GITHUB_STEP_SUMMARY"
+            while read -r id; do
+              echo "- [Run $id]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$id)" >> "$GITHUB_STEP_SUMMARY"
+            done < failures
+            echo "::error::Dependabot could not complete one or more updates. See the run summary."
+            exit 1
+          fi

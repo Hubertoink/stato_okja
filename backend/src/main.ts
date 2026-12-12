@@ -45,7 +45,14 @@ async function bootstrap() {
 
   app.use(
     helmet({
-      contentSecurityPolicy: false,
+      contentSecurityPolicy: {
+        directives: {
+          // Local HTTP installations and Swagger must not be forced onto HTTPS.
+          upgradeInsecureRequests: null,
+          frameAncestors: ["'none'"],
+          formAction: ["'self'"],
+        },
+      },
       crossOriginEmbedderPolicy: false,
       crossOriginResourcePolicy: { policy: 'cross-origin' },
     }),

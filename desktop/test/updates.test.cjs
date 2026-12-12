@@ -71,7 +71,7 @@ test('default discovery uses the updater Chromium session with an abort deadline
   let calls = 0;
   f.updater.netSession = { async fetch(url, options) {
     calls += 1;
-    assert.match(url, /^https:\/\/api.github.com\/repos\/Hubertoink\/stato_okja\/releases\?/);
+    assert.match(url, /^https:\/\/api\.github\.com\/repos\/Hubertoink\/stato_okja\/releases\?/);
     assert.ok(options.signal instanceof AbortSignal);
     assert.equal(options.signal.aborted, false);
     return { ok: true, json: async () => [release('1.17.0')] };

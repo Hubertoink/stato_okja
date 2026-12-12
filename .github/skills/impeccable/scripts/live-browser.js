@@ -6376,7 +6376,7 @@
     let out = String(prop || '').trim().replace(/^["']|["']$/g, '');
     if (!out) return '';
     if (out.startsWith('--')) return out;
-    return out.replace(/[A-Z]/g, (ch) => '-' + ch.toLowerCase()).replace(/^-ms-/, '-ms-');
+    return out.replace(/[A-Z]/g, (ch) => '-' + ch.toLowerCase());
   }
 
   function buildSvelteExpressionTextMap(sourceOriginal, liveOriginal) {
@@ -7720,13 +7720,26 @@
   // Screenshot capture + upload
   //
 
+  const assetHashes = window.__IMPECCABLE_ASSETS__;
+  function localHelperScript(file) {
+    const integrity = assetHashes?.[file];
+    if (!integrity) throw new Error('Missing integrity metadata for local script');
+    const script = document.createElement('script');
+    const url = new URL('/' + file, 'http://localhost:' + PORT);
+    url.searchParams.set('token', TOKEN);
+    script.integrity = integrity;
+    script.crossOrigin = 'anonymous';
+    script.referrerPolicy = 'no-referrer';
+    script.src = url.href;
+    return script;
+  }
+
   let msLoadPromise = null;
   function loadModernScreenshot() {
     if (window.modernScreenshot) return Promise.resolve(window.modernScreenshot);
     if (msLoadPromise) return msLoadPromise;
     msLoadPromise = new Promise((resolve, reject) => {
-      const s = document.createElement('script');
-      s.src = 'http://localhost:' + PORT + '/modern-screenshot.js';
+      const s = localHelperScript('modern-screenshot.js');
       s.onload = () => resolve(window.modernScreenshot);
       s.onerror = () => { msLoadPromise = null; reject(new Error('modern-screenshot failed to load')); };
       uiAppendStyle(s);
@@ -11220,8 +11233,8 @@ void main() {
   function loadDetectScript() {
     if (detectScriptLoaded) return;
     detectScriptLoaded = true;
-    const s = document.createElement('script');
-    s.src = 'http://localhost:' + PORT + '/detect.js';
+    const s = localHelperScript('detect.js');
+    s.onerror = () => { detectScriptLoaded = false; };
     s.dataset.impeccableExtension = 'true';
     document.head.appendChild(s);
   }

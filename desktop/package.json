@@ -70,7 +70,7 @@
     }
   },
   "overrides": {
-    "minimatch@>=7 <11.0.1": "11.0.1"
+    "minimatch@>=7 <11.0.10": "11.0.10"
   },
   "dependencies": {
     "electron-updater": "6.8.11"

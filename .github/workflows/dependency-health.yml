@@ -46,6 +46,7 @@ jobs:
           cutoff=$(date -u -d '36 hours ago' +%FT%TZ)
           # Historical failures before this monitor existed are outside its reporting window.
           created=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/dependency-health.yml" --jq .created_at)
+          created=$(date -u -d "$created" +%FT%TZ)
           if [[ "$created" > "$since" ]]; then since="$created"; fi
           gh api --paginate --method GET "repos/$GITHUB_REPOSITORY/actions/workflows/$workflow/runs" \
             -f created=">=$since" -f per_page=100 --jq '.workflow_runs[]' |

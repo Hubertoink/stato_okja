@@ -9,20 +9,73 @@ updates:
       timezone: Europe/Berlin
     open-pull-requests-limit: 5
     groups:
+      security-nestjs:
+        applies-to: security-updates
+        patterns: ["@nestjs/*"]
+        update-types: [minor, patch]
+      security-backend:
+        applies-to: security-updates
+        patterns:
+          - "archiver"
+          - "bcryptjs"
+          - "body-parser"
+          - "class-transformer"
+          - "class-validator"
+          - "dotenv"
+          - "express"
+          - "helmet"
+          - "jszip"
+          - "multer"
+          - "nodemailer"
+          - "passport"
+          - "passport-jwt"
+          - "pg"
+          - "pg-query-stream"
+          - "qs"
+          - "reflect-metadata"
+          - "rxjs"
+          - "sharp"
+          - "sql.js"
+          - "typeorm"
+          - "yaml"
+        update-types: [minor, patch]
+      security-frontend:
+        applies-to: security-updates
+        patterns:
+          - "@fontsource/inter"
+          - "@tanstack/query-sync-storage-persister"
+          - "@tanstack/react-query"
+          - "@tanstack/react-query-persist-client"
+          - "@types/qrcode"
+          - "@xyflow/react"
+          - "axios"
+          - "dompurify"
+          - "elkjs"
+          - "form-data"
+          - "html2canvas"
+          - "i18next"
+          - "jspdf"
+          - "lucide-react"
+          - "qrcode"
+          - "react"
+          - "react-dom"
+          - "react-i18next"
+          - "react-router-dom"
+          - "react-simple-wysiwyg"
+          - "recharts"
+          - "xlsx-js-style"
+        update-types: [minor, patch]
+      security-tools:
+        applies-to: security-updates
+        dependency-type: development
+        patterns: ["*"]
+        update-types: [minor, patch]
       # Framework, adapters, testing and CLI must be reviewed together.
       nestjs:
         patterns: ["@nestjs/*"]
+        update-types: [minor, patch]
       backend-runtime:
         patterns:
-          - "@nestjs/common"
-          - "@nestjs/config"
-          - "@nestjs/core"
-          - "@nestjs/jwt"
-          - "@nestjs/passport"
-          - "@nestjs/platform-express"
-          - "@nestjs/swagger"
-          - "@nestjs/throttler"
-          - "@nestjs/typeorm"
           - "archiver"
           - "bcryptjs"
           - "body-parser"
@@ -108,6 +161,10 @@ updates:
       timezone: Europe/Berlin
     open-pull-requests-limit: 5
     groups:
+      security-desktop:
+        applies-to: security-updates
+        patterns: ["*"]
+        update-types: [minor, patch]
       desktop-minor-and-patch:
         patterns: ["*"]
         update-types: [minor, patch]
@@ -123,6 +180,7 @@ updates:
       github-actions:
         patterns:
           - "*"
+        update-types: [minor, patch]
 
   - package-ecosystem: docker
     directory: /backend
@@ -140,6 +198,7 @@ updates:
       backend-docker-images:
         patterns:
           - "*"
+        update-types: [minor, patch]
 
   - package-ecosystem: docker
     directory: /frontend
@@ -157,6 +216,7 @@ updates:
       frontend-docker-images:
         patterns:
           - "*"
+        update-types: [minor, patch]
 
   - package-ecosystem: docker
     directory: /backup
@@ -165,6 +225,10 @@ updates:
       day: monday
       time: "07:30"
       timezone: Europe/Berlin
+    groups:
+      backup-images:
+        patterns: ["postgres", "alpine"]
+        update-types: [minor, patch]
     ignore:
       # PostgreSQL major upgrades require a separate compatibility review.
       - dependency-name: postgres

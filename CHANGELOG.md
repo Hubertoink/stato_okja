@@ -9,6 +9,20 @@ und dieses Projekt hält sich an [Semantic Versioning](https://semver.org/lang/d
 
 ## [Unreleased]
 
+## [1.26.3] - 2026-12-12
+
+### Sicherheit und Wartung
+
+- Aktualisiert die Bibliotheken für Projektbeschreibungen, Datenexporte und den Bau der Web- und Windows-Anwendung.
+- Aktualisiert NestJS, TypeORM, die Frontend-Bibliotheken und Electron auf 45.4.1.
+- Das Backup-Image verwendet Alpine 3.25 für den PostgreSQL-16-Client und die Laufzeitumgebung.
+- CodeQL prüft den Anwendungscode und die GitHub-Workflows. Die Tests für die Mandantenauswahl und den Passwortdialog warten auf die Anzeige der benötigten Daten.
+
+### Hinweise zum Update
+
+- Für den Wechsel von 1.26.2 sind keine zusätzlichen Datenbankmigrationen oder Konfigurationsänderungen erforderlich.
+- Vor dem Update Datenbank und Uploads sichern. Backend, Frontend und Backup gemeinsam aktualisieren. Für Windows steht ein eigener Installer bereit.
+
 ## [1.26.2] - 2026-11-23
 
 ### Windows Desktop

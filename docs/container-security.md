@@ -143,3 +143,20 @@ A Trixie comparison still had 202 findings, including
 vendor/package-based and do not substitute for compatibility tests or prove that
 every reported CVE is reachable from StatO. Existing Bookworm deployments need
 an updated image; source changes alone do not remediate installed containers.
+## 2026-12-12 dependency update
+
+- Root and Desktop use minimatch 11.0.10 for consumers of versions 7 through
+  11.0.9. Consumers of versions 3 and 5 retain their original major.
+  The root build and Desktop use glob 14.0.6.
+- The standalone Windows build uses NSIS. Its local npm configuration skips
+  automatic peer installation to avoid the unused Squirrel installer and
+  its temp/rimraf/glob 7 chain. This applies to every peer in Desktop.
+  Review peers when updating Desktop dependencies. Remove the setting when
+  app-builder-lib makes Squirrel optional or no longer pulls in legacy glob.
+- The Desktop overrides select ASAR 4.3.4 and tar 8.1.7 for build tools
+  still requesting ASAR 3 and tar 7. Check the real NSIS build and updater
+  smoke suite after changing these overrides. Retire them once upstream
+  dependencies include the fixes.
+- Check both lockfiles with `npm audit` and `npm audit --prefix desktop`.
+  CodeQL checks JavaScript, TypeScript and Actions on pull requests, pushes
+  to main and dev, and weekly. Trivy remains the image publication gate.

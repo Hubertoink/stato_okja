@@ -2,8 +2,8 @@ StatO Desktop für Windows verbindet sich mit einer bestehenden StatO-Installati
 
 ### Neu in __VERSION__
 
-- Die Serverauswahl und die Dialoge „Server wechseln“ und „Desktop-Updates“ übernehmen die getönte Kopfzeile mit Titel in der Akzentfarbe und die neutrale Fußzeile der App.
-- In beiden Dialogen hebt sich das Schließen-Symbol beim Überfahren mit der Maus rot ab. Die Farben folgen dem aktiven Theme. Bei Tastaturbedienung bleibt der Fokus sichtbar.
+- StatO Desktop verwendet Electron 45.4.1.
+- Die Werkzeuge zum Erstellen des Windows-Installers enthalten aktualisierte Bibliotheken für Archive und Dateipfade.
 
 ### Installation und einmaliger Umstieg
 

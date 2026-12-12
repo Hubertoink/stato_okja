@@ -669,37 +669,23 @@ function hasVariantWrapperAttr(line, id) {
  *   - Multi-line `<style>\n…\n</style>` blocks
  */
 function stripStyleAndJoin(lines, block) {
+  const text = lines.slice(block.start, block.end + 1).join('\n');
   const out = [];
+  let cursor = 0;
   let inStyle = false;
-  for (let i = block.start; i <= block.end; i++) {
-    let line = lines[i];
-
-    if (!inStyle) {
-      // Strip any complete <style> elements on this line (self-closed or
-      // same-line-closed), including their body content.
-      line = line
-        .replace(/<style\b[^>]*>[\s\S]*?<\/style\s*>/g, ' ')
-        .replace(/<style\b[^>]*\/\s*>/g, ' ');
-
-      // If a <style> opener remains (multi-line body starts here), strip from
-      // the opener to end-of-line and flip into skip mode.
-      const openerIdx = line.search(/<style\b/);
-      if (openerIdx !== -1) {
-        line = line.slice(0, openerIdx);
-        inStyle = true;
-      }
-      out.push(line);
-    } else {
-      // In multi-line style body; drop everything until we see </style>.
-      const closeIdx = line.search(/<\/style\s*>/);
-      if (closeIdx !== -1) {
-        inStyle = false;
-        out.push(line.slice(closeIdx).replace(/<\/style\s*>/, ''));
-      }
-      // else: skip line entirely
-    }
+  // Walk the original source once. Preserve adjacent text even inside <pre>.
+  for (const tag of text.matchAll(/<\/?style\b[^>]*>/gi)) {
+    const closing = tag[0].startsWith('</');
+    if (closing !== inStyle) continue;
+    if (!inStyle) out.push(text.slice(cursor, tag.index));
+    cursor = tag.index + tag[0].length;
+    inStyle = !closing && !/\/\s*>$/.test(tag[0]);
   }
-  return out.join('\n');
+  if (!inStyle) out.push(text.slice(cursor));
+  const result = out.join('');
+  // A malformed wrapper must not assemble a new style tag across a cut.
+  if (/<style\b/i.test(result)) throw new Error('Invalid style boundary in variant');
+  return result;
 }
 
 /**

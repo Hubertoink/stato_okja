@@ -18,6 +18,8 @@ test('workflows and composite builds use pinned external actions', () => {
   const docker = config('workflows/docker-images.yml');
   assert.deepEqual(docker.permissions, { contents: 'read' });
   assert.equal(docker.jobs['pr-images'].permissions, undefined);
+  const sbom = docker.jobs['security-scan'].steps.find(step => step.uses?.startsWith('anchore/sbom-action@'));
+  assert.equal(sbom.with['upload-release-assets'], false);
   assert.equal(docker.jobs['security-scan'].permissions['security-events'], 'write');
   assert.equal(docker.jobs['github-release'].permissions.contents, 'write');
 });
@@ -45,6 +47,8 @@ test('local design tools distinguish ignored files and literal variant markers',
   const block = { start: 0, end: 0 };
   assert.deepEqual(extractVariant(lines, block, 2), ['<b>Two</b>']);
   assert.equal(extractVariant(lines, block, '2.'), null);
+  const inline = ['<div data-impeccable-variant="2"><pre>A<style>.x{}</style>B<style />C<style>', 'p{}', '</style>D</pre></div>'];
+  assert.deepEqual(extractVariant(inline, { start: 0, end: 2 }, 2), ['<pre>ABCD</pre>']);
   const page = parseSvelteComponentFile('<script>let n = 1;</script\t\n data-end><p>{n}</p><style>p{}</style >');
   assert.equal(page.markup, '<p>{n}</p>');
   assert.deepEqual(page.cssLines, ['p{}']);

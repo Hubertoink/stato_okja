@@ -28,7 +28,7 @@
     "elkjs": "0.12.2",
     "form-data": "^4.0.6",
     "html2canvas": "^1.4.1",
-    "i18next": "^26.5.11",
+    "i18next": "^27.2.11",
     "jspdf": "^4.2.1",
     "lucide-react": "^1.81.0",
     "qrcode": "^1.5.4",

@@ -2,8 +2,8 @@ StatO Desktop für Windows verbindet sich mit einer bestehenden StatO-Installati
 
 ### Neu in __VERSION__
 
-- „Desktop-Updates“ zeigt den aktuellen Status, die installierte Version und den letzten Prüfzeitpunkt kompakt an. Prüfen, Herunterladen oder Installieren erscheint als eigene Aktion am unteren Dialogrand.
-- Mit einem StatO-Server ab 1.26.1 bleiben die Bedienelemente in Projekt- und Upload-Dialogen beim Scrollen sichtbar. Start- und Endzeit lassen sich über das Uhrsymbol auswählen.
+- StatO Desktop verwendet Electron 45.4.1.
+- Die Werkzeuge zum Erstellen des Windows-Installers enthalten aktualisierte Bibliotheken für Archive und Dateipfade.
 
 ### Installation und einmaliger Umstieg
 

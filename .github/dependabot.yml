@@ -65,6 +65,12 @@ updates:
           - "recharts"
           - "xlsx-js-style"
         update-types: [minor, patch]
+      # Transitive production packages can be shared by both workspaces.
+      security-shared-runtime:
+        applies-to: security-updates
+        dependency-type: production
+        patterns: ["*"]
+        update-types: [minor, patch]
       security-tools:
         applies-to: security-updates
         dependency-type: development

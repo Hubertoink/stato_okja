@@ -45,7 +45,7 @@ test('local design tools distinguish ignored files and literal variant markers',
   const block = { start: 0, end: 0 };
   assert.deepEqual(extractVariant(lines, block, 2), ['<b>Two</b>']);
   assert.equal(extractVariant(lines, block, '2.'), null);
-  const page = parseSvelteComponentFile('<script>let n = 1;</script ><p>{n}</p><style>p{}</style >');
+  const page = parseSvelteComponentFile('<script>let n = 1;</script\t\n data-end><p>{n}</p><style>p{}</style >');
   assert.equal(page.markup, '<p>{n}</p>');
   assert.deepEqual(page.cssLines, ['p{}']);
 });

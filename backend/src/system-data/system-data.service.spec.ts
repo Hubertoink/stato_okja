@@ -341,6 +341,7 @@ describe('SystemDataService', () => {
 
     const result = await service.inspectImportArchive(actor, 'C:/temp/backup.zip', 'backup.zip');
 
+    expect(uploadStore.removeImportFile).toHaveBeenCalledWith('C:/temp/backup.zip');
     expect(result.filename).toBe('backup.zip');
     expect(result.totals.databaseRows).toBe(3);
     expect(result.confirmationText).toBe('BACKUP IMPORTIEREN');

@@ -34,19 +34,22 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - name: Report failed update runs from the last day
+      - name: Report recent Dependabot failures
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           workflow=$(gh api --paginate "repos/$GITHUB_REPOSITORY/actions/workflows" --jq '.workflows[] | select(.path == "dynamic/dependabot/dependabot-updates") | .id')
           test -n "$workflow"
-          since=$(date -u -d '24 hours ago' +%FT%TZ)
+          # Include long-running jobs and overlap delayed schedule starts.
+          since=$(date -u -d '7 days ago' +%FT%TZ)
+          cutoff=$(date -u -d '36 hours ago' +%FT%TZ)
           # Historical failures before this monitor existed are outside its reporting window.
           created=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/dependency-health.yml" --jq .created_at)
           if [[ "$created" > "$since" ]]; then since="$created"; fi
           gh api --paginate --method GET "repos/$GITHUB_REPOSITORY/actions/workflows/$workflow/runs" \
-            -f created=">=$since" -f per_page=100 --jq '.workflow_runs[] | select(.conclusion == "failure" or .conclusion == "timed_out") | .id' > failures
+            -f created=">=$since" -f per_page=100 --jq '.workflow_runs[]' |
+            jq -r --arg cutoff "$cutoff" 'select(.updated_at >= $cutoff and (.conclusion == "failure" or .conclusion == "timed_out")) | .id' > failures
           if [[ -s failures ]]; then
             echo "## Failed Dependabot updates" >> "$GITHUB_STEP_SUMMARY"
             while read -r id; do

@@ -19,7 +19,7 @@ import type { Response } from 'express';
 import { diskStorage } from 'multer';
 import { mkdirSync } from 'fs';
 import { randomBytes } from 'node:crypto';
-import { extname, join } from 'path';
+import { basename, extname, join } from 'path';
 import { JwtAuthGuard } from '../auth/jwt.guard';
 import { Roles } from '../auth/roles.decorator';
 import { RolesGuard } from '../auth/roles.guard';
@@ -30,10 +30,10 @@ const systemDataImportTempDir = join(process.cwd(), '.tmp', 'system-data-imports
 
 // Only Multer's server-generated staging name may select a file for reading or cleanup.
 function importArchivePath(filename: string) {
-  if (!/^system-data-import-[a-f0-9]{48}\.zip$/.test(filename)) {
+  if (typeof filename !== 'string' || !/^system-data-import-[a-f0-9]{48}\.zip$/.test(filename)) {
     throw new BadRequestException('Ungültiger Importdateiname.');
   }
-  return join(systemDataImportTempDir, filename);
+  return join(systemDataImportTempDir, basename(filename));
 }
 
 const systemDataImportUploadOptions = {

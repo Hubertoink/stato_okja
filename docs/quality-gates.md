@@ -47,7 +47,7 @@ Mergen bleibt deaktiviert.
 
 Der Workflow `Dependency health` führt täglich um 07:17 UTC und auf manuellen Aufruf
 `npm audit` für beide Lockfiles aus. Ab „High“ schlägt der jeweilige Job fehl. Die
-Zusammenfassung verlinkt fehlgeschlagene Dependabot-Läufe der vergangenen 24 Stunden.
+Zusammenfassung verlinkt fehlgeschlagene Dependabot-Läufe der vergangenen 36 Stunden. Das Zeitfenster überlappt, damit auch später abgeschlossene Läufe erfasst werden.
 Bei Konflikten die Versionsvorgaben im betroffenen Paket und die Overrides prüfen, das
 Lockfile aktualisieren und die zugehörigen Tests ausführen. Die Überwachung blockiert
 keine unabhängigen Pull Requests.

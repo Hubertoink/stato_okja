@@ -18,6 +18,7 @@ import { FileInterceptor } from '@nestjs/platform-express';
 import type { Response } from 'express';
 import { diskStorage } from 'multer';
 import { mkdirSync } from 'fs';
+import { randomBytes } from 'node:crypto';
 import { extname, join } from 'path';
 import { JwtAuthGuard } from '../auth/jwt.guard';
 import { Roles } from '../auth/roles.decorator';
@@ -27,16 +28,22 @@ import { ConfirmSystemDataOperationDto, DatabaseExplorerRowsQueryDto, DeleteSyst
 
 const systemDataImportTempDir = join(process.cwd(), '.tmp', 'system-data-imports');
 
+// Only Multer's server-generated staging name may select a file for reading or cleanup.
+function importArchivePath(filename: string) {
+  if (!/^system-data-import-[a-f0-9]{48}\.zip$/.test(filename)) {
+    throw new BadRequestException('Ungültiger Importdateiname.');
+  }
+  return join(systemDataImportTempDir, filename);
+}
+
 const systemDataImportUploadOptions = {
   storage: diskStorage({
     destination: (_req, _file, callback) => {
       mkdirSync(systemDataImportTempDir, { recursive: true });
       callback(null, systemDataImportTempDir);
     },
-    filename: (_req, file, callback) => {
-      const suffix = `${Date.now()}-${Math.round(Math.random() * 1_000_000_000)}`;
-      const extension = extname(file.originalname || '').toLowerCase() || '.zip';
-      callback(null, `system-data-import-${suffix}${extension}`);
+    filename: (_req, _file, callback) => {
+      callback(null, 'system-data-import-' + randomBytes(24).toString('hex') + '.zip');
     },
   }),
   limits: { fileSize: 1024 * 1024 * 1024 },
@@ -96,10 +103,10 @@ export class SystemDataController {
     @Req() req: { user: SystemDataActor },
     @UploadedFile() file?: Express.Multer.File,
   ) {
-    if (!file?.path) {
+    if (!file?.filename) {
       throw new BadRequestException('ZIP-Datei ist erforderlich.');
     }
-    return this.systemDataService.inspectImportArchive(req.user, file.path, file.originalname);
+    return this.systemDataService.inspectImportArchive(req.user, importArchivePath(file.filename), file.originalname);
   }
 
   @Get('export')
@@ -126,10 +133,10 @@ export class SystemDataController {
     @UploadedFile() file: Express.Multer.File | undefined,
     @Body() body: ConfirmSystemDataOperationDto,
   ) {
-    if (!file?.path) {
+    if (!file?.filename) {
       throw new BadRequestException('ZIP-Datei ist erforderlich.');
     }
-    return this.systemDataService.importAllData(req.user, file.path, {
+    return this.systemDataService.importAllData(req.user, importArchivePath(file.filename), {
       originalFilename: file.originalname,
       password: String(body?.password || ''),
       confirmationText: String(body?.confirmationText || ''),

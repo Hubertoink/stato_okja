@@ -1,7 +1,7 @@
 import { activityYearExpression } from '../common/activity-year-expression';
 import { Contributor } from '../contributors/contributor.entity';
 import { aggregateTeamStatistics } from './team-statistics';
-import { Injectable } from '@nestjs/common';
+import { BadRequestException, Injectable } from '@nestjs/common';
 import { InjectDataSource, InjectRepository } from '@nestjs/typeorm';
 import { DataSource, In, Repository, SelectQueryBuilder } from 'typeorm';
 import { Activity } from '../activities/entities/activity.entity';
@@ -300,6 +300,9 @@ export class StatsService {
   }
 
   private getInclusiveWeekSpan(from?: string, to?: string): number {
+    if ((from !== undefined && typeof from !== 'string') || (to !== undefined && typeof to !== 'string')) {
+      throw new BadRequestException('Bitte pro Datumsgrenze nur einen Wert angeben.');
+    }
     if (!from || !to) return 1;
     const start = new Date(`${from.slice(0, 10)}T00:00:00Z`);
     const end = new Date(`${to.slice(0, 10)}T00:00:00Z`);
@@ -635,6 +638,7 @@ export class StatsService {
   }
 
   async calculateCustomKpi(scope: CustomKpiCalculationScope): Promise<CustomKpiCalculationResult> {
+    const weekSpan = this.getInclusiveWeekSpan(scope.from, scope.to);
     const summary = await this.getSummary(
       scope.from,
       scope.to,
@@ -647,7 +651,6 @@ export class StatsService {
       scope.closureState,
     );
     const durationHours = summary.totalDurationMinutes / 60;
-    const weekSpan = this.getInclusiveWeekSpan(scope.from, scope.to);
 
     switch (scope.metric) {
       case 'activity_count':

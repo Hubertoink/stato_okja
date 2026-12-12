@@ -336,6 +336,7 @@ describe('SystemDataService', () => {
       ],
       uploads: [],
     });
+    jest.spyOn(uploadStore, 'removeImportFile').mockResolvedValue(undefined);
     jest.spyOn(uploadStore, 'removePath').mockResolvedValue(undefined);
 
     const result = await service.inspectImportArchive(actor, 'C:/temp/backup.zip', 'backup.zip');
@@ -420,6 +421,7 @@ describe('SystemDataService', () => {
       backupRoot: '/tmp/restore-uploads-backup',
       uploadsRoot: 'C:/uploads',
     });
+    jest.spyOn(uploadStore, 'removeImportFile').mockResolvedValue(undefined);
     jest.spyOn(uploadStore, 'removePath').mockResolvedValue(undefined);
     jest.spyOn(uploadStore, 'restorePreviousUploads').mockResolvedValue(undefined);
 
@@ -479,6 +481,7 @@ describe('SystemDataService', () => {
       files: [], fileCount: 0, totalBytes: 0, ...scan,
     });
     jest.spyOn(uploadStore, 'restorePreviousUploads').mockResolvedValue(undefined);
+    jest.spyOn(uploadStore, 'removeImportFile').mockResolvedValue(undefined);
     jest.spyOn(uploadStore, 'removePath').mockResolvedValue(undefined);
     await expect(service.importAllData(actor, '/tmp/backup.zip', {
       originalFilename: 'backup.zip', password: 'correct', confirmationText: 'BACKUP IMPORTIEREN',

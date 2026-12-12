@@ -333,7 +333,7 @@ export class SystemDataService {
       });
       return this.buildImportPreview(archive);
     } finally {
-      await this.uploadStore.removePath(filePath);
+      await this.uploadStore.removeImportFile(filePath);
     }
   }
 
@@ -390,7 +390,7 @@ export class SystemDataService {
         warnings: archive.warnings,
       };
     } finally {
-      await this.uploadStore.removePath(filePath);
+      await this.uploadStore.removeImportFile(filePath);
     }
   }
 

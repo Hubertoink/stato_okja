@@ -38,7 +38,7 @@ import Modal from '@/components/Modal';
 import AssignOrgModal from '@/components/AssignOrgModal';
 import { useIsMobile } from '@/lib/useIsMobile';
 import PasswordRequirementsHint from '@/components/PasswordRequirementsHint';
-import { getPasswordValidationMessage } from '@/lib/passwordPolicy';
+import { buildTemporaryPassword, getPasswordValidationMessage } from '@/lib/passwordPolicy';
 import { getEmailValidationMessage } from '@/lib/emailValidation';
 import { autoT } from '@/i18n/auto';
 import { useTranslation } from 'react-i18next';
@@ -991,24 +991,6 @@ export function UserRow({
       </Modal>
     </li>
   );
-}
-
-function buildTemporaryPassword() {
-  const upper = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
-  const lower = 'abcdefghijkmnopqrstuvwxyz';
-  const digits = '23456789';
-  const symbols = '!@#$%*?';
-  const all = `${upper}${lower}${digits}${symbols}`;
-  const pick = (source: string) => source[Math.floor(Math.random() * source.length)];
-  const chars = [pick(upper), pick(lower), pick(digits), pick(symbols)];
-  while (chars.length < 12) chars.push(pick(all));
-  for (let i = chars.length - 1; i > 0; i -= 1) {
-    const j = Math.floor(Math.random() * (i + 1));
-    const tmp = chars[i];
-    chars[i] = chars[j];
-    chars[j] = tmp;
-  }
-  return chars.join('');
 }
 
 function PasswordResetButton({

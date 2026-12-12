@@ -72,6 +72,10 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
+      # npm ci can accept a lockfile that conflicts with the root override.
+      - name: Validate form-data resolution for frontend and Axios
+        run: npm ls form-data --all --package-lock-only
+
       - name: Check release version
         run: npm run version:check
 

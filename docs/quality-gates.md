@@ -15,3 +15,19 @@ Die globale Backend-Konfiguration bleibt während der Migration kompatibel. Der 
 mit allen Strict-Optionen. Weitere fachliche Module werden erst nach eigener Fehlerbereinigung in
 `backend/tsconfig.quality.json` aufgenommen; damit bleibt die Verschärfung nachvollziehbar und
 kein Big-Bang.
+
+## Geplante Migration auf Recharts 3
+
+Der Versionssprung aus [PR #148](https://github.com/Hubertoink/stato_okja/pull/148)
+benötigt einen eigenen PR auf aktuellem `main`. Bis dahin bleibt Recharts 2 im Einsatz.
+
+1. Recharts im Frontend aktualisieren und nur die zugehörigen Lockfile-Änderungen übernehmen.
+2. Die Tooltip-Formatter in Dashboard, StatisticsPieChartCard, TeamParticipationChart und TeamStatistics
+   auf die neuen Werttypen umstellen. Fehlende Werte explizit behandeln und die deutsche Zahlen-
+   und Prozentdarstellung beibehalten. In StatisticsBarChartCard die Labels eingrenzen und die
+   schreibgeschützte Payload ohne veränderbaren Type-Cast verarbeiten.
+3. Tests für Nullwerte, leere Datenreihen und mehrzeilige Beschriftungen ergänzen. Dashboard,
+   Umfragen und Teamstatistik mit echten Diagrammen bei schmaler und breiter Ansicht prüfen.
+   PNG- und PDF-Exporte auf Farben, Achsen, Legenden und ausgeblendete Tooltips vergleichen.
+4. Erst nach erfolgreichem Frontend-Lint, Typecheck, UI-Tests, Produktionsbuild und
+   Container-Build freigeben.

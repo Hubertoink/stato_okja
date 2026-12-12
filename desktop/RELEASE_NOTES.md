@@ -2,8 +2,8 @@ StatO Desktop für Windows verbindet sich mit einer bestehenden StatO-Installati
 
 ### Neu in __VERSION__
 
-- StatO Desktop verwendet Electron 45.4.1.
-- Die Werkzeuge zum Erstellen des Windows-Installers enthalten aktualisierte Bibliotheken für Archive und Dateipfade.
+- Die Windows-Version folgt dem Sicherheitsrelease 1.26.4. Der Build verwendet festgelegte Versionen der GitHub Actions und prüft die Adresse des Update-Dienstes im automatisierten Test genauer.
+- Die Änderungen an Passwörtern und Sitzungen werden mit dem Update des verbundenen StatO-Servers wirksam.
 
 ### Installation und einmaliger Umstieg
 

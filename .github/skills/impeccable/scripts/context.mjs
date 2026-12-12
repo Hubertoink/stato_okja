@@ -851,7 +851,7 @@ export function hasVisualImplementation(projectRoot) {
 
     const evidence = body
       .replace(/\/\*[\s\S]*?\*\//g, '')
-      .replace(/<!--[\s\S]*?-->/g, '')
+      .replace(/<!--[\s\S]*?-->/g, ' ')
       .replace(/^\s*\/\/.*$/gm, '');
     if (STYLE_EXTENSIONS.has(ext)) {
       const customProperties = evidence.match(/--[a-z0-9_-]+\s*:/gi)?.length ?? 0;

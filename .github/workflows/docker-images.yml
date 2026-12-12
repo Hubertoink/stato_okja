@@ -16,10 +16,7 @@ on:
         type: string
 
 permissions:
-  contents: write
-  packages: write
-  security-events: write
-  actions: read
+  contents: read
 
 env:
   # Avoid the pull-through mirror: missing cached layers return 404 without fallback.
@@ -58,10 +55,12 @@ jobs:
       DB_DATABASE: stato_migration_test
     steps:
       - name: Checkout
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
 
       - name: Set up Node.js
-        uses: actions/setup-node@v7
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version: 24.22.3
           check-latest: true
@@ -80,7 +79,7 @@ jobs:
         run: node scripts/sync-distribution-version.mjs
 
       - name: Test container security gates
-        run: node --test scripts/container-security.test.mjs scripts/check-runtime-security.test.cjs
+        run: node --test scripts/container-security.test.mjs scripts/check-runtime-security.test.cjs scripts/security-tooling.test.mjs
 
       - name: Test On-Prem environment generator
         run: npm run test:env-generator
@@ -119,8 +118,10 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version: 24.22.3
           check-latest: true
@@ -143,8 +144,9 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
+          persist-credentials: false
           fetch-depth: 0
 
       - name: Verify release tag
@@ -157,15 +159,50 @@ jobs:
             echo "Release-Tag muss $expected_tag entsprechen (VERSION), erhalten: $GITHUB_REF_NAME" >&2
             exit 1
           fi
-          git fetch origin main
           git merge-base --is-ancestor "$GITHUB_SHA" origin/main || {
             echo "Release-Tag muss auf einem Commit aus main liegen." >&2
             exit 1
           }
 
+  # Pull requests exercise the same composite build without a registry write token.
+  pr-images:
+    if: github.event_name == 'pull_request'
+    needs: [quality, release-gate, security-scan]
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { image: backend, directory: backend }
+          - { image: backup, directory: backup }
+          - { image: frontend, directory: frontend, mode: direct }
+          - { image: frontend-onprem, directory: frontend, mode: proxy }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4
+      - uses: ./.github/actions/publish-scanned-image
+        with:
+          file: ./${{ matrix.directory }}/Dockerfile
+          tags: stato-${{ matrix.image }}:pr
+          labels: org.opencontainers.image.revision=${{ github.sha }}
+          platforms: linux/amd64
+          cache-scope: ${{ matrix.image }}
+          push: 'false'
+          build-args: |
+            VITE_API_BASE_URL=${{ matrix.mode == 'direct' && env.FRONTEND_API_BASE_URL || '/api' }}
+            VITE_ENABLE_DEV_TOOLS=false
+            VITE_DEMO_MODE=false
+            VITE_COMMIT_SHA=${{ github.sha }}
+            NGINX_MODE=${{ matrix.mode }}
+
   backend:
+    permissions:
+      contents: read
+      packages: write
     name: Backend image
-    if: github.event_name != 'schedule' && (github.ref != 'refs/heads/demo' && github.base_ref != 'demo')
+    if: github.event_name != 'pull_request' && github.event_name != 'schedule' && github.ref != 'refs/heads/demo'
     needs: [quality, release-gate, security-scan]
     runs-on: ubuntu-latest
     concurrency:
@@ -173,18 +210,19 @@ jobs:
       cancel-in-progress: true
     steps:
       - name: Checkout
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
 
       - name: Set up QEMU for release images
         if: github.ref_type == 'tag'
-        uses: docker/setup-qemu-action@v4
+        uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4
 
       - name: Set up Docker Buildx
-        uses: docker/setup-buildx-action@v4
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4
 
       - name: Log in to GHCR
-        if: github.event_name != 'pull_request'
-        uses: docker/login-action@v4
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4
         with:
           registry: ${{ env.REGISTRY }}
           username: ${{ github.actor }}
@@ -192,7 +230,7 @@ jobs:
 
       - name: Extract tags and labels
         id: meta
-        uses: docker/metadata-action@v6
+        uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6
         with:
           images: ${{ env.IMAGE_BACKEND }}
           tags: |
@@ -206,19 +244,22 @@ jobs:
             org.opencontainers.image.source=${{ github.repository }}
             org.opencontainers.image.revision=${{ github.sha }}
 
-      - name: Build and (optionally) push backend
+      - name: Build and push backend
         uses: ./.github/actions/publish-scanned-image
         with:
           file: ./backend/Dockerfile
-          push: ${{ github.event_name != 'pull_request' }}
+          push: true
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
           cache-scope: backend
           platforms: ${{ github.ref_type == 'tag' && 'linux/amd64,linux/arm64' || 'linux/amd64' }}
 
   frontend:
+    permissions:
+      contents: read
+      packages: write
     name: Frontend image
-    if: github.event_name != 'schedule'
+    if: github.event_name != 'pull_request' && github.event_name != 'schedule'
     needs: [quality, release-gate, security-scan]
     runs-on: ubuntu-latest
     concurrency:
@@ -226,18 +267,19 @@ jobs:
       cancel-in-progress: true
     steps:
       - name: Checkout
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
 
       - name: Set up QEMU for release images
         if: github.ref_type == 'tag'
-        uses: docker/setup-qemu-action@v4
+        uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4
 
       - name: Set up Docker Buildx
-        uses: docker/setup-buildx-action@v4
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4
 
       - name: Log in to GHCR
-        if: github.event_name != 'pull_request'
-        uses: docker/login-action@v4
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4
         with:
           registry: ${{ env.REGISTRY }}
           username: ${{ github.actor }}
@@ -245,7 +287,7 @@ jobs:
 
       - name: Extract tags and labels
         id: meta
-        uses: docker/metadata-action@v6
+        uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6
         with:
           images: ${{ env.IMAGE_FRONTEND }}
           tags: |
@@ -260,11 +302,11 @@ jobs:
             org.opencontainers.image.source=${{ github.repository }}
             org.opencontainers.image.revision=${{ github.sha }}
 
-      - name: Build and (optionally) push frontend
+      - name: Build and push frontend
         uses: ./.github/actions/publish-scanned-image
         with:
           file: ./frontend/Dockerfile
-          push: ${{ github.event_name != 'pull_request' }}
+          push: true
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
           cache-scope: frontend
@@ -277,8 +319,11 @@ jobs:
             NGINX_MODE=${{ github.ref_type == 'tag' && 'proxy' || (github.ref == 'refs/heads/dev' && 'direct-dev' || 'direct') }}
 
   frontend-stack:
+    permissions:
+      contents: read
+      packages: write
     name: Frontend image for Mittwald stacks
-    if: github.event_name != 'schedule' && (github.ref == 'refs/heads/main')
+    if: github.event_name != 'pull_request' && github.event_name != 'schedule' && (github.ref == 'refs/heads/main')
     needs: [quality, release-gate, security-scan]
     runs-on: ubuntu-latest
     concurrency:
@@ -286,13 +331,15 @@ jobs:
       cancel-in-progress: true
     steps:
       - name: Checkout
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
 
       - name: Set up Docker Buildx
-        uses: docker/setup-buildx-action@v4
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4
 
       - name: Log in to GHCR
-        uses: docker/login-action@v4
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4
         with:
           registry: ${{ env.REGISTRY }}
           username: ${{ github.actor }}
@@ -305,7 +352,7 @@ jobs:
 
       - name: Extract tags and labels
         id: meta
-        uses: docker/metadata-action@v6
+        uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6
         with:
           images: ${{ env.IMAGE_FRONTEND }}
           tags: |
@@ -332,8 +379,11 @@ jobs:
             NGINX_MODE=direct
 
   frontend-onprem:
+    permissions:
+      contents: read
+      packages: write
     name: On-Prem frontend image
-    if: github.event_name != 'schedule'
+    if: github.event_name != 'pull_request' && github.event_name != 'schedule'
     needs: [quality, release-gate, security-scan]
     runs-on: ubuntu-latest
     concurrency:
@@ -341,18 +391,19 @@ jobs:
       cancel-in-progress: true
     steps:
       - name: Checkout
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
 
       - name: Set up QEMU for release images
         if: github.ref_type == 'tag'
-        uses: docker/setup-qemu-action@v4
+        uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4
 
       - name: Set up Docker Buildx
-        uses: docker/setup-buildx-action@v4
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4
 
       - name: Log in to GHCR
-        if: github.event_name != 'pull_request'
-        uses: docker/login-action@v4
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4
         with:
           registry: ${{ env.REGISTRY }}
           username: ${{ github.actor }}
@@ -360,7 +411,7 @@ jobs:
 
       - name: Extract tags and labels
         id: meta
-        uses: docker/metadata-action@v6
+        uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6
         with:
           images: ${{ env.IMAGE_FRONTEND }}
           tags: |
@@ -374,11 +425,11 @@ jobs:
             org.opencontainers.image.revision=${{ github.sha }}
             org.opencontainers.image.title=StatO On-Prem Frontend
 
-      - name: Build and (optionally) push On-Prem frontend
+      - name: Build and push On-Prem frontend
         uses: ./.github/actions/publish-scanned-image
         with:
           file: ./frontend/Dockerfile
-          push: ${{ github.event_name != 'pull_request' }}
+          push: true
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
           cache-scope: frontend-onprem
@@ -391,8 +442,11 @@ jobs:
             NGINX_MODE=proxy
 
   backup:
+    permissions:
+      contents: read
+      packages: write
     name: Backup image
-    if: github.event_name != 'schedule'
+    if: github.event_name != 'pull_request' && github.event_name != 'schedule'
     needs: [quality, release-gate, security-scan]
     runs-on: ubuntu-latest
     concurrency:
@@ -400,18 +454,19 @@ jobs:
       cancel-in-progress: true
     steps:
       - name: Checkout
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
 
       - name: Set up QEMU for release images
         if: github.ref_type == 'tag'
-        uses: docker/setup-qemu-action@v4
+        uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4
 
       - name: Set up Docker Buildx
-        uses: docker/setup-buildx-action@v4
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4
 
       - name: Log in to GHCR
-        if: github.event_name != 'pull_request'
-        uses: docker/login-action@v4
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4
         with:
           registry: ${{ env.REGISTRY }}
           username: ${{ github.actor }}
@@ -419,7 +474,7 @@ jobs:
 
       - name: Extract tags and labels
         id: meta
-        uses: docker/metadata-action@v6
+        uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6
         with:
           images: ${{ env.IMAGE_BACKUP }}
           tags: |
@@ -433,17 +488,21 @@ jobs:
             org.opencontainers.image.source=${{ github.repository }}
             org.opencontainers.image.revision=${{ github.sha }}
 
-      - name: Build and (optionally) push backup
+      - name: Build and push backup
         uses: ./.github/actions/publish-scanned-image
         with:
           file: ./backup/Dockerfile
-          push: ${{ github.event_name != 'pull_request' }}
+          push: true
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
           cache-scope: backup
           platforms: ${{ github.ref_type == 'tag' && 'linux/amd64,linux/arm64' || 'linux/amd64' }}
 
   security-scan:
+    permissions:
+      contents: read
+      actions: read
+      security-events: write
     name: Container scan and SBOM
     # Keep security reporting independent of test failures, including daily scans.
     needs: [release-gate]
@@ -453,13 +512,15 @@ jobs:
       cancel-in-progress: true
     steps:
       - name: Checkout
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
 
       - name: Set up Docker Buildx
-        uses: docker/setup-buildx-action@v4
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4
 
       - name: Build backend image for scanning
-        uses: docker/build-push-action@v7
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7
         with:
           context: .
           file: ./backend/Dockerfile
@@ -470,7 +531,7 @@ jobs:
           no-cache-filters: runner
 
       - name: Build frontend image for scanning
-        uses: docker/build-push-action@v7
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7
         with:
           context: .
           file: ./frontend/Dockerfile
@@ -485,7 +546,7 @@ jobs:
             NGINX_MODE=proxy
 
       - name: Build backup image for scanning
-        uses: docker/build-push-action@v7
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7
         with:
           context: .
           file: ./backup/Dockerfile
@@ -499,7 +560,7 @@ jobs:
         run: bash scripts/test-backup-image.sh stato-backup:security-scan
 
       - name: Scan backend image with Trivy
-        uses: aquasecurity/trivy-action@v0.36.0
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
           image-ref: stato-backend:security-scan
           format: sarif
@@ -511,7 +572,7 @@ jobs:
           exit-code: 0
 
       - name: Scan frontend image with Trivy
-        uses: aquasecurity/trivy-action@v0.36.0
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
           image-ref: stato-frontend:security-scan
           format: sarif
@@ -523,7 +584,7 @@ jobs:
           exit-code: 0
 
       - name: Scan backup image with Trivy
-        uses: aquasecurity/trivy-action@v0.36.0
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
           image-ref: stato-backup:security-scan
           format: sarif
@@ -535,35 +596,38 @@ jobs:
           exit-code: 0
 
       - name: Upload backend Trivy SARIF
-        uses: github/codeql-action/upload-sarif@v4
+        uses: github/codeql-action/upload-sarif@819595899d1cfe1cc8699600736abce75d59edb3 # v4
         if: always() && hashFiles('trivy-backend.sarif') != ''
         with:
           sarif_file: trivy-backend.sarif
           category: trivy-backend-image
 
       - name: Upload frontend Trivy SARIF
-        uses: github/codeql-action/upload-sarif@v4
+        uses: github/codeql-action/upload-sarif@819595899d1cfe1cc8699600736abce75d59edb3 # v4
         if: always() && hashFiles('trivy-frontend.sarif') != ''
         with:
           sarif_file: trivy-frontend.sarif
           category: trivy-frontend-image
 
       - name: Upload backup Trivy SARIF
-        uses: github/codeql-action/upload-sarif@v4
+        uses: github/codeql-action/upload-sarif@819595899d1cfe1cc8699600736abce75d59edb3 # v4
         if: always() && hashFiles('trivy-backup.sarif') != ''
         with:
           sarif_file: trivy-backup.sarif
           category: trivy-backup-image
 
       - name: Generate repository SBOM
-        uses: anchore/sbom-action@v0
+        uses: anchore/sbom-action@e22c389904149dbc22b58101806040fa8d37a610 # v0
         with:
           path: .
           format: spdx-json
           output-file: stato-sbom.spdx.json
+          # The dedicated steps below handle artifacts and release publication.
+          upload-artifact: false
+          upload-release-assets: false
 
       - name: Upload SBOM artifact
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: stato-sbom-spdx
           path: stato-sbom.spdx.json
@@ -580,16 +644,21 @@ jobs:
           exit "$status"
 
   release-assets:
+    permissions:
+      contents: read
+      actions: read
     name: Release-Artefakte vorbereiten
     if: github.ref_type == 'tag'
     needs: [quality, release-gate, security-scan, frontend-onprem]
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
 
       - name: Set up Node.js
-        uses: actions/setup-node@v7
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version: 24.22.3
           check-latest: true
@@ -598,7 +667,7 @@ jobs:
         run: node scripts/check-runtime-security.cjs
 
       - name: Download repository SBOM
-        uses: actions/download-artifact@v8
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with:
           name: stato-sbom-spdx
           path: .release-sbom
@@ -649,7 +718,7 @@ jobs:
           )
 
       - name: Upload release artifacts
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: release-assets
           if-no-files-found: error
@@ -663,16 +732,21 @@ jobs:
             RELEASE_NOTES.md
 
   github-release:
+    permissions:
+      contents: write
+      actions: read
     name: GitHub Release erstellen
     if: github.ref_type == 'tag'
     needs: [backend, frontend, frontend-onprem, backup, security-scan, release-assets, distribution-test]
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
 
       - name: Download release artifacts
-        uses: actions/download-artifact@v8
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with:
           name: release-assets
           # The artifact already contains the release-assets directory. Restore
@@ -710,13 +784,18 @@ jobs:
           fi
 
   promote-latest:
+    permissions:
+      contents: read
+      packages: write
     name: latest nach Release promoten
     if: github.ref_type == 'tag' && !contains(github.ref_name, '-')
     needs: [github-release]
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
 
       - name: Set up Trivy
         uses: aquasecurity/setup-trivy@81e514348e19b6112ce2a7e3ecbafe19c1e1f567 # v0.3.1
@@ -725,10 +804,10 @@ jobs:
           cache: true
 
       - name: Set up Docker Buildx
-        uses: docker/setup-buildx-action@v4
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4
 
       - name: Log in to GHCR
-        uses: docker/login-action@v4
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4
         with:
           registry: ${{ env.REGISTRY }}
           username: ${{ github.actor }}
@@ -742,12 +821,17 @@ jobs:
           bash scripts/promote-scanned-release.sh "$version" "$IMAGE_BACKEND" "$IMAGE_FRONTEND" "$IMAGE_BACKUP"
 
   manual-promote-latest:
+    permissions:
+      contents: read
+      packages: write
     name: Bestehendes Release auf latest promoten
     if: github.event_name == 'workflow_dispatch' && inputs.promote_version != ''
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
 
       - name: Set up Trivy
         uses: aquasecurity/setup-trivy@81e514348e19b6112ce2a7e3ecbafe19c1e1f567 # v0.3.1
@@ -756,10 +840,10 @@ jobs:
           cache: true
 
       - name: Set up Docker Buildx
-        uses: docker/setup-buildx-action@v4
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4
 
       - name: Log in to GHCR
-        uses: docker/login-action@v4
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4
         with:
           registry: ${{ env.REGISTRY }}
           username: ${{ github.actor }}

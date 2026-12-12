@@ -1,3 +1,5 @@
+import { randomUUID } from 'node:crypto';
+import { trimFilenameSeparators } from '../common/filename';
 import { BadRequestException, Controller, Get, Post, Patch, Delete, Param, Body, Query, NotFoundException, UseGuards, Req, Res, StreamableFile, UploadedFile, UseInterceptors } from '@nestjs/common';
 import { ApiConsumes, ApiTags, ApiOperation, ApiQuery } from '@nestjs/swagger';
 import { ProjectsService } from './projects.service';
@@ -38,16 +40,14 @@ function sanitizeProjectDocumentBaseName(originalName: string) {
   const baseName = basename(trimmed, extension)
     .replace(/[^a-zA-Z0-9._ -]+/g, '-')
     .replace(/\s+/g, '-')
-    .replace(/-+/g, '-')
-    .replace(/^-+|-+$/g, '')
-    .slice(0, 80);
-  return baseName || 'dokument';
+    .replace(/-+/g, '-');
+  return trimFilenameSeparators(baseName).slice(0, 80) || 'dokument';
 }
 
 function makeProjectDocumentStorageName(originalName: string) {
   const extension = extname(originalName || '').toLowerCase();
   const timestamp = Date.now();
-  const random = Math.random().toString(36).slice(2, 8);
+  const random = randomUUID();
   return `${timestamp}-${random}-${sanitizeProjectDocumentBaseName(originalName)}${extension}`;
 }
 

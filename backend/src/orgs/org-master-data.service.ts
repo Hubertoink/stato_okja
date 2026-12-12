@@ -86,8 +86,12 @@ function normalizedName(value: string) {
 }
 
 function unwrapYamlCodeFence(content: string) {
-  const match = content.trim().match(/^```(?:yaml|yml)?\s*\r?\n([\s\S]*?)\r?\n```$/i);
-  return match ? match[1] : content;
+  const text = content.trim();
+  const firstLineEnd = text.indexOf('\n');
+  const lastLineStart = text.lastIndexOf('\n');
+  if (firstLineEnd < 0 || lastLineStart <= firstLineEnd || text.slice(lastLineStart + 1) !== '```') return content;
+  if (!/^```(?:yaml|yml)?$/i.test(text.slice(0, firstLineEnd).trimEnd())) return content;
+  return text.slice(firstLineEnd + 1, lastLineStart).replace(/\r$/, '');
 }
 
 function nullableText(

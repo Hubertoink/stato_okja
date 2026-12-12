@@ -20,6 +20,16 @@ describe('SystemDataUploadStore', () => {
     await rm(testRoot, { recursive: true, force: true });
   });
 
+  it('removes only staged files and tolerates missing or non-file paths', async () => {
+    const archive = join(testRoot, 'staged.zip');
+    await writeFile(archive, 'temporary');
+    await store.removeImportFile(archive);
+    await expect(readFile(archive)).rejects.toMatchObject({ code: 'ENOENT' });
+    await store.removeImportFile(archive);
+    await store.removeImportFile(uploadsRoot);
+    expect(await readdir(uploadsRoot)).toContain('images');
+  });
+
   it('clears files without deleting the uploads mount point', async () => {
     await writeFile(join(uploadsRoot, 'images', 'avatar.jpg'), Buffer.from('avatar'));
     await writeFile(join(uploadsRoot, 'project-documents', 'notes.pdf'), Buffer.from('notes'));

@@ -1,3 +1,4 @@
+import { readRefreshCookie, sealRefreshCookie } from './refresh-cookie';
 import { annualTargetsEnabled } from '../stats/annual-targets.guard';
 import { getActivityCategoryMode } from '../config/activity-category.config';
 import { Body, Controller, Delete, Get, Headers, Param, Patch, Post, Query, Req, Res, UseGuards, BadRequestException, ForbiddenException } from '@nestjs/common';
@@ -121,13 +122,13 @@ export class AuthController {
   }
 
   private getRefreshTokenFromRequest(req: { headers?: { cookie?: string } }) {
-    return parseCookies(req.headers?.cookie)[REFRESH_COOKIE_NAME] || '';
+    return readRefreshCookie(parseCookies(req.headers?.cookie)[REFRESH_COOKIE_NAME] || '');
   }
 
   private setRefreshCookie(res: Response, session: AuthenticatedSessionResponse) {
     const sameSite = getRefreshCookieSameSite();
     const secure = shouldUseSecureRefreshCookie();
-    res.cookie(REFRESH_COOKIE_NAME, session.refreshToken, {
+    res.cookie(REFRESH_COOKIE_NAME, sealRefreshCookie(session.refreshToken), {
       httpOnly: true,
       secure,
       sameSite,

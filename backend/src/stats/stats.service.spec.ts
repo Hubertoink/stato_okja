@@ -42,6 +42,14 @@ describe('StatsService date normalization', () => {
     return { service, qb };
   };
 
+  it.each(['from', 'to'])('rejects repeated KPI %s parameters before querying', async (key) => {
+    const { service, qb } = createService([]);
+    await expect(service.calculateCustomKpi({
+      metric: 'duration_hours_per_week', [key]: ['2026-01-01', '2026-01-02'],
+    })).rejects.toThrow('pro Datumsgrenze');
+    expect(qb.getRawMany).not.toHaveBeenCalled();
+  });
+
   it('keeps calendar dates stable for timeseries rows represented as Date objects', async () => {
     const previousTz = process.env.TZ;
     process.env.TZ = 'Europe/Berlin';

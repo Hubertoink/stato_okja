@@ -1,5 +1,6 @@
 import {
   IsBoolean,
+  IsDateString,
   IsIn,
   IsInt,
   IsObject,
@@ -36,6 +37,24 @@ export const CUSTOM_KPI_METRICS: CustomKpiMetric[] = [
   'male_total',
   'diverse_total',
 ];
+
+export class CustomKpiResultsQueryDto {
+  @IsOptional()
+  @IsIn(CUSTOM_KPI_SURFACES)
+  surface?: CustomKpiSurface;
+
+  @IsOptional()
+  @IsDateString({ strict: true })
+  from?: string;
+
+  @IsOptional()
+  @IsDateString({ strict: true })
+  to?: string;
+
+  @IsOptional()
+  @IsString()
+  orgId?: string;
+}
 
 export class CustomKpiFiltersDto {
   @IsOptional()

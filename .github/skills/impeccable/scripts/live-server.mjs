@@ -14,7 +14,7 @@
  */
 
 import http from 'node:http';
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { spawn, execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -687,6 +687,10 @@ function isLoopbackOrigin(origin) {
 // ---------------------------------------------------------------------------
 
 function createRequestHandler({ detectScript, liveScriptParts }) {
+  // Pin lazy-loaded browser helpers to the bytes from this local installation.
+  const screenshot = fs.readFileSync(path.join(__dirname, 'modern-screenshot.umd.js'));
+  const integrity = source => 'sha384-' + createHash('sha384').update(source).digest('base64');
+  const assets = { 'detect.js': integrity(detectScript), 'modern-screenshot.js': integrity(screenshot) };
   return (req, res) => {
     const url = new URL(req.url, `http://localhost:${state.port}`);
     // Token-or-loopback CORS. Reflect the caller's Origin when it is a
@@ -739,7 +743,7 @@ function createRequestHandler({ detectScript, liveScriptParts }) {
         res.end('Error reading live browser scripts: ' + err.message);
         return;
       }
-      const body = assembleLiveBrowserScript({
+      const body = 'window.__IMPECCABLE_ASSETS__ = ' + JSON.stringify(assets) + ';\n' + assembleLiveBrowserScript({
         token: state.token,
         port: state.port,
         vocabulary: LIVE_COMMANDS,
@@ -766,13 +770,12 @@ function createRequestHandler({ detectScript, liveScriptParts }) {
     // Lazy-loaded by live.js when the user clicks Go; exposes
     // window.modernScreenshot.domToBlob(...) for capture.
     if (p === '/modern-screenshot.js') {
-      const vendorPath = path.join(__dirname, 'modern-screenshot.umd.js');
       try {
         res.writeHead(200, {
           'Content-Type': 'application/javascript',
           'Cache-Control': 'public, max-age=31536000, immutable',
         });
-        res.end(fs.readFileSync(vendorPath));
+        res.end(screenshot);
       } catch {
         res.writeHead(404); res.end('Vendor script not found');
       }
@@ -1136,8 +1139,14 @@ function handlePollGet(req, res, url) {
     return;
   }
   state.lastPollAt = Date.now();
-  const timeout = parseInt(url.searchParams.get('timeout') || DEFAULT_POLL_TIMEOUT, 10);
-  const leaseMs = parseInt(url.searchParams.get('leaseMs') || '30000', 10);
+  const timeout = Number(url.searchParams.get('timeout') || DEFAULT_POLL_TIMEOUT);
+  const leaseMs = Number(url.searchParams.get('leaseMs') || 30000);
+  if (!Number.isSafeInteger(timeout) || timeout < 1 || timeout > DEFAULT_POLL_TIMEOUT ||
+      !Number.isSafeInteger(leaseMs) || leaseMs < 1 || leaseMs > DEFAULT_POLL_TIMEOUT) {
+    res.writeHead(400, { 'Content-Type': 'application/json' });
+    res.end(JSON.stringify({ error: 'Invalid poll duration' }));
+    return;
+  }
   const types = parsePollTypes(url.searchParams.get('types'));
   const available = findAvailablePendingEvent(Date.now(), types);
   if (available) {

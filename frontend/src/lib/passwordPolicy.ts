@@ -33,3 +33,30 @@ export function getPasswordValidationMessage(password: string) {
   if (!password) return null;
   return isStrongPassword(password) ? null : PASSWORD_REQUIREMENTS_SHORT;
 }
+
+function secureIndex(length: number) {
+  const byte = new Uint8Array(1);
+  const limit = 256 - (256 % length);
+  do {
+    globalThis.crypto.getRandomValues(byte);
+  } while (byte[0] >= limit);
+  return byte[0] % length;
+}
+
+export function buildTemporaryPassword() {
+  const upper = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
+  const lower = 'abcdefghijkmnopqrstuvwxyz';
+  const digits = '23456789';
+  const symbols = '!@#$%*?';
+  const all = `${upper}${lower}${digits}${symbols}`;
+  const pick = (source: string) => source[secureIndex(source.length)];
+  const chars = [pick(upper), pick(lower), pick(digits), pick(symbols)];
+  while (chars.length < 12) chars.push(pick(all));
+  for (let i = chars.length - 1; i > 0; i -= 1) {
+    const j = secureIndex(i + 1);
+    const tmp = chars[i];
+    chars[i] = chars[j];
+    chars[j] = tmp;
+  }
+  return chars.join('');
+}

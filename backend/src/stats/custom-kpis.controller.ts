@@ -14,9 +14,8 @@ import { ApiOperation, ApiQuery, ApiTags } from '@nestjs/swagger';
 import { JwtAuthGuard } from '../auth/jwt.guard';
 import { OrgScopeGuard } from '../auth/org-scope.guard';
 import { resolveOrgScope } from '../auth/org-scope-access';
-import { CreateCustomKpiDto, UpdateCustomKpiDto } from './dto/custom-kpi.dto';
+import { CreateCustomKpiDto, CustomKpiResultsQueryDto, UpdateCustomKpiDto } from './dto/custom-kpi.dto';
 import { CustomKpisService } from './custom-kpis.service';
-import type { CustomKpiSurface } from './entities/custom-kpi.entity';
 
 type ReqWithScope = {
   user: { id: string; role: string; orgId?: string | null };
@@ -71,12 +70,10 @@ export class CustomKpisController {
   @ApiQuery({ name: 'orgId', required: false })
   async results(
     @Req() req: ReqWithScope,
-    @Query('surface') surface?: CustomKpiSurface,
-    @Query('from') from?: string,
-    @Query('to') to?: string,
-    @Query('orgId') orgIdQuery?: string,
+    @Query() query: CustomKpiResultsQueryDto,
   ) {
-    const orgFilter = await this.resolveOrgFilter(req, orgIdQuery);
+    const { surface, from, to, orgId } = query;
+    const orgFilter = await this.resolveOrgFilter(req, orgId);
     return this.customKpis.getResults(req.user.id, orgFilter, { surface, from, to });
   }
 }

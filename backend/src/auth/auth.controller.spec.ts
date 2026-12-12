@@ -40,3 +40,22 @@ describe('AuthController local user creation', () => {
     expect(auth.createLocalUser).toHaveBeenCalledWith(expect.objectContaining({ orgId: 'org-1' }));
   });
 });
+
+describe('refresh cookie rotation', () => {
+  it('rotates a previous cookie and reads the sealed cookie on logout', async () => {
+    const previous = 'a'.repeat(48) + '.' + 'b'.repeat(64);
+    const auth = {
+      refreshSession: jest.fn().mockResolvedValue({ refreshToken: 'rotated', refreshTokenMaxAgeMs: 3000, access_token: 'access' }),
+      revokeRefreshSession: jest.fn(),
+    };
+    const controller = new AuthController(auth as never, {} as never, {} as never);
+    const res = { cookie: jest.fn(), clearCookie: jest.fn() };
+    const session = await controller.refresh({ headers: { cookie: 'stato_refresh_token=' + previous } }, 'csrf', res as never);
+    expect(auth.refreshSession).toHaveBeenCalledWith(previous, 'csrf', expect.any(Object));
+    expect(session).toEqual({ access_token: 'access' });
+    expect(res.cookie).toHaveBeenCalledWith('stato_refresh_token', expect.stringMatching(/^v1\./), expect.objectContaining({ httpOnly: true, maxAge: 3000 }));
+    const cookie = 'stato_refresh_token=' + res.cookie.mock.calls[0][1];
+    await controller.logout({ headers: { cookie } }, 'csrf', res as never);
+    expect(auth.revokeRefreshSession).toHaveBeenCalledWith('rotated');
+  });
+});

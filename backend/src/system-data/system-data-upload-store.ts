@@ -194,6 +194,16 @@ export class SystemDataUploadStore {
     await this.removePath(backupRoot);
   }
 
+  async removeImportFile(path: string) {
+    try {
+      await unlink(path);
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== 'ENOENT') {
+        this.logger.warn('Temporäre Importdatei konnte nicht entfernt werden.');
+      }
+    }
+  }
+
   async removePath(path: string) {
     if (!path) return;
     try {

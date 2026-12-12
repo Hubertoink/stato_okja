@@ -31,3 +31,23 @@ benötigt einen eigenen PR auf aktuellem `main`. Bis dahin bleibt Recharts 2 im 
    PNG- und PDF-Exporte auf Farben, Achsen, Legenden und ausgeblendete Tooltips vergleichen.
 4. Erst nach erfolgreichem Frontend-Lint, Typecheck, UI-Tests, Produktionsbuild und
    Container-Build freigeben.
+
+## Sicherheitsprüfungen für main
+
+Änderungen an `main` laufen über einen Pull Request. Die Freigabe setzt erfolgreiche Tests mit
+PostgreSQL, den Container-Scan mit SBOM, eine Installation mit Wiederherstellung und Dependency
+Review voraus. CodeQL prüft die Anwendung und die Actions auf neue Befunde ab „High“.
+Der Windows-Workflow läuft nur bei relevanten Dateiänderungen. Er bleibt deshalb außerhalb der
+allgemeinen Pflichtprüfungen. Direkte Updates von `dev` und `demo` bleiben möglich.
+
+Dependabot prüft reguläre Updates montags. Sicherheitsupdates laufen unabhängig davon.
+Patch- und Minor-Updates werden nach Anwendungsbereich gruppiert. NestJS einschließlich CLI
+und Tests bildet eine eigene Gruppe. Major-Updates werden einzeln geprüft. Automatisches
+Mergen bleibt deaktiviert.
+
+Der Workflow `Dependency health` führt täglich um 07:17 UTC und auf manuellen Aufruf
+`npm audit` für beide Lockfiles aus. Ab „High“ schlägt der jeweilige Job fehl. Die
+Zusammenfassung verlinkt fehlgeschlagene Dependabot-Läufe der vergangenen 24 Stunden.
+Bei Konflikten die Versionsvorgaben im betroffenen Paket und die Overrides prüfen, das
+Lockfile aktualisieren und die zugehörigen Tests ausführen. Die Überwachung blockiert
+keine unabhängigen Pull Requests.

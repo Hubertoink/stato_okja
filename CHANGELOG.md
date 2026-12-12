@@ -9,6 +9,21 @@ und dieses Projekt hält sich an [Semantic Versioning](https://semver.org/lang/d
 
 ## [Unreleased]
 
+## [1.26.4] - 2026-12-12
+
+### Sicherheit
+
+- StatO erzeugt temporäre Passwörter mit der Kryptografie-Funktion des Browsers.
+- Das Backend verschlüsselt neue Cookies zur Sitzungserneuerung. Bestehende Sitzungen wechseln beim nächsten erfolgreichen Erneuern automatisch auf das neue Format.
+- Die Statistik prüft die Datumsparameter für eigene Kennzahlen. Beim Import von Sicherungen verwendet StatO ausschließlich serverseitig erzeugte Dateinamen.
+- Die API setzt eine Content Security Policy. Die Verarbeitung von Dateinamen und YAML-Vorlagen ist robuster.
+- GitHub Actions prüft neue Abhängigkeiten und kontrolliert die Paketlisten täglich. Builds von Pull Requests benötigen keine Schreibrechte für die Container-Registry.
+
+### Hinweise zum Update
+
+- Datenbank und Uploads vor dem Update sichern. Für den Wechsel von 1.26.3 sind keine neuen Datenbankmigrationen oder Konfigurationswerte erforderlich.
+- Alle Backend-Instanzen gemeinsam aktualisieren und den vorhandenen Wert für `JWT_SECRET` beibehalten. Nach einem Rollback auf eine ältere Version kann eine erneute Anmeldung erforderlich sein.
+
 ## [1.26.3] - 2026-12-12
 
 ### Sicherheit und Wartung

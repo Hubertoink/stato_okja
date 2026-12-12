@@ -49,7 +49,7 @@ describe('tenant scope at session bootstrap', () => {
 
     await screen.findByRole('button', { name: expectedScope! });
     expect(profile).toHaveBeenCalledWith('/auth/me');
-    expect(record.mock.calls[0]).toEqual([expectedScope, expectedRole]);
+    await waitFor(() => expect(record).toHaveBeenNthCalledWith(1, expectedScope, expectedRole));
     if (expectedScope === 'home') {
       fireEvent.click(screen.getByRole('button'));
       await waitFor(() => expect(record).toHaveBeenLastCalledWith('second', 'editor'));

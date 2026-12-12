@@ -617,8 +617,8 @@ async function switchModal(application, local) {
     await local.waitForFunction(
       async () => Boolean((await window.statoDesktop.getState()).credentialPrompt),
     );
-    assert.match(await local.locator('#credential-question').textContent(), /nutzer@example\.org/);
     await local.locator('#credential-prompt').waitFor();
+    assert.match(await local.locator('#credential-question').textContent(), /nutzer@example\.org/);
     await capture(application, 'credential-prompt.png');
     await local.locator('#credential-save').click();
     await local.waitForFunction(

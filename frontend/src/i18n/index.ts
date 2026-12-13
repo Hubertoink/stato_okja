@@ -8,6 +8,12 @@ import {
 } from './locales';
 import { resources } from './resources';
 
+declare module 'i18next' {
+  interface CustomTypeOptions {
+    returnEmptyString: true;
+  }
+}
+
 function getStoredLocale(): AppLocale | null {
   try {
     const stored = window.localStorage.getItem(LOCALE_STORAGE_KEY);
@@ -43,6 +49,8 @@ void i18n
     ns: Object.keys(resources.de),
     interpolation: { escapeValue: false },
     returnNull: false,
+    // English clock suffixes are intentionally empty. Do not fall back to "Uhr".
+    returnEmptyString: true,
     react: { useSuspense: false },
   });
 

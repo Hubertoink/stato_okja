@@ -9,6 +9,18 @@ und dieses Projekt hält sich an [Semantic Versioning](https://semver.org/lang/d
 
 ## [Unreleased]
 
+## [1.26.5] - 2026-12-13
+
+### Änderungen
+
+- StatO verwendet i18next 27.2.11. In der englischen Ansicht bleiben Uhrzeiten auf dem Dashboard und in den Aktivitätsdetails wie bisher ohne den deutschen Zusatz „Uhr“.
+- Die Windows-App verwendet Electron 45.6.2.
+- Die Bibliotheken für den E-Mail-Versand, die Datenabfrage und die HTML-Bereinigung wurden aktualisiert. Eine neue automatische Prüfung erkennt Versionskonflikte bei `form-data`.
+
+### Hinweise zum Update
+
+- Datenbank und Uploads vor dem Update sichern. Für das Update von 1.26.4 sind keine neuen Datenbankmigrationen oder Konfigurationswerte erforderlich.
+
 ## [1.26.4] - 2026-12-12
 
 ### Sicherheit

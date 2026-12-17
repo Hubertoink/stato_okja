@@ -95,3 +95,23 @@ it('counts member assignments across the whole year and restores the overall tot
   unmount();
   client.clear();
 });
+
+it('counts only activities with a recording for the selected visitor feature in the month picker', async () => {
+  const client = new QueryClient();
+  state.get.mockReset().mockImplementation(async (_path, { params }) => ({
+    data: { months: [{ month: '2026-02', activities: 12, recordedActivities: params.featureId === 'first' ? 5 : 2, recorded: 20 }] },
+  }));
+  const { result, rerender, unmount } = renderHook((id: string) =>
+    useStatisticsMonthCounts({ type: 'event' }, 'org-a', '2026', true, undefined, id), {
+    initialProps: 'first',
+    wrapper: ({ children }: { children: ReactNode }) => <QueryClientProvider client={client}>{children}</QueryClientProvider>,
+  });
+  await waitFor(() => expect(result.current.data?.[0]).toMatchObject({ date: '2026-02-01', activityCount: 5 }));
+  expect(state.get).toHaveBeenCalledWith('/stats/visitor-features', expect.objectContaining({ params: expect.objectContaining({
+    from: '2026-01-01', to: '2026-12-31', type: 'event', featureId: 'first',
+  }) }));
+  rerender('second');
+  await waitFor(() => expect(result.current.data?.[0].activityCount).toBe(2));
+  unmount();
+  client.clear();
+});

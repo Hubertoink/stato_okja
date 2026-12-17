@@ -1,6 +1,8 @@
 import { Type } from 'class-transformer';
 import {
   ArrayMaxSize,
+  ArrayMinSize,
+  IsObject,
   IsArray,
   IsBoolean,
   IsDateString,
@@ -64,7 +66,28 @@ export class ActivityContributionDto {
   minutes!: number;
 }
 
+export class VisitorFeatureCountsDto {
+  @IsUUID()
+  featureId!: string;
+
+  @IsArray()
+  @ArrayMinSize(1)
+  @ArrayMaxSize(30)
+  @IsInt({ each: true })
+  @Min(0, { each: true })
+  @Max(1_000_000, { each: true })
+  counts!: number[];
+}
+
 export class CreateActivityDto {
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(100)
+  @IsObject({ each: true })
+  @ValidateNested({ each: true })
+  @Type(() => VisitorFeatureCountsDto)
+  visitorFeatures?: VisitorFeatureCountsDto[];
+
   @IsOptional()
   @IsArray()
   @ArrayMaxSize(100)

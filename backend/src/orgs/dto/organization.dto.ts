@@ -82,6 +82,7 @@ export class TaxonomySettingsDto {
   @IsOptional() @ValidateNested() @Type(() => TaxonomyTypeSettingDto) categories?: TaxonomyTypeSettingDto;
   @IsOptional() @ValidateNested() @Type(() => TaxonomyTypeSettingDto) tags?: TaxonomyTypeSettingDto;
   @IsOptional() @ValidateNested() @Type(() => TaxonomyTypeSettingDto) cohorts?: TaxonomyTypeSettingDto;
+  @IsOptional() @ValidateNested() @Type(() => TaxonomyTypeSettingDto) visitorFeatures?: TaxonomyTypeSettingDto;
   @IsOptional() @IsBoolean() allowChildAdminOverrides?: boolean;
 }
 

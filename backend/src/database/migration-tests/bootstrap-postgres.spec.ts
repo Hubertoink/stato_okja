@@ -1,3 +1,11 @@
+import { OrgsService } from '../../orgs/orgs.service';
+import { Organization } from '../../orgs/entities/organization.entity';
+import { VisitorFeature } from '../../taxonomy/entities/visitor-feature.entity';
+import { Category } from '../../taxonomy/entities/category.entity';
+import { Tag } from '../../taxonomy/entities/tag.entity';
+import { Project } from '../../projects/entities/project.entity';
+import { Location } from '../../locations/entities/location.entity';
+import { User } from '../../users/entities/user.entity';
 import { readdir } from 'fs/promises';
 import { resolve } from 'path';
 import { DataSource, type DataSourceOptions } from 'typeorm';
@@ -137,6 +145,38 @@ describePostgres('PostgreSQL-First-Run und Migrationen', () => {
       expect(await counts()).toEqual([['2026-01-31', 1], ['2026-02-01', 2]]);
       expect(await counts(undefined, true)).toEqual([['2026-01-31', 1], ['2026-02-01', 3]]);
       expect(await counts(anna.id, true)).toEqual([['2026-01-31', 1], ['2026-02-01', 1]]);
+    } finally {
+      await db.destroy();
+    }
+  }, 60_000);
+
+  it('vererbt Besuchermerkmale selektiv, sperrt eigene und hält Projektmerkmale lokal', async () => {
+    const db = await openRuntimeDataSource();
+    try {
+      const orgs = db.getRepository(Organization);
+      const service = new OrgsService(orgs, db.getRepository(Location), db.getRepository(Category),
+        db.getRepository(Tag), db.getRepository(Cohort), db.getRepository(VisitorFeature), db.getRepository(Activity), db.getRepository(Project), db.getRepository(User));
+      const root = await orgs.save({ name: 'Träger' });
+      const child = await orgs.save({ name: 'Treff', parentId: root.id });
+      const features = db.getRepository(VisitorFeature);
+      const [a, b] = await features.save(['A', 'B'].map(name => features.create({
+        name, orgId: root.id, kind: 'count', options: ['Anzahl'],
+      })));
+      await features.save({ name: 'Lokal', orgId: root.id, kind: 'count', options: ['Anzahl'], projectId: root.id });
+      const actor = { role: 'superadmin' };
+      const visible = async () => (await service.listVisibleVisitorFeaturesForOrg(child.id)).map(f => f.id);
+      expect(await visible()).toEqual([]);
+      await service.updateOrgTaxonomySettingsScoped(root.id, {
+        childDefaults: { visitorFeatures: { inheritedIds: [a.id], allowOwn: false } },
+      }, actor);
+      expect(await visible()).toEqual([a.id]);
+      expect(await service.canCreateOwnTaxonomy(child.id, 'visitorFeatures')).toBe(false);
+      await service.updateOrgTaxonomySettingsScoped(child.id, {
+        settings: { visitorFeatures: { inheritAll: true } },
+      }, actor);
+      expect(await visible()).toEqual([a.id, b.id]);
+      await service.updateOrgTaxonomySettingsScoped(child.id, { settings: null }, actor);
+      expect(await visible()).toEqual([a.id]);
     } finally {
       await db.destroy();
     }

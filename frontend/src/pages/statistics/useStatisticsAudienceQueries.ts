@@ -36,7 +36,7 @@ export function useTeamStatisticsQuery(params: StatisticsOverviewParams, enabled
 export function useStatisticsAudienceQueries({
   audience, statsParams, activitiesParams, page, limit, refreshInterval,
 }: {
-  audience: 'visitors' | 'team';
+  audience: 'visitors' | 'team' | 'features';
   statsParams: StatisticsOverviewParams;
   activitiesParams: ActivitiesFilter;
   page: number;
@@ -48,7 +48,7 @@ export function useStatisticsAudienceQueries({
   const visitorOptions = { enabled: ready && visitors, refetchOnWindowFocus: true, refetchIntervalMs: refreshInterval };
   const overviewQ = useStatisticsOverview(statsParams, scopeKey, visitorOptions);
   const activitiesPageQ = useActivitiesPaged(activitiesParams, page, limit, visitorOptions);
-  const teamQuery = useTeamStatisticsQuery(statsParams, !visitors);
+  const teamQuery = useTeamStatisticsQuery(statsParams, audience === 'team');
   const yearsQuery = useStatisticsYears(scopeKey, ready && !visitors, refreshInterval);
   const years = visitors ? overviewQ.data?.availableYears : yearsQuery.data;
   const yearsLoaded = visitors ? overviewQ.isSuccess && !overviewQ.isPlaceholderData : yearsQuery.isSuccess;

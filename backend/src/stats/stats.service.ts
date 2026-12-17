@@ -1,3 +1,5 @@
+import { appliesToActivity } from '../taxonomy/visitor-features';
+import { visitorFeatureStatistics } from './visitor-feature-statistics';
 import { activityYearExpression } from '../common/activity-year-expression';
 import { Contributor } from '../contributors/contributor.entity';
 import { aggregateTeamStatistics } from './team-statistics';
@@ -219,6 +221,28 @@ export class StatsService {
     this.applyWeekdayFilter(qb, weekdays);
 
     return qb;
+  }
+
+  async getVisitorFeatureStatistics(scope: StatsScope, featureId: string) {
+    const orgId = scope.orgId ?? null;
+    const features = await this.orgs.listVisibleVisitorFeaturesForOrg(orgId);
+    const feature = features.find(item => item.id === featureId);
+    if (!feature) throw new BadRequestException('Besuchermerkmal nicht verfügbar.');
+    const qb = await this.createFilteredActivityQuery(
+      scope.from, scope.to, orgId, undefined, scope.projectId, scope.type,
+      [ActivityExecutionStatus.COMPLETED], scope.weekdays, scope.closureState,
+    );
+    const activities = await qb.select([
+      'activity.id', 'activity.date', 'activity.type', 'activity.projectId',
+      'activity.countTotal', 'activity.visitorFeatures',
+    ]).getMany();
+    return visitorFeatureStatistics(feature, activities
+      .filter(activity => appliesToActivity(feature, activity))
+      .map(activity => ({
+        month: this.toCalendarDateString(activity.date).slice(0, 7),
+        countTotal: activity.countTotal,
+        visitorFeatures: activity.visitorFeatures,
+      })));
   }
 
   async getTeamStatistics(scope: StatsScope) {

@@ -1,3 +1,5 @@
+import { VisitorFeatureFields } from '@/components/VisitorFeatureFields';
+import { invalidVisitorCounts } from '@/lib/visitorFeatures';
 import { CategoryChips } from '@/components/CategoryChips';
 import { TimeRangeFields, useTimeRangeFields } from '@/components/TimeRangeFields';
 import { activityFormMinutes } from '@/lib/staffTimes';
@@ -269,6 +271,10 @@ export default function ActivityQuickAdd({
       setErrorOpen(t('common:executionStatus.clearCountsHint'));
       return;
     }
+    if (form.executionStatus === 'completed' && invalidVisitorCounts(form.visitorFeatures, cohortTotal)) {
+      showToast('Bitte die Angaben unter Besuchermerkmale prüfen.', { type: 'error' });
+      return;
+    }
     if (tooManyCategories) {
       showToast(SINGLE_CATEGORY_MESSAGE, { type: 'error' });
       return;
@@ -499,7 +505,7 @@ export default function ActivityQuickAdd({
                 onEndChange={(end) => setForm((current) => ({ ...current, end }))}
               />
               <ActivityPlanningNotice status={form.executionStatus} date={form.date} hasCounts={cohortTotal > 0}
-                onClearCounts={() => setForm((current) => ({ ...current, recordedAttendance: undefined, cohortCounts: {} }))}
+                onClearCounts={() => setForm((current) => ({ ...current, recordedAttendance: undefined, cohortCounts: {}, visitorFeatures: [] }))}
                 onDocument={() => setForm((current) => ({ ...current, executionStatus: 'completed' }))} />
             <fieldset disabled={countsLocked} className="min-w-0">
                 <div className="mb-1 flex items-center justify-between gap-3">
@@ -669,6 +675,14 @@ export default function ActivityQuickAdd({
                   />
                 </div>
               </fieldset>
+              {!countsLocked && form.executionStatus === 'completed' && (
+                <VisitorFeatureFields total={cohortTotal} value={form.visitorFeatures}
+                  projectId={form.projectId} type={selectedProject?.type ?? activity?.type}
+                  onChange={visitorFeatures => setForm(current => ({ ...current, visitorFeatures }))} />
+               )}
+              {form.executionStatus !== 'completed' && !!form.visitorFeatures?.length && (
+                <p className="text-sm text-amber-700">Beim Speichern werden die Besuchermerkmale entfernt.</p>
+              )}
             </div>
 
             <details open={!isMobile} className="space-y-3">

@@ -10,6 +10,10 @@ import ActivityCreatePage from './ActivityCreatePage';
 import { MemoryRouter } from 'react-router-dom';
 
 const state = vi.hoisted(() => ({ activity: undefined as Activity | undefined, mutate: vi.fn(), empty: [], projects: [] as Project[], tags: [{ id: 'tag-1', name: 'Projekt-Tag' }], categoryMode: 'multiple', categories: [{ id: 'c1', name: 'Sport' }, { id: 'c2', name: 'Musik' }], staff: [] as StaffMember[] }));
+vi.mock('@/lib/visitorFeatures', async original => ({
+  ...await original<typeof import('@/lib/visitorFeatures')>(),
+  useVisitorFeatures: () => ({ isSuccess: true, data: [{ id: 'first', name: 'Erstbesuche', active: true, kind: 'count', options: ['Anzahl'] }] }),
+}));
 vi.mock('@/lib/activities', () => ({
   useActivity: () => ({ data: state.activity }),
   useCreateActivity: () => ({ mutate: state.mutate }),
@@ -347,4 +351,23 @@ it('requires times on the standalone activity create and edit pages', () => {
   fireEvent.click(screen.getByRole('button', { name: 'Speichern' }));
   expect(screen.getByLabelText('Start')).toHaveFocus();
   expect(state.mutate).not.toHaveBeenCalled();
+});
+
+it.each(['page', 'calendar'])('keeps visitor attributes separate from attendance and checks the total in the %s editor', editor => {
+  const initial = activity(1, 4);
+  state.activity = initial;
+  render(editor === 'page' ? <MemoryRouter><ActivityEditPage /></MemoryRouter> :
+    <ActivityQuickAdd dateISO={initial.date} activity={initial} onClose={vi.fn()} />);
+  fireEvent.click(screen.getByText('Besuchermerkmale'));
+  fireEvent.click(screen.getByRole('button', { name: 'Erfassen Erstbesuche' }));
+  const input = screen.getByLabelText('Erstbesuche – Anzahl');
+  fireEvent.change(input, { target: { value: '7' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Speichern' }));
+  expect(state.mutate).not.toHaveBeenCalled();
+  fireEvent.change(input, { target: { value: '3' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Speichern' }));
+  const patch = state.mutate.mock.calls[0][0].data;
+  expect(patch.visitorFeatures).toEqual([{ featureId: 'first', counts: [3] }]);
+  expect(patch).not.toHaveProperty('countTotal');
+  expect(patch).not.toHaveProperty('cohorts');
 });

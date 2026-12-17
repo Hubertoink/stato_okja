@@ -921,6 +921,7 @@ export const resources = {
         categories: 'Kategorien',
         templates: 'Vorlagen',
         tags: 'Tags',
+        visitorFeatures: 'Besuchermerkmale',
         cohorts: 'Altersgruppen',
         team: 'Team',
         contributors: 'Mitwirkende',
@@ -935,6 +936,7 @@ export const resources = {
         templates:
           'Vorlagen übersetzen wiederkehrende Angebotsformen in vorbereitete Projekte. So startet die Dokumentation konsistent, statt jedes Mal dieselben Grunddaten neu zu setzen.',
         tags: 'Tags ergänzen Kategorien um flexible Merkmale. Sie helfen, besondere Themen, Methoden oder Zielsetzungen später gezielt zu filtern und auszuwerten.',
+        visitorFeatures: 'Erfasse zusätzliche Merkmale als Summen pro Aktivität, unabhängig von Alter und Geschlecht.',
         cohorts:
           'Kohorten definieren die Altersgruppen, nach denen Teilnahmen dokumentiert werden. Dadurch bleiben Eingaben im Alltag schnell und die Auswertung spricht dieselbe Sprache.',
         contributors: 'Personen verwalten und ihre Mitwirkung je Monat und Projekt auswerten.',
@@ -2109,6 +2111,7 @@ export const resources = {
         categories: 'Categories',
         templates: 'Templates',
         tags: 'Tags',
+        visitorFeatures: 'Visitor attributes',
         cohorts: 'Age groups',
         team: 'Team',
         contributors: 'Mitwirkende',
@@ -2123,6 +2126,7 @@ export const resources = {
         templates:
           'Templates turn recurring services into prepared projects. Documentation starts consistently without entering the same core data each time.',
         tags: 'Tags add flexible attributes to categories. They help filter and analyse specific topics, methods or objectives later.',
+        visitorFeatures: 'Record additional attendance counts independently of age and gender.',
         cohorts:
           'Cohorts define the age groups used to document participation. This keeps daily data entry quick and reporting consistent.',
         contributors: 'Manage contributors and review their contributions by month and project.',

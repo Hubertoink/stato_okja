@@ -63,6 +63,7 @@ interface TaxonomyAccess {
   categories: { canCreateOwn: boolean };
   tags: { canCreateOwn: boolean };
   cohorts: { canCreateOwn: boolean };
+  visitorFeatures: { canCreateOwn: boolean };
 }
 
 // Categories

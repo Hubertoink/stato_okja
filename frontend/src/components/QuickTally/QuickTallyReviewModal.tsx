@@ -1,3 +1,5 @@
+import { VisitorFeatureFields } from '@/components/VisitorFeatureFields';
+import { type VisitorCounts, invalidVisitorCounts } from '@/lib/visitorFeatures';
 import { CategoryChips } from '@/components/CategoryChips';
 import { TimeRangeFields, useTimeRangeFields } from '@/components/TimeRangeFields';
 import { useState, useMemo, useEffect } from 'react';
@@ -45,6 +47,7 @@ export default function QuickTallyReviewModal({
   const [selectedTagIds, setSelectedTagIds] = useState<string[]>([]);
   const [selectedCategoryIds, setSelectedCategoryIds] = useState<string[]>([]);
   const [selectedStaffIds, setSelectedStaffIds] = useState<string[]>([]);
+  const [visitorFeatures, setVisitorFeatures] = useState<VisitorCounts[]>([]);
   const [saving, setSaving] = useState(false);
 
   const project = useMemo(
@@ -167,6 +170,7 @@ export default function QuickTallyReviewModal({
         countFemale: totals.w,
         countDiverse: totals.d,
         countTotal: totals.total,
+        visitorFeatures,
         // Send cohorts array (this is what the backend expects)
         cohorts,
         tagIds: selectedTagIds.length > 0 ? selectedTagIds : undefined,
@@ -200,7 +204,7 @@ export default function QuickTallyReviewModal({
         <Button
           size="lg"
           onClick={handleSave}
-          disabled={saving || totals.total === 0}
+          disabled={saving || totals.total === 0 || invalidVisitorCounts(visitorFeatures, totals.total)}
         >
           {saving ? (
             <>
@@ -304,6 +308,8 @@ export default function QuickTallyReviewModal({
                 </div>
               )}
 
+              <VisitorFeatureFields total={totals.total} value={visitorFeatures} onChange={setVisitorFeatures}
+                projectId={session.projectId} type={project?.type || 'open_door'} />
               <TimeRangeFields
                 range={timeRange}
                 startLabel={autoT('ui_4aa533c84189')}

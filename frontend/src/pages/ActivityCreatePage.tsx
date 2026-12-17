@@ -1,3 +1,5 @@
+import { VisitorFeatureFields } from '@/components/VisitorFeatureFields';
+import { invalidVisitorCounts } from '@/lib/visitorFeatures';
 import { CategoryChips } from '@/components/CategoryChips';
 import { TimeRangeFields, useTimeRangeFields } from '@/components/TimeRangeFields';
 import { contributionError } from '@/lib/contributors';
@@ -165,6 +167,10 @@ export default function ActivityCreatePage() {
   const handleSave = () => {
     if (mustClearCounts) {
       setErrorOpen(t('common:executionStatus.clearCountsHint'));
+      return;
+    }
+    if (form.executionStatus === 'completed' && invalidVisitorCounts(form.visitorFeatures, cohortTotal)) {
+      showToast('Bitte die Angaben unter Besuchermerkmale prüfen.', { type: 'error' });
       return;
     }
     if (tooManyCategories) {
@@ -403,7 +409,7 @@ export default function ActivityCreatePage() {
 
             {/* Cohort breakdown per gender */}
             <ActivityPlanningNotice status={form.executionStatus} date={form.date} hasCounts={cohortTotal > 0}
-                onClearCounts={() => setForm((current) => ({ ...current, cohortCounts: {} }))}
+                onClearCounts={() => setForm((current) => ({ ...current, cohortCounts: {}, visitorFeatures: [] }))}
                 onDocument={() => setForm((current) => ({ ...current, executionStatus: 'completed' }))} />
             <fieldset disabled={countsLocked} className="min-w-0">
               <div className="mb-1 flex items-center justify-between gap-3">
@@ -550,6 +556,14 @@ export default function ActivityCreatePage() {
                 />
               </div>
             </fieldset>
+            {!countsLocked && form.executionStatus === 'completed' && (
+              <VisitorFeatureFields total={cohortTotal} value={form.visitorFeatures}
+                projectId={form.projectId} type={selectedProject?.type}
+                onChange={visitorFeatures => setForm(current => ({ ...current, visitorFeatures }))} />
+             )}
+            {form.executionStatus !== 'completed' && !!form.visitorFeatures?.length && (
+              <p className="text-sm text-amber-700">Beim Speichern werden die Besuchermerkmale entfernt.</p>
+            )}
 
             <details className="rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-1)] p-3 md:p-4">
               <summary className="flex cursor-pointer list-none items-center justify-between gap-3 font-medium text-[var(--text-primary)]">

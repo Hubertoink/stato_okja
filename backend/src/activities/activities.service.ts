@@ -1,3 +1,4 @@
+import { validateVisitorFeatures } from '../taxonomy/visitor-features';
 import { activityYearExpression } from '../common/activity-year-expression';
 import { normalizeExecutionStatus, validateActivityPlanning } from './activity-planning';
 import { validateActivityContributions } from './activity-contributions';
@@ -483,6 +484,7 @@ export class ActivitiesService {
     }
 
     normalizeActivityMetrics(activity);
+    await validateVisitorFeatures(activity, () => this.orgs.listVisibleVisitorFeaturesForOrg(activityOrgId));
     validateActivityStaffTimes(activity);
     await validateActivityContributions(activity, ids => this.activityRepository.manager.getRepository(Contributor).findBy({ id: In(ids) }));
 
@@ -600,6 +602,7 @@ export class ActivitiesService {
     } else {
       normalizeActivityDuration(existing);
     }
+    await validateVisitorFeatures(existing, () => this.orgs.listVisibleVisitorFeaturesForOrg(activityOrgId), beforeActivityForAudit.visitorFeatures);
     validateActivityStaffTimes(existing);
     await validateActivityContributions(existing, ids => this.activityRepository.manager.getRepository(Contributor).findBy({ id: In(ids) }), beforeActivityForAudit.contributions || []);
 

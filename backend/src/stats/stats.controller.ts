@@ -109,6 +109,25 @@ export class StatsController {
     return this.statsService.getAvailableYears(orgId, orgIds);
   }
 
+  @Get('visitor-features')
+  @ApiBaseStatsQueries()
+  async getVisitorFeatures(
+    @Req() req: ReqWithScope,
+    @Query('featureId', ParseUUIDPipe) featureId: string,
+    @Query('from') from?: string,
+    @Query('to') to?: string,
+    @Query('projectId') projectId?: string,
+    @Query('type') type?: string,
+    @Query('orgId') orgIdQuery?: string,
+    @Query('weekdays') weekdaysCsv?: string,
+    @Query('closureState') closureState?: string,
+  ) {
+    const { orgId } = await this.resolveOrgFilter(req, orgIdQuery);
+    return this.statsService.getVisitorFeatureStatistics({
+      orgId, from, to, projectId, type, weekdays: parseWeekdays(weekdaysCsv), closureState: parseClosureState(closureState),
+    }, featureId);
+  }
+
   @Get('team')
   async getTeamStatistics(
     @Req() req: ReqWithScope,

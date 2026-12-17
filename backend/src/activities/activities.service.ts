@@ -547,7 +547,7 @@ export class ActivitiesService {
 
     assertActivityCategorySelection(categoryIds ?? rest.categories?.map((category) => category.id) ?? existing.categories?.map((category) => category.id) ?? []);
 
-    validateActivityPlanning({ ...existing, ...rest, cohorts: cohorts ?? existing.cohorts }, existing.executionStatus);
+    validateActivityPlanning({ ...existing, ...rest, cohorts: cohorts ?? existing.cohorts });
     Object.assign(existing, rest);
     existing.executionStatus = normalizeExecutionStatus(rest.executionStatus ?? existing.executionStatus);
 

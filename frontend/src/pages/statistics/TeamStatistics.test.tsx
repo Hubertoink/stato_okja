@@ -1,7 +1,7 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
-import { cloneElement, useState, type ReactElement } from 'react';
-import { TeamStatistics, TeamMemberChips } from './TeamStatistics';
+import { cloneElement, createRef, useState, type ReactElement } from 'react';
+import { TeamStatistics, TeamMemberChips, type TeamStatisticsHandle } from './TeamStatistics';
 import { useTeamStatisticsQuery } from './useStatisticsAudienceQueries';
 vi.mock('./TeamActivitiesTable', () => ({
   TeamActivitiesTable: ({ staffId }: { staffId: string }) => (
@@ -28,6 +28,7 @@ vi.mock('@tanstack/react-query', () => ({
       {
         staffId: 'anna',
         name: 'Anna',
+        date: '2026-02-04',
         type: 'open_door',
         status: 'completed',
         minutes: 90,
@@ -44,6 +45,7 @@ vi.mock('@tanstack/react-query', () => ({
       {
         staffId: 'anna',
         name: 'Anna',
+        date: '2026-02-04',
         type: 'event',
         status: 'cancelled',
         minutes: 30,
@@ -53,7 +55,30 @@ vi.mock('@tanstack/react-query', () => ({
   }),
 }));
 
+const sheet = vi.hoisted(() => vi.fn());
+vi.mock('xlsx-js-style', () => ({
+  utils: { aoa_to_sheet: sheet, book_new: vi.fn(), book_append_sheet: vi.fn() },
+  writeFile: vi.fn(),
+}));
+
 describe('team statistics view', () => {
+  it('exports German dates for the range and the selected member only', async () => {
+    const ref = createRef<TeamStatisticsHandle>();
+    function Harness() {
+      const params = { from: '2026-02-01', to: '2026-02-28' };
+      const query = useTeamStatisticsQuery(params);
+      return <TeamStatistics ref={ref} params={params} query={query} staffId="anna" />;
+    }
+    render(<Harness />);
+    ref.current?.export();
+    await waitFor(() => expect(sheet).toHaveBeenCalledOnce());
+    const rows = sheet.mock.calls[0][0];
+    expect(rows[0]).toEqual(['Team-Auswertung', '01.02.2026', '28.02.2026']);
+    expect(rows.slice(2).map((row: string[]) => row.slice(0, 2))).toEqual([
+      ['04.02.2026', 'Anna'], ['04.02.2026', 'Anna'],
+    ]);
+  });
+
   it('shows the member distribution for project/type selections and respects the member filter', () => {
     function Harness({ params, staffId }: { params: { type?: string; projectId?: string }; staffId?: string }) {
       const query = useTeamStatisticsQuery(params);
@@ -110,7 +135,7 @@ describe('team statistics view', () => {
     render(<Harness />);
     expect(screen.getByRole('heading', { name: 'Personenstunden nach Typ' })).toBeInTheDocument();
     expect(screen.queryByRole('heading', { name: 'Nach Team-Mitglied' })).not.toBeInTheDocument();
-    expect(screen.queryByTestId('member-activities')).not.toBeInTheDocument();
+    expect(screen.getByTestId('member-activities')).toBeEmptyDOMElement();
     expect(
       screen.getByRole('heading', { name: 'Ø Stunden je Einsatztag und Person' }),
     ).toBeInTheDocument();

@@ -330,7 +330,7 @@ function handleRequest(method: string, path: string, params: Record<string, unkn
   if (method === 'get' && path === '/stats/summary') return ok(demo.getDemoStatsSummary(params));
   if (method === 'get' && path === '/stats/overview') return ok(demo.getDemoStatsOverview(params));
   if (method === 'get' && path === '/stats/participants-timeseries') {
-    return ok(demo.getDemoStatsOverview(params).participantsTimeseries);
+    return ok(demo.getDemoStatsOverview({ ...params, staffIds: params.staffId, hasStaff: params.team }).participantsTimeseries);
   }
   if (method === 'get' && path === '/stats/by-cohort') return ok(demo.getDemoStatsByCohort());
 

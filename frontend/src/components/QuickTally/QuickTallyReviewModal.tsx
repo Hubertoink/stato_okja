@@ -1,3 +1,4 @@
+import { CategoryChips } from '@/components/CategoryChips';
 import { TimeRangeFields, useTimeRangeFields } from '@/components/TimeRangeFields';
 import { useState, useMemo, useEffect } from 'react';
 import { Save, Clock, MapPin, AlertCircle, Loader2 } from 'lucide-react';
@@ -333,26 +334,10 @@ export default function QuickTallyReviewModal({
                     {autoT('ui_4e1e15e17610')}
                   </label>
                   <div className="flex flex-wrap gap-2">
-                    {(categories || []).map((c) => {
-                      const active = selectedCategoryIds.includes(c.id);
-                      const bg = c.color || '#7aa39a';
-                      return (
-                        <button
-                          key={c.id}
-                          type="button"
-                          onClick={() => {
-                            const set = new Set(selectedCategoryIds);
-                            if (set.has(c.id)) set.delete(c.id);
-                            else set.add(c.id);
-                            setSelectedCategoryIds(Array.from(set));
-                          }}
-                          className="px-3 py-1.5 rounded-full text-sm border transition-colors"
-                          style={getSelectableTaxonomyChipStyle(active, bg)}
-                        >
-                          {c.name}
-                        </button>
-                      );
-                    })}
+                    <CategoryChips categories={categories} selectedIds={selectedCategoryIds}
+                      onToggle={id => setSelectedCategoryIds(current => current.includes(id)
+                        ? current.filter(value => value !== id) : [...current, id])}
+                    />
                   </div>
                 </div>
               )}

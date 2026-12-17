@@ -1,3 +1,4 @@
+import { InvitationMessageField } from '@/components/InvitationMessageField';
 import { invitationFeedback } from '@/lib/invitationFeedback';
 import RemoveUserModal from '@/components/RemoveUserModal';
 import { useEffect, useRef, useState, type ChangeEvent } from 'react';
@@ -97,6 +98,7 @@ export default function OrgUserManagement() {
   const isGlobalSuperadminView = user?.role === 'superadmin' && scope === null;
 
   // Create user modal state
+  const [personalMessage, setPersonalMessage] = useState('');
   const [createModalOpen, setCreateModalOpen] = useState(false);
   const [email, setEmail] = useState('');
   const [name, setName] = useState('');
@@ -210,6 +212,7 @@ export default function OrgUserManagement() {
 
   // Reset create form
   const resetCreateForm = () => {
+    setPersonalMessage('');
     setEmail('');
     setName('');
     setRole('user');
@@ -249,6 +252,7 @@ export default function OrgUserManagement() {
           name: name.trim() || email.split('@')[0],
           role,
           orgId: selectedOrgId,
+          message: personalMessage,
         });
         invitationMessage = invitationFeedback(invitation);
       }
@@ -475,6 +479,9 @@ export default function OrgUserManagement() {
             </div>
           </div>
 
+          {publicConfig.userProvisioningMode !== 'local' && (
+            <InvitationMessageField value={personalMessage} onChange={setPersonalMessage} />
+          )}
           {publicConfig.userProvisioningMode === 'local' && (
             <div className="rounded-lg border border-[var(--status-warning-border)] bg-[var(--status-warning-bg)] p-3">
               <FieldLabel className="mb-1 text-[var(--status-warning-text)]">
@@ -656,6 +663,8 @@ export function UserRow({
   const isSuperadmin = userData.isGlobalSuperadmin ?? userData.role === 'superadmin';
   const [roleModalOpen, setRoleModalOpen] = useState(false);
   const [roleHelpOpen, setRoleHelpOpen] = useState(false);
+  const [resendOpen, setResendOpen] = useState(false);
+  const [resendMessage, setResendMessage] = useState('');
   const [resending, setResending] = useState(false);
   const resendLock = useRef(false);
   const isInvited = userData.accountStatus === 'invited';
@@ -665,30 +674,48 @@ export function UserRow({
       <Mail className="h-3 w-3 shrink-0" />{autoT('invitation_pending')}
     </span>
   ) : null;
+  const handleResend = async () => {
+    if (resendLock.current) return;
+    resendLock.current = true;
+    setResending(true);
+    try {
+      await resendUserInvitation(userData.id, resendMessage.trim() || undefined);
+      setResendOpen(false);
+      showToast(autoT('invitation_resent'), { type: 'success' });
+      onReload();
+    } catch (error: unknown) {
+      const response = (error as { response?: { status?: number; data?: { message?: string | string[] } } }).response;
+      const message = response?.data?.message;
+      showToast(Array.isArray(message) ? message.join(', ') : message || autoT('invitation_resend_error'), { type: 'error' });
+      if (response?.status === 409) onReload();
+    } finally {
+      resendLock.current = false;
+      setResending(false);
+    }
+  };
   const resendButton = isInvited && !isCurrentUser && (currentUser.role === 'superadmin' || currentUser.role === 'org_admin') ? (
-    <Button variant="secondary" size={isMobile ? 'lg' : 'sm'}
-      className={isMobile ? 'col-span-2' : ''} disabled={resending}
-      onClick={async () => {
-        if (resendLock.current) return;
-        resendLock.current = true;
-        setResending(true);
-        try {
-          await resendUserInvitation(userData.id);
-          showToast(autoT('invitation_resent'), { type: 'success' });
-          onReload();
-        } catch (error: unknown) {
-          const response = (error as { response?: { status?: number; data?: { message?: string | string[] } } }).response;
-          const message = response?.data?.message;
-          showToast(Array.isArray(message) ? message.join(', ') : message || autoT('invitation_resend_error'), { type: 'error' });
-          if (response?.status === 409) onReload();
-        } finally {
-          resendLock.current = false;
-          setResending(false);
-        }
-      }}>
-      <Mail className="h-4 w-4 shrink-0" />
-      {autoT(resending ? 'invitation_sending' : 'invitation_resend')}
-    </Button>
+    <>
+      <Button variant="secondary" size={isMobile ? 'lg' : 'sm'} className={isMobile ? 'col-span-2' : ''}
+        onClick={() => { setResendMessage(''); setResendOpen(true); }}>
+        <Mail className="h-4 w-4 shrink-0" />
+        {autoT('invitation_resend')}
+      </Button>
+      <Modal open={resendOpen} onClose={() => { if (!resending) setResendOpen(false); }}
+        title={autoT('invitation_resend')} maxWidth="md">
+        <div className="space-y-4">
+          <p className="break-all">{userData.email}</p>
+          <InvitationMessageField value={resendMessage} onChange={setResendMessage} />
+          <div className="flex justify-end gap-3">
+            <Button variant="secondary" disabled={resending} onClick={() => setResendOpen(false)}>
+              {autoT('ui_07af7cb30fca')}
+            </Button>
+            <Button disabled={resending} onClick={handleResend}>
+              {autoT(resending ? 'invitation_sending' : 'ui_871d0f64660b')}
+            </Button>
+          </div>
+        </div>
+      </Modal>
+    </>
   ) : null;
   const currentSelectableRole: Exclude<Role, 'superadmin'> =
     userData.role === 'org_admin' ? 'org_admin' : userData.role === 'editor' ? 'editor' : 'user';

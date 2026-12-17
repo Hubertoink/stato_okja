@@ -1,6 +1,11 @@
 import { readdir } from 'fs/promises';
 import { resolve } from 'path';
 import { DataSource, type DataSourceOptions } from 'typeorm';
+import { Activity } from '../../activities/entities/activity.entity';
+import { ActivityExecutionStatus, ActivityType } from '../../common/enums';
+import { Staff } from '../../staff/entities/staff.entity';
+import { StatsService } from '../../stats/stats.service';
+import { Cohort } from '../../taxonomy/entities/cohort.entity';
 import { LogbookEntry } from '../../logbook/entities/logbook-entry.entity';
 
 const enabled = process.env.MIGRATION_TEST_POSTGRES === 'true';
@@ -102,6 +107,57 @@ describePostgres('PostgreSQL-First-Run und Migrationen', () => {
       ]);
     } finally {
       await dataSource.destroy();
+    }
+  }, 60_000);
+
+  it('zählt gemeinsame Aktivitäten am Monatswechsel einmal und filtert nach Teammitglied', async () => {
+    const db = await openRuntimeDataSource();
+    try {
+      const [anna, ben] = await db.getRepository(Staff).save([{ name: 'Anna' }, { name: 'Ben' }]);
+      const activities = db.getRepository(Activity);
+      const stats = new StatsService(db, activities, db.getRepository(Cohort), {} as never);
+      await activities.save([
+        activities.create({ type: ActivityType.EVENT, date: new Date(2026, 0, 31), staff: [anna, ben] }),
+        activities.create({ type: ActivityType.EVENT, date: new Date(2026, 1, 1), staff: [ben] }),
+      ]);
+      const counts = async (staffId?: string, team = false) => {
+        const rows = await stats.getParticipantsTimeseries({
+          from: '2026-01-01', to: '2026-12-31', orgId: null, type: ActivityType.EVENT, staffId, team,
+        });
+        return rows.map(({ date, activityCount }) => [date, activityCount]);
+      };
+      expect(await counts()).toEqual([['2026-01-31', 1], ['2026-02-01', 1]]);
+      expect(await counts(anna.id)).toEqual([['2026-01-31', 1]]);
+      expect(await counts(ben.id)).toEqual([['2026-01-31', 1], ['2026-02-01', 1]]);
+      await activities.save([
+        activities.create({ type: ActivityType.EVENT, date: new Date(2026, 1, 1) }),
+        activities.create({ type: ActivityType.EVENT, date: new Date(2026, 1, 1), staff: [anna, ben], executionStatus: ActivityExecutionStatus.PLANNED }),
+        activities.create({ type: ActivityType.EVENT, date: new Date(2026, 1, 1), staff: [ben], executionStatus: ActivityExecutionStatus.CANCELLED }),
+      ]);
+      expect(await counts()).toEqual([['2026-01-31', 1], ['2026-02-01', 2]]);
+      expect(await counts(undefined, true)).toEqual([['2026-01-31', 1], ['2026-02-01', 3]]);
+      expect(await counts(anna.id, true)).toEqual([['2026-01-31', 1], ['2026-02-01', 1]]);
+    } finally {
+      await db.destroy();
+    }
+  }, 60_000);
+
+  it('behält Logbuchzeiten am Monatswechsel beim Speichern und Bearbeiten bei', async () => {
+    const db = await openRuntimeDataSource();
+    try {
+      const entries = db.getRepository(LogbookEntry);
+      for (const month of [1, 6]) {
+        const occurredAt = new Date(2026, month, 1, 0, 15);
+        const entry = await entries.save(entries.create({
+          occurredAt, title: 'Monatswechsel', body: 'Test', createdByName: 'Test',
+        }));
+        const stored = await entries.findOneByOrFail({ id: entry.id });
+        expect(stored.occurredAt).toEqual(occurredAt);
+        await entries.save({ ...stored, title: 'Geändert' });
+        expect((await entries.findOneByOrFail({ id: entry.id })).occurredAt).toEqual(occurredAt);
+      }
+    } finally {
+      await db.destroy();
     }
   }, 60_000);
 

@@ -1,3 +1,4 @@
+import { formatActivityDateGerman } from '@/lib/activityDate';
 import { TeamStatisticsSkeleton } from './TeamStatisticsSkeleton';
 import { StatisticsEmptyState } from './StatisticsEmptyState';
 import { formatStatisticsAggregationTooltipLabel } from '../statisticsHelpers';
@@ -51,10 +52,10 @@ export const TeamStatistics = forwardRef<
           setExportError(false);
           const XLSX = await import('xlsx-js-style');
           const sheet = XLSX.utils.aoa_to_sheet([
-            ['Team-Auswertung', params.from || '', params.to || ''],
+            ['Team-Auswertung', formatActivityDateGerman(params.from), formatActivityDateGerman(params.to)],
             ['Datum', 'Person', 'Typ', 'Status', 'Einsätze', 'Minuten', 'Personenstunden'],
             ...rows.map((row) => [
-              row.date || '',
+              formatActivityDateGerman(row.date),
               row.name,
               types[row.type] || row.type,
               statuses.find((s) => s.key === row.status)?.label || row.status,
@@ -72,7 +73,7 @@ export const TeamStatistics = forwardRef<
       })();
     },
   }));
-  if (query.isPending || query.isPlaceholderData) return <TeamStatisticsSkeleton participation={Boolean(params.projectId || params.type)} activities={Boolean(staffId)} />;
+  if (query.isPending || query.isPlaceholderData) return <TeamStatisticsSkeleton participation={Boolean(params.projectId || params.type)} activities />;
   if (query.isError)
     return (
       <div role="alert">
@@ -108,13 +109,11 @@ export const TeamStatistics = forwardRef<
       {(params.projectId || params.type) && <TeamParticipationChart rows={rows} />}
       <TeamTypeChart rows={rows} />
       <TeamDayCharts rows={rows} singleMember={Boolean(staffId)} />
-      {staffId && (
-        <TeamActivitiesTable
-          key={JSON.stringify([staffId, params])}
-          params={params}
-          staffId={staffId}
-        />
-      )}
+      <TeamActivitiesTable
+        key={JSON.stringify([staffId, params])}
+        params={params}
+        staffId={staffId}
+      />
     </div>
   );
 });

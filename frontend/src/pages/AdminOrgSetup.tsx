@@ -1,3 +1,4 @@
+import { InvitationMessageField } from '@/components/InvitationMessageField';
 import { invitationFeedback } from '@/lib/invitationFeedback';
 import OrganizationModulesMenu from '@/components/OrganizationModulesMenu';
 import { updateOrganizationModule, type OrganizationModule } from '@/lib/organizationModules';
@@ -1449,6 +1450,7 @@ export default function AdminOrgSetup() {
   const [orgName, setOrgName] = useState('');
   const [parentId, setParentId] = useState<string | 'root' | ''>('root');
   const [withAdmin, setWithAdmin] = useState(false);
+  const [adminMessage, setAdminMessage] = useState('');
   const [adminEmail, setAdminEmail] = useState('');
   const [adminName, setAdminName] = useState('');
   const [adminTemporaryPassword, setAdminTemporaryPassword] = useState('');
@@ -1630,6 +1632,7 @@ export default function AdminOrgSetup() {
     setParentId(isSuperadmin ? 'root' : (user?.orgId ?? 'root'));
     setWithAdmin(false);
     setAdminEmail('');
+    setAdminMessage('');
     setAdminName('');
     setAdminTemporaryPassword('');
   };
@@ -1669,6 +1672,7 @@ export default function AdminOrgSetup() {
         } else {
           const invitation = await inviteUserApi({
             email: adminEmail.trim(),
+            message: adminMessage,
             name: adminName.trim() || adminEmail.split('@')[0],
             role: 'org_admin',
             orgId: org.id,
@@ -1941,6 +1945,9 @@ export default function AdminOrgSetup() {
                 />
                 <p className="text-xs text-gray-500 mt-1">{autoT('ui_14c8987e027b')}</p>
               </div>
+              {publicConfig.userProvisioningMode !== 'local' && (
+                <InvitationMessageField value={adminMessage} onChange={setAdminMessage} />
+              )}
               {publicConfig.userProvisioningMode === 'local' && (
                 <div className="rounded-lg border border-[var(--status-warning-border)] bg-[var(--status-warning-bg)] p-3">
                   <label className="mb-1 block text-sm font-medium text-[var(--text-primary)]">
@@ -2175,6 +2182,7 @@ function OrgRow({
     name: string;
     role: string;
   }> | null>(null);
+  const [inviteMessage, setInviteMessage] = useState('');
   const [inviteEmail, setInviteEmail] = useState('');
   const [deleteModalOpen, setDeleteModalOpen] = useState(false);
   const [inviteBusy, setInviteBusy] = useState(false);
@@ -2267,6 +2275,8 @@ function OrgRow({
     : 'Obere Ebene';
 
   const openMembers = async () => {
+    setInviteEmail('');
+    setInviteMessage('');
     setMembers(null);
     setOpen(true);
     try {
@@ -2552,7 +2562,8 @@ function OrgRow({
           </ul>
         )}
         <div className="mt-4 pt-4 border-t border-gray-200">
-          <label className="text-sm font-medium text-gray-700 mb-2 block">
+          <InvitationMessageField value={inviteMessage} onChange={setInviteMessage} />
+          <label className="text-sm font-medium text-gray-700 mt-3 mb-2 block">
             {autoT('ui_be454fe3dbfd')}
           </label>
           <div className="flex gap-2">
@@ -2572,10 +2583,13 @@ function OrgRow({
                   setInviteBusy(true);
                   const invitation = await inviteUserApi({
                     email: inviteEmail.trim(),
+                    message: inviteMessage,
                     role: 'user',
                     orgId: org.id,
                   });
                   const message = invitationFeedback(invitation);
+                  setInviteEmail('');
+                  setInviteMessage('');
                   setCopyMsg(message);
                   setTimeout(() => setCopyMsg(null), 1500);
                   showToast(message, { type: 'success' });

@@ -201,6 +201,15 @@ export function mergeProjectStaffIds(
   return Array.from(ids);
 }
 
+// Only a change of date should complete a plan. Opening an overdue plan leaves it pending.
+export function changeActivityDate(form: ActivityFormState, date: string): ActivityFormState {
+  const movedBack = date && !isFutureActivityDate(date) && (!form.date || isFutureActivityDate(form.date));
+  const executionStatus = movedBack && isPlannedActivity(form.executionStatus)
+    ? DEFAULT_ACTIVITY_EXECUTION_STATUS
+    : activityStatusForDate(form.executionStatus, date);
+  return { ...form, date, executionStatus };
+}
+
 export function createActivityDraft(date: string, projectId?: string): ActivityFormState {
   return { date: date.slice(0, 10), projectId, cohortCounts: {}, executionStatus: activityStatusForDate(undefined, date) };
 }

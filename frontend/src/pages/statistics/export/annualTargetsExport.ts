@@ -1,3 +1,4 @@
+import { formatActivityDateGerman, formatExportTimestamp } from '@/lib/activityDate';
 import {
   AnnualTarget,
   formatTargetValue,
@@ -39,7 +40,7 @@ export async function exportAnnualTargets(
     formatTargetValue(target.result.value, target.metric),
     targetDifference(target),
     targetStatuses[target.status],
-    target.result.asOf,
+    formatActivityDateGerman(target.result.asOf),
     formatTargetValue(target.current.value, target.metric),
     target.dataChanged ? 'Ja' : 'Nein',
     target.description,
@@ -82,7 +83,7 @@ export async function exportAnnualTargets(
       XLSX.utils.aoa_to_sheet([
         ['Berechnungsgrundlage'],
         [note],
-        ['Exportiert am', new Date().toLocaleString('de-DE')],
+        ['Exportiert am', formatExportTimestamp(new Date())],
       ]),
       'Hinweise',
     );
@@ -125,7 +126,7 @@ export async function exportAnnualTargets(
       `Vorgabe: ${targetRequirement(target)} | Ist: ${formatTargetValue(target.result.value, target.metric)} | ${targetDifference(target)}`,
     );
     paragraph(
-      `Stichtag: ${target.result.asOf}${target.dataChanged ? ` | Daten seit Abschluss geändert. Aktuell: ${formatTargetValue(target.current.value, target.metric)}` : ''}`,
+      `Stichtag: ${formatActivityDateGerman(target.result.asOf)}${target.dataChanged ? ` | Daten seit Abschluss geändert. Aktuell: ${formatTargetValue(target.current.value, target.metric)}` : ''}`,
     );
     if (target.description) paragraph(`Begründung / Verantwortung: ${target.description}`);
     if (target.review) paragraph(`Jahresabschluss: ${target.review}`);

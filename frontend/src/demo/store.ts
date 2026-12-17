@@ -1237,6 +1237,7 @@ function filterActivityRecords(params: DemoQueryParams = {}): DemoActivityRecord
     if (projectIds.size > 0 && (!activity.projectId || !projectIds.has(activity.projectId))) return false;
     if (categoryIds.size > 0 && !activity.categoryIds.some((id) => categoryIds.has(id))) return false;
     if (tagIds.size > 0 && !activity.tagIds.some((id) => tagIds.has(id))) return false;
+    if (String(params.hasStaff) === 'true' && !activity.staffIds.length) return false;
     if (staffIds.size > 0 && !activity.staffIds.some((id) => staffIds.has(id))) return false;
     if (contributorIds.size > 0 && !activity.contributions?.some((entry) => contributorIds.has(entry.contributorId))) return false;
     if (hasContributions && !activity.contributions?.length) return false;
@@ -1729,9 +1730,6 @@ function normalizeActivityPayload(data: Partial<Activity> & Record<string, unkno
   const counts = { countMale, countFemale, countDiverse, countTotal };
   const date = String(data.date || fallback?.date || localIsoDate(new Date())).slice(0, 10);
   const executionStatus = activityStatusForDate(status(data.executionStatus ?? fallback?.executionStatus), date);
-  if (executionStatus === 'planned' && !isFutureActivityDate(date) && fallback?.executionStatus !== 'planned') {
-    throw new Error('Neue Planungen benötigen ein zukünftiges Datum.');
-  }
   if ((isPlannedActivity(executionStatus) || isFutureActivityDate(date)) && countTotal > 0) {
     throw new Error('Besucherzahlen können erst nach der Durchführung erfasst werden.');
   }
@@ -1819,7 +1817,7 @@ export function getDemoTeamStats(params: DemoQueryParams = {}) {
 }
 
 export function getDemoStatsSummary(params: DemoQueryParams = {}) {
-  const activities = filterActivityRecords(params).filter((activity) => activity.executionStatus !== 'planned').map(hydrateActivity);
+  const activities = filterActivityRecords(params).filter((activity) => String(params.team) === 'true' || activity.executionStatus !== 'planned').map(hydrateActivity);
   const totalActivities = activities.length;
   const totalParticipants = activities.reduce((sum, activity) => sum + participantValue(activity, 'countTotal'), 0);
   const totalDurationMinutes = activities.reduce(
@@ -1972,7 +1970,7 @@ export function getDemoStatisticsYears() {
 }
 
 export function getDemoStatsOverview(params: DemoQueryParams = {}): StatsOverviewResponse {
-  const activities = filterActivityRecords(params).filter((activity) => activity.executionStatus !== 'planned').map(hydrateActivity);
+  const activities = filterActivityRecords(params).filter((activity) => String(params.team) === 'true' || activity.executionStatus !== 'planned').map(hydrateActivity);
   const summaryBase = getDemoStatsSummary(params);
   const byType = new Map<string, { count: number; totalParticipants: number }>();
   const byCohort = new Map<string, { male: number; female: number; diverse: number }>();

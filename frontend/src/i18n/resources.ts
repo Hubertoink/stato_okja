@@ -82,7 +82,11 @@ export const resources = {
         user: 'Benutzer',
         demoHints: 'Demo-Hinweise wieder einblenden',
       },
+      categoryChips: { less: 'Weniger anzeigen', more: '{{count}} weitere anzeigen' },
+      openStatisticsActivity: 'Aktivität öffnen – {{name}} am {{date}}',
+      invitationMessage: 'Persönliche Nachricht (optional)',
       roleInfo: {
+        heading: 'Meine Rolle',
         shortOrgAdmin: 'Org-Admin',
         label: 'Berechtigungen: {{role}}', close: 'Rolleninformation schließen',
         user: 'Arbeitet mit Aktivitäten und Auswertungen der zugewiesenen Organisation. Die Verwaltung von Benutzern und Taxonomien gehört nicht zu dieser Rolle.',
@@ -1293,7 +1297,11 @@ export const resources = {
         user: 'User',
         demoHints: 'Show demo hints again',
       },
+      categoryChips: { less: 'Show less', more: 'Show {{count}} more' },
+      openStatisticsActivity: 'Open activity – {{name}} on {{date}}',
+      invitationMessage: 'Personal message (optional)',
       roleInfo: {
+        heading: 'My role',
         shortOrgAdmin: 'Org-Admin',
         label: 'Permissions: {{role}}', close: 'Close role information',
         user: 'Works with activities and reports in the assigned organization. Managing users and taxonomies is not part of this role.',

@@ -1,3 +1,4 @@
+import { CategoryChips } from '@/components/CategoryChips';
 import { TimeRangeFields, useTimeRangeFields } from '@/components/TimeRangeFields';
 import { activityFormMinutes } from '@/lib/staffTimes';
 import { ActivityContributions } from '@/components/ActivityContributions';
@@ -57,6 +58,7 @@ import {
   type ActivityFormState,
   buildActivitySavePayload,
   applyActivityProjectDefaults,
+  changeActivityDate,
   getActivityEditorValidation,
   createActivityDraft,
   useNewActivityDefaults,
@@ -407,7 +409,7 @@ export default function ActivityQuickAdd({
                     type="date"
                     value={(form.date || '').slice(0, 10)}
                     onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
-                      setForm({ ...form, date: e.target.value, executionStatus: activityStatusForDate(form.executionStatus, e.target.value) })
+                      setForm(changeActivityDate(form, e.target.value))
                     }
                     className="editor-field w-full border px-3 py-2"
                   />
@@ -692,23 +694,9 @@ export default function ActivityQuickAdd({
                         {(form.categoryIds?.length ?? 0) > 1 ? SINGLE_CATEGORY_MESSAGE : 'Eine Kategorie pro Aktivität auswählbar.'}
                       </p>
                     )}
-                    {(categories || []).map((c) => {
-                      const active = (form.categoryIds || []).includes(c.id);
-                      return (
-                        <button
-                          key={c.id}
-                          type="button"
-                          onClick={() => {
-                            setForm({ ...form, categoryIds: selectActivityCategory(form.categoryIds, c.id, categoryMode) });
-                          }}
-                          className="min-h-8 px-2 py-1 rounded-full text-xs border"
-                          style={getSelectableTaxonomyChipStyle(active, c.color)}
-                          aria-pressed={active}
-                        >
-                          {c.name}
-                        </button>
-                      );
-                    })}
+                    <CategoryChips categories={categories} selectedIds={form.categoryIds}
+                      onToggle={id => setForm({ ...form, categoryIds: selectActivityCategory(form.categoryIds, id, categoryMode) })}
+                    />
                     {(categories || []).length === 0 && (
                       <span className="text-xs text-gray-400">{t('quickAdd.noCategories')}</span>
                     )}

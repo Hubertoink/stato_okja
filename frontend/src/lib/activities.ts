@@ -74,6 +74,7 @@ export type ActivitiesFilter = {
   uncategorized?: boolean;
   tagIds?: string[];
   staffIds?: string[];
+  hasStaff?: boolean;
   contributorIds?: string[];
   hasContributions?: boolean;
   cohortIds?: string[];

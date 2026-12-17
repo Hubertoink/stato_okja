@@ -1,7 +1,7 @@
+import { formatActivityDateGerman } from '@/lib/activityDate';
 import { describe, expect, it } from 'vitest';
 import type { Activity } from '@/lib/activities';
 import {
-  formatActivityDateGerman,
   getActivityDurationMinutes,
   getActivityParticipantTotal,
   serializeActivitiesAsCsv,
@@ -78,4 +78,16 @@ it('includes individual minutes, automatic fallback and all statuses in team CSV
   expect(csv).toContain('"120";"120";"Geplant"');
   expect(csv).toContain('"120";"120";"Ausgefallen"');
   expect(serializeActivitiesAsCsv(activities, () => 'Veranstaltung')).not.toContain('Einsatzzeit');
+});
+
+it('exports one row with both names for a shared activity in the whole team', () => {
+  const shared = {
+    date: '2026-01-31', executionStatus: 'completed', durationMinutes: 120,
+    staff: [{ id: 'anna', name: 'Anna' }, { id: 'max', name: 'Max' }],
+  } as Activity;
+  const rows = serializeActivitiesAsCsv([shared], () => 'Veranstaltung', '').split('\r\n');
+  expect(rows).toHaveLength(2);
+  expect(rows[0]).toContain('"Team-Mitglieder";"Status"');
+  expect(rows[1]).toContain('"31.01.2026";"Veranstaltung"');
+  expect(rows[1]).toContain('"120";"Anna, Max";"Durchgeführt"');
 });

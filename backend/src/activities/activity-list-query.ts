@@ -17,6 +17,7 @@ export type ActivityListFilters = {
   uncategorized?: boolean;
   tagIds?: string[];
   staffIds?: string[];
+  hasStaff?: boolean;
   contributorIds?: string[];
   hasContributions?: boolean;
   cohortIds?: string[];
@@ -45,6 +46,11 @@ export function applyActivityRelationJoins<T extends ObjectLiteral>(
     qb.leftJoinAndSelect(`${activityAlias}.${join}`, join);
   }
   return qb;
+}
+
+// A join would multiply aggregate counts for activities with multiple team members.
+export function hasAssignedStaff(alias: 'a' | 'activity') {
+  return `EXISTS (SELECT 1 FROM activity_staff assignment WHERE assignment."activityId" = ${alias}.id)`;
 }
 
 export class ActivityListQuery {
@@ -154,6 +160,7 @@ export class ActivityListQuery {
     if (filters?.tagIds && filters.tagIds.length) {
       qb.andWhere('tags.id IN (:...tagIds)', { tagIds: filters.tagIds });
     }
+    if (filters?.hasStaff) qb.andWhere(hasAssignedStaff('a'));
     if (filters?.staffIds && filters.staffIds.length) {
       // Filter independently so the selected relation still contains the whole team.
       qb.leftJoin('a.staff', 'filteredStaff');

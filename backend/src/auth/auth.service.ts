@@ -757,6 +757,7 @@ export class AuthService {
     role?: 'org_admin' | 'editor' | 'user' | 'superadmin';
     orgId?: string | null;
     orgName?: string;
+    message?: string;
   }): Promise<InviteUserResponse> {
     const email = payload.email.trim().toLowerCase();
     const role = payload.role ?? 'user';
@@ -771,7 +772,7 @@ export class AuthService {
     }
     if (!previous?.passwordHash) {
       // Prepare and send before publishing the new version. Failed delivery leaves the old link usable.
-      await this.sendInvitation({ id, email, name: previous?.name ?? payload.name, inviteTokenVersion: previousVersion + 1 });
+      await this.sendInvitation({ id, email, name: previous?.name ?? payload.name, inviteTokenVersion: previousVersion + 1 }, payload.message);
     }
     return writeMemberships(this.users.manager, async write => {
       const existing = await write.accountByEmail(email);
@@ -816,14 +817,14 @@ export class AuthService {
     });
   }
 
-  private async sendInvitation(user: Pick<User, 'id' | 'email' | 'name' | 'inviteTokenVersion'>) {
+  private async sendInvitation(user: Pick<User, 'id' | 'email' | 'name' | 'inviteTokenVersion'>, message?: string) {
     const token = await this.jwt.signAsync(
       { sub: user.id, purpose: 'invite', version: user.inviteTokenVersion },
       { expiresIn: this.getInviteTokenExpirationSeconds() },
     );
     const origin = process.env.APP_ORIGIN || 'http://localhost:5173';
     try {
-      const result = await this.email.sendInviteEmail(user.email, user.name || user.email, `${origin}/accept-invite?token=${token}`);
+      const result = await this.email.sendInviteEmail(user.email, user.name || user.email, `${origin}/accept-invite?token=${token}`, message);
       if (!result.queued) throw new HttpException({ code: 'SMTP_NOT_CONFIGURED', message: 'Die Einladungs-E-Mail konnte nicht gesendet werden: Der E-Mail-Versand (SMTP) ist nicht konfiguriert. Bitte die Administration kontaktieren.' }, HttpStatus.SERVICE_UNAVAILABLE);
     } catch (error) {
       if (error instanceof HttpException) throw error;
@@ -831,7 +832,7 @@ export class AuthService {
     }
   }
 
-  async resendInvite(userId: string, actorRole: string, orgId?: string | null) {
+  async resendInvite(userId: string, actorRole: string, orgId?: string | null, message?: string) {
     if (actorRole !== 'superadmin' && actorRole !== 'org_admin') throw new ForbiddenException('Nicht erlaubt');
     const globalAdmin = actorRole === 'superadmin' && orgId === null;
     if (!globalAdmin && !orgId) throw new ForbiddenException('Organisation ist erforderlich');
@@ -844,7 +845,7 @@ export class AuthService {
     if (previous.passwordHash) throw new ConflictException('Die Einladung wurde bereits angenommen. Bitte die Benutzerliste aktualisieren.');
     const previousVersion = previous.inviteTokenVersion ?? 0;
     const nextVersion = previousVersion + 1;
-    await this.sendInvitation({ ...previous, inviteTokenVersion: nextVersion });
+    await this.sendInvitation({ ...previous, inviteTokenVersion: nextVersion }, message);
     return writeMemberships(this.users.manager, async write => {
       const user = await write.findAccount(userId);
       if (!user || user.passwordHash || user.email !== previous.email || (user.inviteTokenVersion ?? 0) !== previousVersion) {

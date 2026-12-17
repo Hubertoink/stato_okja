@@ -1,6 +1,7 @@
 .profile-role {
   display: flex;
-  justify-content: center;
+  flex-direction: column;
+  align-items: center;
 }
 .profile-role-trigger {
   min-height: 44px;

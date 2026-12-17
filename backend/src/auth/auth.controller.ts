@@ -2,6 +2,7 @@ import { readRefreshCookie, sealRefreshCookie } from './refresh-cookie';
 import { annualTargetsEnabled } from '../stats/annual-targets.guard';
 import { getActivityCategoryMode } from '../config/activity-category.config';
 import { Body, Controller, Delete, Get, Headers, Param, Patch, Post, Query, Req, Res, UseGuards, BadRequestException, ForbiddenException } from '@nestjs/common';
+import { ApiBody } from '@nestjs/swagger';
 import { Throttle } from '@nestjs/throttler';
 import type { Response } from 'express';
 import { AuthService, type AuthenticatedSessionResponse } from './auth.service';
@@ -22,6 +23,7 @@ import {
   ChangePasswordDto,
   CreateLocalUserDto,
   InitialSetupDto,
+  InvitationMessageDto,
   InviteUserDto,
   LoginDto,
   RequestPasswordResetDto,
@@ -353,11 +355,13 @@ export class AuthController {
   @Roles('superadmin', 'org_admin')
   @Throttle(AUTH_RATE_LIMIT)
   @Post('users/:id/resend-invite')
+  @ApiBody({ type: InvitationMessageDto, required: false })
   resendInvite(
+    @Body() body: InvitationMessageDto,
     @Param('id') id: string,
     @Req() req: { user: { role: string }; effectiveOrgId?: string | null },
   ) {
-    return this.auth.resendInvite(id, req.user.role, req.effectiveOrgId);
+    return this.auth.resendInvite(id, req.user.role, req.effectiveOrgId, body?.message);
   }
 
   @UseGuards(JwtAuthGuard, OrgScopeGuard, RolesGuard)

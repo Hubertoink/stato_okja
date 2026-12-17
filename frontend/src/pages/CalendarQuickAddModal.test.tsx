@@ -1,3 +1,4 @@
+import { activityToday } from '@/lib/activityExecutionStatus';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Activity } from '@/lib/activities';
@@ -231,6 +232,22 @@ describe('planned activity workflow', () => {
     fireEvent.click(screen.getByRole('menuitemradio', { name: 'Geplant' }));
     fireEvent.click(screen.getByRole('button', { name: 'Speichern' }));
     expect(state.mutate).toHaveBeenCalledWith(expect.objectContaining({ executionStatus: 'planned', countTotal: 0, cohorts: [] }), expect.anything());
+  });
+  it.each([activityToday(), '2020-11-01'])('documents a plan moved to %s by default', (date) => {
+    render(<ActivityQuickAdd dateISO={future} activity={plan()} onClose={vi.fn()} />);
+    fireEvent.change(document.querySelector('input[type="date"]')!, { target: { value: date } });
+    expect(screen.getByRole('button', { name: 'Stattgefunden' })).toBeInTheDocument();
+    expect(screen.getByLabelText('6-9 Jahre W')).toBeEnabled();
+    fireEvent.click(screen.getByRole('button', { name: 'Speichern' }));
+    expect(state.mutate.mock.calls[0][0].data).toMatchObject({ date, executionStatus: 'completed' });
+  });
+  it('allows explicitly planning a new activity after moving it to today', () => {
+    render(<ActivityQuickAdd dateISO={future} project={{ id: 'project-1', title: 'Sport', type: 'event', defaultStartTime: '15:00', defaultEndTime: '17:00' } as never} onClose={vi.fn()} />);
+    fireEvent.change(document.querySelector('input[type="date"]')!, { target: { value: activityToday() } });
+    fireEvent.click(screen.getByRole('button', { name: 'Stattgefunden' }));
+    fireEvent.click(screen.getByRole('menuitemradio', { name: 'Geplant' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Speichern' }));
+    expect(state.mutate).toHaveBeenCalledWith(expect.objectContaining({ executionStatus: 'planned' }), expect.anything());
   });
   it('uses the same planning default on the standalone create page', () => {
     render(<MemoryRouter initialEntries={['/activities/new?date=' + future]}><ActivityCreatePage /></MemoryRouter>);

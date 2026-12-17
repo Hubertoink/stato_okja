@@ -1,3 +1,4 @@
+import { ApiPropertyOptional } from '@nestjs/swagger';
 import { IsAscii, IsBoolean, IsEmail, IsIn, IsOptional, IsString, IsUUID, Length, MaxLength, MinLength } from 'class-validator';
 import { SUPPORTED_LOCALES, SUPPORTED_THEME_MODES, SUPPORTED_NAVIGATION_LAYOUTS, type NavigationLayout, SUPPORTED_VIEW_DENSITIES, type SupportedLocale, type ThemeMode, type ViewDensity } from '../../users/entities/user.entity';
 
@@ -43,7 +44,15 @@ export class ResendTwoFactorDto {
   challengeToken!: string;
 }
 
-export class InviteUserDto {
+export class InvitationMessageDto {
+  @ApiPropertyOptional({ maxLength: 1000, description: 'Persönliche Nachricht in der Einladungs-E-Mail' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(1000)
+  message?: string;
+}
+
+export class InviteUserDto extends InvitationMessageDto {
   @IsAscii()
   @IsEmail()
   @MaxLength(200)

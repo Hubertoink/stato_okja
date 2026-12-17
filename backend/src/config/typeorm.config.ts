@@ -1,3 +1,4 @@
+import { types as pgTypes } from 'pg';
 import { DataSource, DataSourceOptions } from 'typeorm';
 import { config as dotenvConfig } from 'dotenv';
 import path from 'path';
@@ -6,6 +7,16 @@ import { getDatabaseTlsPolicy } from './security.config';
 dotenvConfig();
 
 const postgresSessionOptions = '-c timezone=UTC';
+
+const PG_TIMESTAMP_OID = 1114;
+
+// Postgres `timestamp without time zone` values are timezone-naive.
+// We store and interpret them as UTC so JSON serialization stays stable
+// even when the Node process runs with a local TZ like Europe/Berlin.
+pgTypes.setTypeParser(PG_TIMESTAMP_OID, (value) => {
+  if (!value) return null;
+  return new Date(`${value}Z`);
+});
 
 function buildTypeOrmConfig(): DataSourceOptions {
   const dbType = (process.env.DB_TYPE || 'postgres').toLowerCase();
@@ -66,7 +77,7 @@ function buildTypeOrmConfig(): DataSourceOptions {
     logging: base.logging,
     invalidWhereValuesBehavior: base.invalidWhereValuesBehavior,
     // Keep Postgres sessions in UTC so legacy `timestamp without time zone`
-    // columns stay aligned with the runtime parser in main.ts.
+    // columns stay aligned with the timestamp parser above.
     extra: { options: postgresSessionOptions },
     ...(useSsl ? { ssl: { rejectUnauthorized } } : {}),
   };

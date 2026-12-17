@@ -1,3 +1,4 @@
+import { CategoryChips } from '@/components/CategoryChips';
 import { TimeRangeFields, useTimeRangeFields } from '@/components/TimeRangeFields';
 import AnnualTargetCards from '@/components/AnnualTargetCards';
 import { usePublicConfig } from '@/lib/publicConfig';
@@ -1640,23 +1641,9 @@ function ProjectForm({
     <div>
       <label className="block text-sm font-medium mb-1">{autoT('ui_358210386a4f')}</label>
       <div className="flex flex-wrap gap-2">
-        {(categories || []).map((c) => {
-          const active = String(form.categoryId || '') === c.id;
-          const color = c.color || '#7aa39a';
-          return (
-            <button
-              key={c.id}
-              type="button"
-              onClick={() => update('categoryId', active ? null : c.id)}
-              className="px-2 py-1 rounded-full text-xs border"
-              style={getSelectableTaxonomyChipStyle(active, color)}
-              title={c.name}
-              aria-pressed={active}
-            >
-              {c.name}
-            </button>
-          );
-        })}
+        <CategoryChips categories={categories} selectedIds={form.categoryId ? [form.categoryId] : []}
+          onToggle={id => update('categoryId', form.categoryId === id ? null : id)}
+        />
       </div>
       {canCreateOwnCategories ? (
         <div className="mt-3">

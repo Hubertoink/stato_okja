@@ -19,15 +19,21 @@ describe('pending invitations in the user list', () => {
     onReload={onReload} onAssign={vi.fn()} onDelete={vi.fn()} resetConfig={DEFAULT_PUBLIC_CONFIG} showToast={showToast}
   />);
   beforeEach(() => vi.clearAllMocks());
+  function sendAgain() {
+    fireEvent.click(screen.getByRole('button', { name: 'Erneut einladen' }));
+    expect(resendUserInvitation).not.toHaveBeenCalled();
+    fireEvent.change(screen.getByLabelText('Persönliche Nachricht (optional)'), { target: { value: ' Hallo Mara! ' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Einladung senden' }));
+  }
 
   it.each([false, true])('shows pending status and resends on desktop/mobile (%s)', async (isMobile) => {
     let finish!: () => void;
     vi.mocked(resendUserInvitation).mockReturnValueOnce(new Promise<void>((resolve) => { finish = resolve; }));
     view(isMobile);
     expect(screen.getByText('Einladung offen')).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Erneut einladen' }));
+    sendAgain();
     expect(screen.getByRole('button', { name: 'Wird gesendet …' })).toBeDisabled();
-    expect(resendUserInvitation).toHaveBeenCalledExactlyOnceWith('pending');
+    expect(resendUserInvitation).toHaveBeenCalledExactlyOnceWith('pending', 'Hallo Mara!');
     finish();
     await waitFor(() => expect(onReload).toHaveBeenCalledOnce());
     expect(showToast).toHaveBeenCalledWith(expect.stringContaining('erneut gesendet'), { type: 'success' });
@@ -57,8 +63,8 @@ describe('pending invitations in the user list', () => {
   it('keeps resend available and reports delivery errors', async () => {
     vi.mocked(resendUserInvitation).mockRejectedValueOnce({ response: { status: 503, data: { message: 'Versand fehlgeschlagen' } } });
     view();
-    fireEvent.click(screen.getByRole('button', { name: 'Erneut einladen' }));
-    await waitFor(() => expect(screen.getByRole('button', { name: 'Erneut einladen' })).toBeEnabled());
+    sendAgain();
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Einladung senden' })).toBeEnabled());
     expect(showToast).toHaveBeenCalledWith('Versand fehlgeschlagen', { type: 'error' });
     expect(onReload).not.toHaveBeenCalled();
   });
@@ -66,7 +72,7 @@ describe('pending invitations in the user list', () => {
   it('refreshes stale pending status when the invitation has already been accepted', async () => {
     vi.mocked(resendUserInvitation).mockRejectedValueOnce({ response: { status: 409 } });
     view();
-    fireEvent.click(screen.getByRole('button', { name: 'Erneut einladen' }));
+    sendAgain();
     await waitFor(() => expect(onReload).toHaveBeenCalledOnce());
     expect(showToast).toHaveBeenCalledWith(expect.any(String), { type: 'error' });
   });

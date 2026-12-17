@@ -198,8 +198,8 @@ export type InviteUserResult = {
   };
 };
 
-export async function inviteUserApi(payload: { email: string; name?: string; role?: 'org_admin' | 'editor' | 'user'; orgId?: string|null }): Promise<InviteUserResult> {
-  const res = await api.post<InviteUserResult>('/auth/invite', payload);
+export async function inviteUserApi(payload: { email: string; message?: string; name?: string; role?: 'org_admin' | 'editor' | 'user'; orgId?: string|null }): Promise<InviteUserResult> {
+  const res = await api.post<InviteUserResult>('/auth/invite', { ...payload, message: payload.message?.trim() || undefined });
   return res.data;
 }
 

@@ -3,8 +3,9 @@ import ContributionStatistics from './statistics/ContributionStatistics';
 import { useStaff } from '@/lib/staff';
 import { StatisticsEmptyState } from './statistics/StatisticsEmptyState';
 import { DataTransition } from '@/components/ui/DataTransition';
-import { MonthActivityIndicator, monthlyActivityCounts } from './statistics/MonthActivityIndicator';
+import { formatActivityDateGerman } from '@/lib/activityDate';
 import { useStatisticsMonthCounts } from './statistics/useStatisticsOverview';
+import { MonthActivityIndicator, monthlyActivityCounts } from './statistics/MonthActivityIndicator';
 import { StatisticsTabs } from '@/components/AnnualTargetCards';
 import { formatStatisticsReportPeriod } from './statistics/reportPeriod';
 import { useTranslation } from 'react-i18next';
@@ -301,7 +302,10 @@ export default function Statistics() {
   const teamMemberFilter = audience === 'team' ? (
     <TeamMemberChips people={teamPeople} selectedId={selectedTeamMember} onChange={setSelectedTeamMember} />
   ) : null;
-  const monthCountsQ = useStatisticsMonthCounts(statsParams, scopeKey, selectedYear, ready && filterMode === 'month' && !isCustomRange);
+  const monthCountsQ = useStatisticsMonthCounts(
+    statsParams, scopeKey, selectedYear, ready && filterMode === 'month' && !isCustomRange,
+    audience === 'team' ? { staffId: selectedTeamMember || undefined } : undefined,
+  );
   const monthCounts = monthlyActivityCounts(monthCountsQ.data ?? [], selectedYear);
   const monthMaximum = Math.max(0, ...monthCounts);
   const monthDescription = (month: number, name: string) => monthCountsQ.data
@@ -1019,7 +1023,7 @@ export default function Statistics() {
         cohorts: cohortsAll as Cohort[],
         projects: projectsAll,
         weeklyProfile,
-        exportRangeLabel,
+        exportRangeLabel: buildStatisticsExportRangeLabel(formatActivityDateGerman(from), formatActivityDateGerman(to)),
         fileName: getControllingExportFileName(),
         fetchLogbookEntries: () =>
           fetchAllLogbookEntries({

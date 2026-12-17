@@ -64,8 +64,10 @@ export function useStatisticsYears(scopeKey: string, enabled: boolean, refreshIn
 }
 
 // One small daily aggregate for the year, independent of the selected month.
-export function useStatisticsMonthCounts(params: StatisticsOverviewParams, scopeKey: string, year: string, enabled: boolean) {
-  const annualParams = { ...params, from: `${year}-01-01`, to: `${year}-12-31` };
+export function useStatisticsMonthCounts(
+  params: StatisticsOverviewParams, scopeKey: string, year: string, enabled: boolean, team?: { staffId?: string },
+) {
+  const annualParams = { ...params, team: team ? true : undefined, staffId: team?.staffId, from: `${year}-01-01`, to: `${year}-12-31` };
   return useQuery({
     queryKey: ['stats:month-counts', scopeKey, annualParams],
     enabled: enabled && /^\d{4}$/.test(year),

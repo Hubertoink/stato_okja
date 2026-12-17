@@ -1,3 +1,4 @@
+import { formatActivityDateGerman } from '@/lib/activityDate';
 import type { Contribution, Contributor } from './contributors';
 
 type ContributionActivity = { id: string; date: string; title?: string | null; project?: { title?: string | null } | null; contributions?: Contribution[] | null };
@@ -9,7 +10,7 @@ export function buildContributionExport(activities: ContributionActivity[], peop
   const rows = activities.flatMap(activity => {
     const entries = (activity.contributions || [])
       .filter(entry => !selected.size || selected.has(entry.contributorId))
-      .map(entry => ({ activityId: activity.id, date: activity.date.slice(0, 10), project: activity.project?.title || '', title: activity.title || '', name: names.get(entry.contributorId) || entry.contributorId, minutes: entry.minutes }));
+      .map(entry => ({ activityId: activity.id, date: formatActivityDateGerman(activity.date), project: activity.project?.title || '', title: activity.title || '', name: names.get(entry.contributorId) || entry.contributorId, minutes: entry.minutes }));
     if (entries.length) {
       byActivity.set(activity.id, {
         names: entries.map(entry => entry.name).join(', '),

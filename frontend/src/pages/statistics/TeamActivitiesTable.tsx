@@ -27,7 +27,7 @@ export function TeamActivitiesTable({
       weekdays: params.weekdays,
       closureState: params.closureState,
       projectIds: params.projectId ? [params.projectId] : undefined,
-      staffIds: [staffId],
+      ...(staffId ? { staffIds: [staffId] } : { hasStaff: true }),
       executionStatuses: ['completed', 'planned', 'cancelled'],
     };
   const query = useActivitiesPaged(filters, page, 50);

@@ -80,6 +80,7 @@ export type ActivitiesFilter = {
   contributorIds?: string[];
   hasContributions?: boolean;
   cohortIds?: string[];
+  visitorFeatureIds?: string[];
   executionStatuses?: ActivityExecutionStatus[];
   closureState?: OrganizationClosureStateFilter;
   hasNotes?: boolean;
@@ -105,7 +106,7 @@ export function buildActivityQueryParams(
   const qp: Record<string, unknown> = { ...params };
   applyOrgScopeParam(qp, scope);
   const arrayKeys: (keyof ActivitiesFilter)[] = [
-    'types', 'locationIds', 'projectIds', 'categoryIds', 'tagIds', 'staffIds', 'contributorIds', 'cohortIds', 'executionStatuses',
+    'types', 'locationIds', 'projectIds', 'categoryIds', 'tagIds', 'staffIds', 'contributorIds', 'cohortIds', 'visitorFeatureIds', 'executionStatuses',
   ];
   for (const key of arrayKeys) {
     const value = params?.[key];

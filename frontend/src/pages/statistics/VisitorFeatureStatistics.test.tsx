@@ -46,6 +46,7 @@ const total = {
 };
 const series = {
   total,
+  days: [{ date: '2026-01-03', recorded: 20, counts: [8, 10] }],
   months: [
     { ...total, activities: 2, total: 20, month: '2026-01' },
     {
@@ -81,7 +82,27 @@ function Report() {
     <>
       <Button onClick={() => ref.current?.export()}>Export</Button>
       {selection.chips}
-      <VisitorFeatureStatistics ref={ref} params={params} selection={selection} />
+      <VisitorFeatureStatistics
+        ref={ref}
+        params={params}
+        selection={selection}
+        renderRing={(id, _title, segments) => (
+          <ul aria-label={id}>
+            {segments.map((segment) => (
+              <li key={segment.name}>
+                {segment.name} · {segment.value}
+              </li>
+            ))}
+          </ul>
+        )}
+        renderTrend={(days, label) => (
+          <p>
+            {label} am {days[0].date} · {days[0].totalParticipants}
+          </p>
+        )}
+      >
+        <p>Aktivitätentabelle</p>
+      </VisitorFeatureStatistics>
     </>
   );
 }
@@ -113,7 +134,7 @@ it('passes all activity filters to statistics and exports only the selected resp
       }) as never,
   );
   showReport();
-  expect(await screen.findByText('8 · 40 %')).toBeVisible();
+  expect(await screen.findByText('Ja · 8')).toBeVisible();
   expect(api.get).toHaveBeenCalledWith(
     '/stats/visitor-features',
     expect.objectContaining({
@@ -121,9 +142,15 @@ it('passes all activity filters to statistics and exports only the selected resp
     }),
   );
   expect(screen.queryByRole('combobox')).toBeNull();
+  expect(screen.getByText('Mit Erhebung · 2')).toBeVisible();
+  expect(screen.getByText('Ohne Erhebung · 1')).toBeVisible();
+  expect(screen.getByText('Aktivitätentabelle')).toBeVisible();
+  expect(screen.queryByText('Monatswerte als Tabelle')).toBeNull();
+  expect(screen.getByText('Beispiel · mit Antwort am 2026-01-03 · 18')).toBeVisible();
   fireEvent.click(screen.getByRole('button', { name: 'Keine Angabe' }));
-  expect(screen.queryByText('8 · 40 %')).toBeNull();
-  expect(screen.getByText('2 · 10 %')).toBeVisible();
+  expect(screen.queryByText('Ja · 8')).toBeNull();
+  expect(screen.getByText('Keine Angabe · 2')).toBeVisible();
+  expect(screen.getByText('Beispiel · Keine Angabe am 2026-01-03 · 2')).toBeVisible();
   for (const [label, format] of [
     ['CSV', 'csv'],
     ['Excel', 'xlsx'],
@@ -165,8 +192,8 @@ it('switches feature chips and keeps unrecorded visits out of the ring and filte
   showReport();
   fireEvent.click(await screen.findByRole('button', { name: 'Nein' }));
   fireEvent.click(screen.getByRole('button', { name: 'Erstbesuche · Verbund' }));
-  expect(await screen.findByText('8 · 32 %')).toBeVisible();
-  expect(screen.getByText('17 · 68 %')).toBeVisible();
+  expect(await screen.findByText('Erstbesuche · 8')).toBeVisible();
+  expect(screen.getByText('Übrige erfasste Teilnahmen · 17')).toBeVisible();
   expect(screen.queryByRole('button', { name: 'Alle Antworten' })).toBeNull();
   fireEvent.click(screen.getByRole('button', { name: 'Export' }));
   fireEvent.click(await screen.findByRole('button', { name: 'Excel' }));
@@ -197,5 +224,5 @@ it('does not draw a percentage for an empty denominator', async () => {
   expect(
     await screen.findByText('Keine erfassten Teilnahmen im gewählten Zeitraum.'),
   ).toBeVisible();
-  expect(screen.queryByLabelText('Anteile an erfassten Teilnahmen')).toBeNull();
+  expect(screen.queryByLabelText('feature-distribution')).toBeNull();
 });

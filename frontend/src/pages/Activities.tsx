@@ -8,6 +8,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { getActivityListPosition, saveActivityListPosition, useRestoreActivityListPosition } from '@/lib/activityListPosition';
 import { useIsMobile } from '@/lib/useIsMobile';
+import { useVisitorFeatures } from '@/lib/visitorFeatures';
 import { fetchAllActivities, useActivitiesPaged, type ActivitiesFilter } from '@/lib/activities';
 import { fetchAllLogbookEntries, type LogbookEntry } from '@/lib/logbook';
 import ActivityExecutionStatusBadge from '@/components/ActivityExecutionStatusBadge';
@@ -166,6 +167,7 @@ export default function Activities() {
   useEffect(() => {
     saveActivitiesFilters({ advanced, order, search: searchTerm });
   }, [advanced, order, searchTerm]);
+  const features = useVisitorFeatures(!!effectiveAdvanced.visitorFeatureIds?.length);
   const filters = {
     search: searchTerm.trim() || undefined,
     from: effectiveAdvanced.from,
@@ -181,6 +183,7 @@ export default function Activities() {
     contributorIds: effectiveAdvanced.contributorIds,
     hasContributions: effectiveAdvanced.hasContributions,
     cohortIds: effectiveAdvanced.cohortIds,
+    visitorFeatureIds: effectiveAdvanced.visitorFeatureIds,
     executionStatuses: effectiveAdvanced.executionStatuses,
     hasNotes: effectiveAdvanced.hasNotes,
     participantsMin: effectiveAdvanced.participantsMin,
@@ -220,6 +223,7 @@ export default function Activities() {
         !current.contributorIds?.length &&
         !current.hasContributions &&
         !current.cohortIds?.length &&
+        !current.visitorFeatureIds?.length &&
         !current.hasNotes &&
         !current.participantsMin &&
         !current.participantsMax &&
@@ -833,6 +837,7 @@ export default function Activities() {
               onClose={() => setFilterDrawer(false)}
               onApply={(filters) => {
                 setAdvanced(filters);
+                setPage(1);
                 setOrder('desc');
                 setFilterDrawer(false);
               }}
@@ -900,6 +905,10 @@ export default function Activities() {
           {tagsBadgeLabel ? <ActiveFilterBadge label={tagsBadgeLabel} /> : null}
           {effectiveAdvanced.hasContributions && <ActiveFilterBadge label="Mitwirkung vorhanden" />}
           {!!effectiveAdvanced.contributorIds?.length && <ActiveFilterBadge label={formatSelectedFilterBadge('Mitwirkende', effectiveAdvanced.contributorIds, new Map((contributors.data || []).map(person => [person.id, person.name]))) || 'Mitwirkende'} />}
+          {!!effectiveAdvanced.visitorFeatureIds?.length && (
+            <ActiveFilterBadge label={formatSelectedFilterBadge('Besuchermerkmale', effectiveAdvanced.visitorFeatureIds,
+              new Map(features.data?.map(feature => [feature.id, feature.name]))) || 'Besuchermerkmale'} />
+          )}
           {staffBadgeLabel ? <ActiveFilterBadge label={staffBadgeLabel} /> : null}
           {cohortsBadgeLabel ? <ActiveFilterBadge label={cohortsBadgeLabel} /> : null}
           {executionStatusBadgeLabel ? (

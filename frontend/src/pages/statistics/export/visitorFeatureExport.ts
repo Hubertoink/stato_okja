@@ -9,7 +9,11 @@ export type VisitorPeriod = {
   recorded: number;
   counts: number[];
 };
-export type VisitorSeries = { total: VisitorPeriod; months: VisitorPeriod[] };
+export type VisitorSeries = {
+  total: VisitorPeriod;
+  months: VisitorPeriod[];
+  days?: Array<{ date: string; recorded: number; counts: number[] }>;
+};
 
 export function featureSeriesRows(feature: VisitorFeature, data: VisitorSeries, answer: string) {
   const labels = featureLabels(feature);

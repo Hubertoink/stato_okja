@@ -9,6 +9,7 @@ import { User } from '../../users/entities/user.entity';
 import { readdir } from 'fs/promises';
 import { resolve } from 'path';
 import { DataSource, type DataSourceOptions } from 'typeorm';
+import { ActivityListQuery } from '../../activities/activity-list-query';
 import { Activity } from '../../activities/entities/activity.entity';
 import { ActivityExecutionStatus, ActivityType } from '../../common/enums';
 import { Staff } from '../../staff/entities/staff.entity';
@@ -177,6 +178,45 @@ describePostgres('PostgreSQL-First-Run und Migrationen', () => {
       expect(await visible()).toEqual([a.id, b.id]);
       await service.updateOrgTaxonomySettingsScoped(child.id, { settings: null }, actor);
       expect(await visible()).toEqual([a.id]);
+    } finally {
+      await db.destroy();
+    }
+  }, 60_000);
+
+  it('filtert erhobene Merkmale vor der Seiteneinteilung und summiert Tageswerte je Organisation', async () => {
+    const db = await openRuntimeDataSource();
+    try {
+      const orgs = db.getRepository(Organization);
+      const [own, other] = await orgs.save([{ name: 'Ort A' }, { name: 'Ort B' }]);
+      const features = db.getRepository(VisitorFeature);
+      const [a, b] = await features.save(['A', 'B'].map(name => features.create({
+        name, orgId: own.id, kind: 'count', options: ['Anzahl'],
+      })));
+      const activities = db.getRepository(Activity);
+      const create = (day: number, value?: number, orgId = own.id, second = false) => activities.create({
+        orgId, date: new Date(2026, 2, day), type: ActivityType.EVENT, countMale: 12, countTotal: 12,
+        visitorFeatures: [
+          ...(value === undefined ? [] : [{featureId: a.id, counts:[value]}]),
+          ...(second ? [{featureId:b.id, counts:[1]}] : []),
+        ],
+      });
+      await activities.save([create(1, 0), create(2, 5), create(2, 3, own.id, true),
+        create(3), create(4, undefined, own.id, true), create(5, 6, other.id)]);
+      const service = new OrgsService(orgs, db.getRepository(Location), db.getRepository(Category),
+        db.getRepository(Tag), db.getRepository(Cohort), features, activities, db.getRepository(Project), db.getRepository(User));
+      const list = new ActivityListQuery(activities, service);
+      const filters = {orgId: own.id, visitorFeatureIds: [a.id]};
+      const last = await list.findPaged({...filters, limit: 2, page: 2});
+      expect(last.total).toBe(3);
+      expect(last.data[0].visitorFeatures).toEqual([{featureId: a.id, counts:[0]}]);
+      expect(await list.findAll({...filters, visitorFeatureIds:[a.id, b.id]})).toHaveLength(4);
+      const stats = new StatsService(db, activities, db.getRepository(Cohort), service);
+      const result = await stats.getVisitorFeatureStatistics({ orgId: own.id }, a.id);
+      expect(result.total).toMatchObject({activities:5, recordedActivities:3, recorded:36, counts:[8]});
+      expect(result.days).toEqual([
+        {date:'2026-03-01',recorded:12,counts:[0]},
+        {date:'2026-03-02',recorded:24,counts:[8]},
+      ]);
     } finally {
       await db.destroy();
     }

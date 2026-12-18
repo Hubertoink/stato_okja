@@ -21,6 +21,7 @@ export type ActivityListFilters = {
   contributorIds?: string[];
   hasContributions?: boolean;
   cohortIds?: string[];
+  visitorFeatureIds?: string[];
   executionStatuses?: string[];
   closureState?: string;
   weekdays?: number[];
@@ -165,6 +166,18 @@ export class ActivityListQuery {
       // Filter independently so the selected relation still contains the whole team.
       qb.leftJoin('a.staff', 'filteredStaff');
       qb.andWhere('filteredStaff.id IN (:...staffIds)', { staffIds: filters.staffIds });
+    }
+    if (filters?.visitorFeatureIds?.length) {
+      // An explicitly recorded zero is still an observation. Filter before counting/paging.
+      const postgres = this.usesPostgresCohortQuery();
+      const source = postgres
+        ? "jsonb_array_elements(COALESCE(NULLIF(a.visitorFeatures, ''), '[]')::jsonb)"
+        : "json_each(COALESCE(NULLIF(a.visitorFeatures, ''), '[]'))";
+      const id = postgres ? "feature_entry->>'featureId'" : "json_extract(feature_entry.value, '$.featureId')";
+      qb.andWhere(
+        'EXISTS (SELECT 1 FROM ' + source + ' AS feature_entry WHERE ' + id + ' IN (:...visitorFeatureIds))',
+        { visitorFeatureIds: filters.visitorFeatureIds },
+      );
     }
     if (filters?.hasContributions || filters?.contributorIds?.length) {
       const postgres = this.usesPostgresCohortQuery();

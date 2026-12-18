@@ -1,4 +1,5 @@
 import { formatActivityDateGerman } from '@/lib/activityDate';
+import type { FeatureMetric } from '../featureMetric';
 import type { Activity } from '@/lib/activities';
 import { colorForActivityType } from '@/lib/colors';
 import { autoT } from '@/i18n/auto';
@@ -73,7 +74,7 @@ function csvEscape(value: string | number) {
   return `"${safeText.replace(/"/g, '""')}"`;
 }
 
-export function serializeActivitiesAsCsv(activities: Activity[], getTypeLabel: ActivityTypeLabel, staffId?: string) {
+export function serializeActivitiesAsCsv(activities: Activity[], getTypeLabel: ActivityTypeLabel, staffId?: string, metric?: FeatureMetric) {
   const rows = toActivityExportRows(activities, getTypeLabel);
   const values: Array<Array<string | number>> = [
     [
@@ -87,6 +88,7 @@ export function serializeActivitiesAsCsv(activities: Activity[], getTypeLabel: A
       autoT('ui_3c363836cf4e'),
       autoT('ui_d62550d402f1'),
       ...teamColumnHeaders(staffId),
+      ...(metric ? [metric.label] : []),
     ],
     ...rows.map((row, index) => [
       row.date,
@@ -99,6 +101,7 @@ export function serializeActivitiesAsCsv(activities: Activity[], getTypeLabel: A
       row.diverse,
       row.duration,
       ...teamColumns(activities[index], staffId),
+      ...(metric ? [metric.activityValue(activities[index])] : []),
     ]),
   ];
 
@@ -111,16 +114,18 @@ export async function exportActivitiesAsCsv({
   getTypeLabel,
   onProgress,
   staffId,
+  metric,
 }: {
   activities: Activity[];
   fileName: string;
   getTypeLabel: ActivityTypeLabel;
   onProgress: ProgressHandler;
   staffId?: string;
+  metric?: FeatureMetric;
 }) {
   onProgress(autoT('ui_fdc6078908bb'));
   await new Promise(requestAnimationFrame);
-  const blob = new Blob([serializeActivitiesAsCsv(activities, getTypeLabel, staffId)], {
+  const blob = new Blob([serializeActivitiesAsCsv(activities, getTypeLabel, staffId, metric)], {
     type: 'text/csv;charset=utf-8',
   });
   const url = URL.createObjectURL(blob);
@@ -141,12 +146,14 @@ export async function exportActivitiesAsExcel({
   getTypeLabel,
   onProgress,
   staffId,
+  metric,
 }: {
   activities: Activity[];
   fileName: string;
   getTypeLabel: ActivityTypeLabel;
   onProgress: ProgressHandler;
   staffId?: string;
+  metric?: FeatureMetric;
 }) {
   onProgress(autoT('ui_fdc6078908bb'));
   await new Promise(requestAnimationFrame);
@@ -163,6 +170,7 @@ export async function exportActivitiesAsExcel({
       autoT('ui_3c363836cf4e'),
       autoT('ui_d62550d402f1'),
       ...teamColumnHeaders(staffId),
+      ...(metric ? [metric.label] : []),
     ],
     ...rows.map((row, index) => [
       row.date,
@@ -175,6 +183,7 @@ export async function exportActivitiesAsExcel({
       row.diverse,
       row.duration === '' ? '' : row.duration,
       ...teamColumns(activities[index], staffId),
+      ...(metric ? [metric.activityValue(activities[index])] : []),
     ]),
   ];
   const xlsx = await import('xlsx-js-style');
@@ -194,6 +203,7 @@ export async function exportActivitiesAsExcel({
     { wch: 8 },
     { wch: 8 },
     { wch: 12 },
+    ...(metric ? [{ wch: Math.min(42, Math.max(16, metric.label.length + 2)) }] : []),
     ...(staffId !== undefined ? [{ wch: staffId ? 18 : 40 }, { wch: 16 }] : []),
   ];
   for (let column = 0; column < (sheetRows[0]?.length || 0); column++) {

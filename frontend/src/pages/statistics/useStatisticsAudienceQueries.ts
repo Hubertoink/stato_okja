@@ -47,7 +47,10 @@ export function useStatisticsAudienceQueries({
   const visitors = audience === 'visitors';
   const visitorOptions = { enabled: ready && visitors, refetchOnWindowFocus: true, refetchIntervalMs: refreshInterval };
   const overviewQ = useStatisticsOverview(statsParams, scopeKey, visitorOptions);
-  const activitiesPageQ = useActivitiesPaged(activitiesParams, page, limit, visitorOptions);
+  const activitiesPageQ = useActivitiesPaged(activitiesParams, page, limit, {
+    ...visitorOptions,
+    enabled: ready && (visitors || (audience === 'features' && !!activitiesParams.visitorFeatureIds?.length)),
+  });
   const teamQuery = useTeamStatisticsQuery(statsParams, audience === 'team');
   const yearsQuery = useStatisticsYears(scopeKey, ready && !visitors, refreshInterval);
   const years = visitors ? overviewQ.data?.availableYears : yearsQuery.data;

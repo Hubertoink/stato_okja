@@ -10,6 +10,7 @@ import { StatisticsTabs } from '@/components/AnnualTargetCards';
 import { formatStatisticsReportPeriod } from './statistics/reportPeriod';
 import { useTranslation } from 'react-i18next';
 import { useActiveOrganizationName } from '@/lib/useActiveOrganizationName';
+import { featureMetric } from './statistics/featureMetric';
 import { useVisitorFeatureFilter, VisitorFeatureStatistics, type VisitorFeatureHandle } from './statistics/VisitorFeatureStatistics';
 import { TeamStatistics, TeamMemberChips, type TeamStatisticsHandle } from './statistics/TeamStatistics';
 import { useState, useMemo, useRef, useEffect } from 'react';
@@ -53,6 +54,7 @@ import {
   normalizeActivityExecutionStatuses,
 } from '@/lib/activityExecutionStatus';
 import {
+  aggregateStatisticsTrend,
   buildTopDayChartData,
   formatStatisticsAggregationTickLabel,
   formatStatisticsAggregationTooltipLabel,
@@ -267,6 +269,9 @@ export default function Statistics() {
       selectedWeekdays,
     ],
   );
+  const featureFilter = useVisitorFeatureFilter(audience === 'features', scopeKey);
+  const selectedFeature = audience === 'features' ? featureFilter.feature : undefined;
+  const metric = selectedFeature ? featureMetric(selectedFeature, featureFilter.filter) : undefined;
   const activitiesParams = useMemo(
     () => ({
       from: from || undefined,
@@ -274,10 +279,12 @@ export default function Statistics() {
       weekdays: selectedWeekdays.length > 0 ? selectedWeekdays : undefined,
       projectIds: projectId ? [projectId] : undefined,
       type: selectedType || undefined,
-      executionStatuses: effectiveExecutionStatuses,
+      executionStatuses: selectedFeature ? ['completed' as const] : effectiveExecutionStatuses,
+      visitorFeatureIds: selectedFeature ? [selectedFeature.id] : undefined,
       closureState: selectedClosureState,
     }),
     [
+      selectedFeature,
       effectiveExecutionStatuses,
       from,
       to,
@@ -301,7 +308,6 @@ export default function Statistics() {
     [teamMembers, teamQuery.data],
   );
   useEffect(() => { setSelectedTeamMember(''); }, [scopeKey]);
-  const featureFilter = useVisitorFeatureFilter(audience === 'features', scopeKey);
   const audienceFilter = audience === 'features' ? featureFilter.chips : audience === 'team' ? (
     <TeamMemberChips people={teamPeople} selectedId={selectedTeamMember} onChange={setSelectedTeamMember} />
   ) : null;
@@ -689,58 +695,10 @@ export default function Statistics() {
     : [];
   // Hinweis: genderTotal wird für Tooltip nicht mehr benötigt, da dort absolute Werte gezeigt werden
 
-  // Aggregierte Timeseries-Daten basierend auf timeAggregation
-  const aggregatedTimeseries = useMemo(() => {
-    if (!timeseries || timeseries.length === 0) return [];
-
-    const getWeekKey = (dateStr: string) => {
-      const d = new Date(dateStr);
-      // ISO week number
-      const jan4 = new Date(d.getFullYear(), 0, 4);
-      const dayOfYear =
-        Math.floor((d.getTime() - new Date(d.getFullYear(), 0, 1).getTime()) / 86400000) + 1;
-      const weekNum = Math.ceil((dayOfYear + jan4.getDay() - 1) / 7);
-      return `${d.getFullYear()}-W${String(weekNum).padStart(2, '0')}`;
-    };
-
-    const getMonthKey = (dateStr: string) => {
-      return dateStr.slice(0, 7); // YYYY-MM
-    };
-
-    if (timeAggregation === 'day') {
-      if (showAverage) {
-        return timeseries.map((item) => {
-          const count = item.activityCount || 1;
-          return {
-            date: item.date,
-            totalParticipants: Math.round((item.totalParticipants / count) * 10) / 10,
-          };
-        });
-      }
-      return timeseries;
-    }
-
-    const grouped = new Map<string, { total: number; activityCount: number }>();
-
-    for (const item of timeseries) {
-      const key = timeAggregation === 'week' ? getWeekKey(item.date) : getMonthKey(item.date);
-      const current = grouped.get(key) || { total: 0, activityCount: 0 };
-      current.total += item.totalParticipants;
-      current.activityCount += item.activityCount || 0;
-      grouped.set(key, current);
-    }
-
-    return Array.from(grouped.entries())
-      .sort((a, b) => a[0].localeCompare(b[0]))
-      .map(([date, data]) => ({
-        date,
-        totalParticipants: showAverage
-          ? data.activityCount > 0
-            ? Math.round((data.total / data.activityCount) * 10) / 10
-            : 0
-          : data.total,
-      }));
-  }, [timeseries, timeAggregation, showAverage]);
+  const aggregatedTimeseries = useMemo(
+    () => aggregateStatisticsTrend(timeseries ?? [], timeAggregation, showAverage),
+    [timeseries, timeAggregation, showAverage],
+  );
 
   const totalParticipantsPerHour = useMemo(() => {
     const totalDurationHours = (summary?.totalDurationMinutes ?? 0) / 60;
@@ -773,6 +731,10 @@ export default function Statistics() {
   useEffect(() => {
     setActivitiesPage(1);
   }, [
+    audience,
+    selectedFeature?.id,
+    featureFilter.filter,
+    scopeKey,
     from,
     to,
     projectId,
@@ -917,11 +879,7 @@ export default function Statistics() {
 
   const exportRangeLabel = buildStatisticsExportRangeLabel(from, to);
   const isActivityTypesExporting = activeChartExport?.startsWith('activity-types:') ?? false;
-  const isGenderDistributionExporting =
-    activeChartExport?.startsWith('gender-distribution:') ?? false;
   const isCohortsExporting = activeChartExport?.startsWith('cohorts:') ?? false;
-  const isParticipantsTrendExporting =
-    activeChartExport?.startsWith('participants-trend:') ?? false;
 
   const setChartCardRef = (chartId: string) => (node: HTMLDivElement | null) => {
     chartCardRefs.current[chartId] = node;
@@ -987,6 +945,7 @@ export default function Statistics() {
       if (format === 'xlsx') {
         await runActivitiesExcelExport({
           activities,
+          metric,
           fileName: getActivitiesExportFileName('xlsx'),
           getTypeLabel: getActivityTypeLabel,
           onProgress: setExportProgress,
@@ -996,6 +955,7 @@ export default function Statistics() {
 
       await runActivitiesCsvExport({
         activities,
+        metric,
         fileName: getActivitiesExportFileName('csv'),
         getTypeLabel: getActivityTypeLabel,
         onProgress: setExportProgress,
@@ -1145,6 +1105,149 @@ export default function Statistics() {
       />
     );
   };
+
+  const renderRing = (id: string, title: string, data: Array<{ name: string; value: number; color: string }>, valueLabel: string) => (
+    <StatisticsPieChartCard
+      title={title}
+      exportActions={renderChartExportActions(id, title)}
+      bodyClassName="h-80 md:h-[23rem]"
+      chartRef={setChartCardRef(id)}
+      data={data}
+      centerY={genderPieCenterY}
+      innerRadius={genderInnerRadius}
+      outerRadius={genderOuterRadius}
+      showAbsoluteValueLabels={Boolean(activeChartExport?.startsWith(id + ':'))}
+      createLabelRenderer={renderPieValueLabel}
+      formatValue={fmtNumber}
+      separatorColor={chartSeparatorColor}
+      tooltipContentStyle={chartTooltipContentStyle}
+      tooltipLabelStyle={chartTooltipLabelStyle}
+      tooltipItemStyle={chartTooltipItemStyle}
+      legendWrapperStyle={pieLegendWrapperStyle}
+      cellKeyPrefix={id}
+      valueLabel={valueLabel}
+    />
+  );
+
+  const renderTrend = (id: string, points: typeof aggregatedTimeseries, valueLabel: string, title: string) => (
+    <div
+      className="statistics-chart-card group/chart-card modern-card p-3 md:p-6 lg:col-span-2"
+      data-pdf-section
+      ref={setChartCardRef(id)}
+    >
+      <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
+        <h3 className="statistics-chart-title text-lg font-semibold text-viridian">
+          {title}
+        </h3>
+        <div className="flex items-center gap-2">
+          {renderChartExportActions(id, title)}
+          <SegmentedControl<'day' | 'week' | 'month'>
+            ariaLabel={autoT('ui_3b658714e6c5')}
+            onChange={setTimeAggregation}
+            options={[
+              { value: 'day', label: autoT('ui_982963c1c41c') },
+              { value: 'week', label: autoT('ui_7b2207dc85a6') },
+              { value: 'month', label: autoT('ui_da13625eeb37') },
+            ]}
+            value={timeAggregation}
+          />
+        </div>
+      </div>
+      <div className="h-64">
+        <ResponsiveContainer width="100%" height="100%">
+          <LineChart data={points} margin={lineChartMargin}>
+            <CartesianGrid stroke={chartGridColor} strokeDasharray="3 3" />
+            <XAxis
+              dataKey="date"
+              tick={chartAxisTick}
+              tickFormatter={(value) =>
+                formatStatisticsAggregationTickLabel(String(value), timeAggregation)
+              }
+            />
+            <YAxis allowDecimals={false} tick={chartAxisTick} />
+            <Tooltip
+              contentStyle={chartTooltipContentStyle}
+              labelStyle={chartTooltipLabelStyle}
+              itemStyle={chartTooltipItemStyle}
+              cursor={lineChartCursor}
+              content={({ active, payload, label }) => {
+                if (!active || !payload?.length || label == null) return null;
+
+                const datePrefix = autoT('ui_1ae0fe72e0f6', { value0: '' }).trim();
+                const formattedDate = formatStatisticsAggregationTooltipLabel(
+                  String(label),
+                  timeAggregation,
+                );
+                const dateValue = formattedDate.startsWith(datePrefix)
+                  ? formattedDate.slice(datePrefix.length).trimStart()
+                  : formattedDate;
+                const item = payload[0];
+                const itemLabel = String(item.name || valueLabel);
+                const value = Number(item.value ?? 0).toLocaleString(getCurrentIntlLocale(), {
+                  maximumFractionDigits: 1,
+                });
+
+                return (
+                  <div style={{ ...chartTooltipContentStyle, padding: '10px 12px' }}>
+                    <p style={{ ...chartTooltipLabelStyle, margin: 0, fontWeight: 400 }}>
+                      <strong>{datePrefix}</strong> {dateValue}
+                    </p>
+                    <p
+                      style={{ ...chartTooltipItemStyle, margin: '6px 0 0', fontWeight: 400 }}
+                    >
+                      <strong>{itemLabel}:</strong> {value}
+                    </p>
+                  </div>
+                );
+              }}
+            />
+            <Legend />
+            <Line
+              type="monotone"
+              dataKey="totalParticipants"
+              name={valueLabel}
+              stroke="#10b981"
+              strokeWidth={2}
+              isAnimationActive={!activeChartExport?.startsWith(id + ':')}
+              activeDot={{
+                r: 6,
+                fill: '#10b981',
+                stroke: isDarkTheme ? '#ecf3ff' : '#ffffff',
+                strokeWidth: 2,
+              }}
+              dot={timeAggregation !== 'day' || points.length < 15}
+            />
+          </LineChart>
+        </ResponsiveContainer>
+      </div>
+      <ChartExportData
+        valueLabel={valueLabel}
+        rows={points.map((item) => ({
+          name: formatStatisticsAggregationTooltipLabel(item.date, timeAggregation),
+          value: item.totalParticipants,
+        }))}
+      />
+    </div>
+  );
+
+  const activitiesTable = (
+    <StatisticsActivitiesTable
+      activities={reportActivities}
+      metric={metric}
+      isLoading={activitiesPageQ.isPending || activitiesPageQ.isPlaceholderData}
+      isError={activitiesPageQ.isError}
+      onRetry={() => { void activitiesPageQ.refetch(); }}
+      totalActivities={totalActivities}
+      page={activitiesPage}
+      totalPages={totalActivityPages}
+      perPage={ACTIVITIES_PER_PAGE}
+      onPageChange={setActivitiesPage}
+      isMobile={isMobile}
+      exportActions={renderActivitiesExportActions()}
+      formatNumber={fmtNumber}
+      getTypeLabel={getActivityTypeLabel}
+    />
+  );
 
   return (
     <div className="relative">
@@ -1304,7 +1407,7 @@ export default function Statistics() {
                       </span>
                     )}
 
-                    {hasExecutionStatusFilter && (
+                    {audience === 'visitors' && hasExecutionStatusFilter && (
                       <span className="inline-flex items-center gap-2 rounded-full border border-rose-200 bg-rose-50 px-3 py-1.5 text-sm font-medium text-rose-700">
                         {formatActivityExecutionStatusList(selectedExecutionStatuses)}
                       </span>
@@ -1749,7 +1852,13 @@ export default function Statistics() {
         })()}
       </SurfaceCard>
 
-      {audience === 'features' ? <VisitorFeatureStatistics key={scopeKey} ref={featureRef} params={statsParams} selection={featureFilter} />
+      {audience === 'features' ? (
+        <VisitorFeatureStatistics key={scopeKey} ref={featureRef} params={statsParams} selection={featureFilter}
+          renderRing={renderRing}
+          renderTrend={(days, label) => renderTrend('feature-trend', aggregateStatisticsTrend(days, timeAggregation), label, autoT('ui_3b658714e6c5'))}>
+          {activitiesTable}
+        </VisitorFeatureStatistics>
+      )
         : audience === 'team' ? <TeamStatistics ref={teamStatisticsRef} params={statsParams} query={teamQuery} staffId={selectedTeamMember}
         firstActivity={firstActivity} /> : <DataTransition variant="statistics" showStatus={false} pending={overviewQ.isPending || overviewQ.isPlaceholderData}
         refreshing={overviewQ.isFetching} error={overviewQ.isError}
@@ -1815,135 +1924,10 @@ export default function Statistics() {
             valueLabel={autoT('ui_b6bf5f1a2033')}
           />
 
-          <StatisticsPieChartCard
-            title={autoT('ui_2b8c8cd6a28c')}
-            exportActions={renderChartExportActions(
-              'gender-distribution',
-              'Geschlechterverteilung',
-            )}
-            bodyClassName="h-80 md:h-[23rem]"
-            chartRef={setChartCardRef('gender-distribution')}
-            data={genderData}
-            centerY={genderPieCenterY}
-            innerRadius={genderInnerRadius}
-            outerRadius={genderOuterRadius}
-            showAbsoluteValueLabels={isGenderDistributionExporting}
-            createLabelRenderer={renderPieValueLabel}
-            formatValue={fmtNumber}
-            separatorColor={chartSeparatorColor}
-            tooltipContentStyle={chartTooltipContentStyle}
-            tooltipLabelStyle={chartTooltipLabelStyle}
-            tooltipItemStyle={chartTooltipItemStyle}
-            legendWrapperStyle={pieLegendWrapperStyle}
-            cellKeyPrefix="gender"
-            valueLabel={t('workflow.attendances')}
-          />
-
-          {/* Zeitverlauf Teilnehmende mit Aggregation */}
-          <div
-            className="statistics-chart-card group/chart-card modern-card p-3 md:p-6 lg:col-span-2"
-            data-pdf-section
-            ref={setChartCardRef('participants-trend')}
-          >
-            <div className="flex items-center justify-between mb-4">
-              <h3 className="statistics-chart-title text-lg font-semibold text-viridian">
-                {showAverage ? autoT('ui_0a94bbd542a9') : autoT('ui_3b658714e6c5')}
-              </h3>
-              <div className="flex items-center gap-2">
-                {renderChartExportActions(
-                  'participants-trend',
-                  showAverage ? autoT('ui_0a94bbd542a9') : autoT('ui_3b658714e6c5'),
-                )}
-                <SegmentedControl<'day' | 'week' | 'month'>
-                  ariaLabel={autoT('ui_3b658714e6c5')}
-                  onChange={setTimeAggregation}
-                  options={[
-                    { value: 'day', label: autoT('ui_982963c1c41c') },
-                    { value: 'week', label: autoT('ui_7b2207dc85a6') },
-                    { value: 'month', label: autoT('ui_da13625eeb37') },
-                  ]}
-                  value={timeAggregation}
-                />
-              </div>
-            </div>
-            <div className="h-64">
-              <ResponsiveContainer width="100%" height="100%">
-                <LineChart data={aggregatedTimeseries} margin={lineChartMargin}>
-                  <CartesianGrid stroke={chartGridColor} strokeDasharray="3 3" />
-                  <XAxis
-                    dataKey="date"
-                    tick={chartAxisTick}
-                    tickFormatter={(value) =>
-                      formatStatisticsAggregationTickLabel(String(value), timeAggregation)
-                    }
-                  />
-                  <YAxis allowDecimals={false} tick={chartAxisTick} />
-                  <Tooltip
-                    contentStyle={chartTooltipContentStyle}
-                    labelStyle={chartTooltipLabelStyle}
-                    itemStyle={chartTooltipItemStyle}
-                    cursor={lineChartCursor}
-                    content={({ active, payload, label }) => {
-                      if (!active || !payload?.length || label == null) return null;
-
-                      const datePrefix = autoT('ui_1ae0fe72e0f6', { value0: '' }).trim();
-                      const formattedDate = formatStatisticsAggregationTooltipLabel(
-                        String(label),
-                        timeAggregation,
-                      );
-                      const dateValue = formattedDate.startsWith(datePrefix)
-                        ? formattedDate.slice(datePrefix.length).trimStart()
-                        : formattedDate;
-                      const item = payload[0];
-                      const itemLabel = String(
-                        item.name ||
-                          (showAverage ? autoT('ui_c649f425302c') : t('workflow.attendances')),
-                      );
-                      const value = Number(item.value ?? 0).toLocaleString(getCurrentIntlLocale(), {
-                        maximumFractionDigits: 1,
-                      });
-
-                      return (
-                        <div style={{ ...chartTooltipContentStyle, padding: '10px 12px' }}>
-                          <p style={{ ...chartTooltipLabelStyle, margin: 0, fontWeight: 400 }}>
-                            <strong>{datePrefix}</strong> {dateValue}
-                          </p>
-                          <p
-                            style={{ ...chartTooltipItemStyle, margin: '6px 0 0', fontWeight: 400 }}
-                          >
-                            <strong>{itemLabel}:</strong> {value}
-                          </p>
-                        </div>
-                      );
-                    }}
-                  />
-                  <Legend />
-                  <Line
-                    type="monotone"
-                    dataKey="totalParticipants"
-                    name={showAverage ? autoT('ui_c649f425302c') : t('workflow.attendances')}
-                    stroke="#10b981"
-                    strokeWidth={2}
-                    isAnimationActive={!isParticipantsTrendExporting}
-                    activeDot={{
-                      r: 6,
-                      fill: '#10b981',
-                      stroke: isDarkTheme ? '#ecf3ff' : '#ffffff',
-                      strokeWidth: 2,
-                    }}
-                    dot={timeAggregation !== 'day'}
-                  />
-                </LineChart>
-              </ResponsiveContainer>
-            </div>
-            <ChartExportData
-              valueLabel={showAverage ? autoT('ui_c649f425302c') : t('workflow.attendances')}
-              rows={aggregatedTimeseries.map((item) => ({
-                name: formatStatisticsAggregationTooltipLabel(item.date, timeAggregation),
-                value: item.totalParticipants,
-              }))}
-            />
-          </div>
+          {renderRing('gender-distribution', autoT('ui_2b8c8cd6a28c'), genderData, t('workflow.attendances'))}
+          {renderTrend('participants-trend', aggregatedTimeseries,
+            showAverage ? autoT('ui_c649f425302c') : t('workflow.attendances'),
+            showAverage ? autoT('ui_0a94bbd542a9') : autoT('ui_3b658714e6c5'))}
 
           <ContributionStatistics entries={overview?.contributions || []} selectedIds={selectedContributorIds}
             barProps={{
@@ -2098,21 +2082,7 @@ export default function Statistics() {
           )}
         </div>
 
-        <StatisticsActivitiesTable
-          activities={reportActivities}
-          isLoading={activitiesPageQ.isPending || activitiesPageQ.isPlaceholderData}
-          isError={activitiesPageQ.isError}
-          onRetry={() => { void activitiesPageQ.refetch(); }}
-          totalActivities={totalActivities}
-          page={activitiesPage}
-          totalPages={totalActivityPages}
-          perPage={ACTIVITIES_PER_PAGE}
-          onPageChange={setActivitiesPage}
-          isMobile={isMobile}
-          exportActions={renderActivitiesExportActions()}
-          formatNumber={fmtNumber}
-          getTypeLabel={getActivityTypeLabel}
-        />
+        {activitiesTable}
 
         {/* Konsolidiert (kompakt) */}
         <div className="modern-card p-6 mt-6" data-pdf-section>

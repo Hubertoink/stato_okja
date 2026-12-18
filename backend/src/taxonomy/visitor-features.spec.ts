@@ -67,9 +67,9 @@ it('rejects new answers outside the scope but preserves unchanged archived answe
 
 it('separates zero from missing data and combines months across years without counting visits twice', () => {
   const result = visitorFeatureStatistics(feature, [
-    { month: '2026-01', countTotal: 12, visitorFeatures: [{ ...entry, counts: [0, 0] }] },
-    { month: '2025-12', countTotal: 8, visitorFeatures: [entry, { ...entry, featureId: 'b' }] },
-    { month: '2026-01', countTotal: 4, visitorFeatures: null },
+    { date: '2026-01-03', countTotal: 12, visitorFeatures: [{ ...entry, counts: [0, 0] }] },
+    { date: '2025-12-30', countTotal: 8, visitorFeatures: [entry, { ...entry, featureId: 'b' }] },
+    { date: '2026-01-04', countTotal: 4, visitorFeatures: null },
   ]);
   expect(result.total).toMatchObject({
     activities: 3,
@@ -78,6 +78,10 @@ it('separates zero from missing data and combines months across years without co
     recorded: 20,
     counts: [3, 4],
   });
+  expect(result.days).toEqual([
+    { date: '2025-12-30', recorded: 8, counts: [3, 4] },
+    { date: '2026-01-03', recorded: 12, counts: [0, 0] },
+  ]);
   expect(result.months.map((row) => [row.month, row.recorded, row.total])).toEqual([
     ['2025-12', 8, 8],
     ['2026-01', 12, 16],

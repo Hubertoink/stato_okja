@@ -1224,6 +1224,7 @@ function filterActivityRecords(params: DemoQueryParams = {}): DemoActivityRecord
   const contributorIds = new Set(readStringList(params.contributorIds));
   const hasContributions = ['true', '1'].includes(String(params.hasContributions));
   const cohortIds = new Set(readStringList(params.cohortIds));
+  const visitorFeatureIds = new Set(readStringList(params.visitorFeatureIds));
   const executionStatuses = new Set(readStringList(params.executionStatuses));
   const weekdays = new Set(readStringList(params.weekdays).map((value) => Number(value)).filter(Number.isFinite));
   const participantsMin = readNumber(params.participantsMin);
@@ -1245,6 +1246,7 @@ function filterActivityRecords(params: DemoQueryParams = {}): DemoActivityRecord
     if (staffIds.size > 0 && !activity.staffIds.some((id) => staffIds.has(id))) return false;
     if (contributorIds.size > 0 && !activity.contributions?.some((entry) => contributorIds.has(entry.contributorId))) return false;
     if (hasContributions && !activity.contributions?.length) return false;
+    if (visitorFeatureIds.size && !activity.visitorFeatures?.some(entry => visitorFeatureIds.has(entry.featureId))) return false;
     if (cohortIds.size > 0 && !(activity.cohorts || []).some((cohort) => cohortIds.has(cohort.cohortId))) return false;
     if (executionStatuses.size > 0 && !executionStatuses.has(activity.executionStatus || 'completed')) return false;
     if (weekdays.size > 0 && !weekdays.has(parseDate(activity.date).getDay())) return false;
@@ -1836,6 +1838,7 @@ export function demoVisitorStatistics(params: DemoQueryParams) {
   });
   const total = period('');
   const months = new Map<string, VisitorPeriod>();
+  const days = new Map<string, { date: string; recorded: number; counts: number[] }>();
   for (const activity of filterActivityRecords({ ...params, executionStatuses: 'completed' })) {
     if (feature.projectId && feature.projectId !== activity.projectId) continue;
     if (feature.activityType && feature.activityType !== activity.type) continue;
@@ -1843,6 +1846,13 @@ export function demoVisitorStatistics(params: DemoQueryParams) {
     const current = months.get(key) ?? period(key);
     months.set(key, current);
     const entry = activity.visitorFeatures?.find(item => item.featureId === feature.id);
+    if (entry) {
+      const date = activity.date.slice(0, 10);
+      const day = days.get(date) ?? { date, recorded: 0, counts: feature.options.map(() => 0) };
+      day.recorded += activity.countTotal ?? 0;
+      entry.counts.forEach((value, i) => { day.counts[i] += value; });
+      days.set(date, day);
+    }
     for (const row of [total, current]) {
       row.activities++;
       row.total += activity.countTotal ?? 0;
@@ -1852,7 +1862,7 @@ export function demoVisitorStatistics(params: DemoQueryParams) {
       entry.counts.forEach((value, i) => { row.counts[i] += value; });
     }
   }
-  return { total, months: [...months.values()].sort((a, b) => a.month.localeCompare(b.month)) };
+  return { total, days: [...days.values()].sort((a,b) => a.date.localeCompare(b.date)), months: [...months.values()].sort((a, b) => a.month.localeCompare(b.month)) };
 }
 
 export function getDemoTeamStats(params: DemoQueryParams = {}) {

@@ -358,16 +358,35 @@ it.each(['page', 'calendar'])('keeps visitor attributes separate from attendance
   state.activity = initial;
   render(editor === 'page' ? <MemoryRouter><ActivityEditPage /></MemoryRouter> :
     <ActivityQuickAdd dateISO={initial.date} activity={initial} onClose={vi.fn()} />);
-  fireEvent.click(screen.getByText('Besuchermerkmale'));
-  fireEvent.click(screen.getByRole('button', { name: 'Erfassen Erstbesuche' }));
   const input = screen.getByLabelText('Erstbesuche – Anzahl');
+  expect(input).toHaveAttribute('max', '6');
+  expect(input).toHaveValue(null);
   fireEvent.change(input, { target: { value: '7' } });
-  fireEvent.click(screen.getByRole('button', { name: 'Speichern' }));
-  expect(state.mutate).not.toHaveBeenCalled();
+  expect(input).toHaveValue(6);
   fireEvent.change(input, { target: { value: '3' } });
   fireEvent.click(screen.getByRole('button', { name: 'Speichern' }));
   const patch = state.mutate.mock.calls[0][0].data;
   expect(patch.visitorFeatures).toEqual([{ featureId: 'first', counts: [3] }]);
   expect(patch).not.toHaveProperty('countTotal');
   expect(patch).not.toHaveProperty('cohorts');
+});
+
+it.each(['page', 'calendar'])('requires a correction when attendance drops below an existing visitor count in the %s editor', editor => {
+  const initial = { ...activity(1, 4), visitorFeatures: [{ featureId: 'first', counts: [6] }] };
+  state.activity = initial;
+  render(editor === 'page' ? <MemoryRouter><ActivityEditPage /></MemoryRouter> :
+    <ActivityQuickAdd dateISO={initial.date} activity={initial} onClose={vi.fn()} />);
+  const input = screen.getByLabelText('Erstbesuche – Anzahl');
+  const attendance = screen.getByLabelText('6-9 Jahre W');
+  fireEvent.change(attendance, { target: { value: '1' } });
+  expect(input).toHaveValue(6);
+  expect(input).toHaveAttribute('aria-invalid', 'true');
+  expect(screen.getByText(/zusammen höchstens 3/)).toBeVisible();
+  fireEvent.click(screen.getByRole('button', { name: 'Speichern' }));
+  expect(state.mutate).not.toHaveBeenCalled();
+  fireEvent.change(input, { target: { value: '2' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Speichern' }));
+  expect(state.mutate.mock.calls[0][0].data).toMatchObject({
+    countTotal: 3, visitorFeatures: [{ featureId: 'first', counts: [2] }],
+  });
 });

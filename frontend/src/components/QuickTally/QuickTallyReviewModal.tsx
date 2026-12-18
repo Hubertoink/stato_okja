@@ -1,3 +1,4 @@
+import { useActivityModalCountMode } from '@/lib/useActivityModalCountMode';
 import { VisitorFeatureFields } from '@/components/VisitorFeatureFields';
 import { type VisitorCounts, invalidVisitorCounts } from '@/lib/visitorFeatures';
 import { CategoryChips } from '@/components/CategoryChips';
@@ -47,6 +48,7 @@ export default function QuickTallyReviewModal({
   const [selectedTagIds, setSelectedTagIds] = useState<string[]>([]);
   const [selectedCategoryIds, setSelectedCategoryIds] = useState<string[]>([]);
   const [selectedStaffIds, setSelectedStaffIds] = useState<string[]>([]);
+  const { tapModeEnabled } = useActivityModalCountMode();
   const [visitorFeatures, setVisitorFeatures] = useState<VisitorCounts[]>([]);
   const [saving, setSaving] = useState(false);
 
@@ -308,7 +310,7 @@ export default function QuickTallyReviewModal({
                 </div>
               )}
 
-              <VisitorFeatureFields total={totals.total} value={visitorFeatures} onChange={setVisitorFeatures}
+              <VisitorFeatureFields tapMode={tapModeEnabled} total={totals.total} value={visitorFeatures} onChange={setVisitorFeatures}
                 projectId={session.projectId} type={project?.type || 'open_door'} />
               <TimeRangeFields
                 range={timeRange}

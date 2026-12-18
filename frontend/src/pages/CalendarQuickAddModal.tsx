@@ -272,7 +272,7 @@ export default function ActivityQuickAdd({
       return;
     }
     if (form.executionStatus === 'completed' && invalidVisitorCounts(form.visitorFeatures, cohortTotal)) {
-      showToast('Bitte die Angaben unter Besuchermerkmale prüfen.', { type: 'error' });
+      showToast('Bitte die Besuchermerkmale unter „Summe“ prüfen.', { type: 'error' });
       return;
     }
     if (tooManyCategories) {
@@ -676,7 +676,7 @@ export default function ActivityQuickAdd({
                 </div>
               </fieldset>
               {!countsLocked && form.executionStatus === 'completed' && (
-                <VisitorFeatureFields total={cohortTotal} value={form.visitorFeatures}
+                <VisitorFeatureFields tapMode={tapModeEnabled} total={cohortTotal} value={form.visitorFeatures}
                   projectId={form.projectId} type={selectedProject?.type ?? activity?.type}
                   onChange={visitorFeatures => setForm(current => ({ ...current, visitorFeatures }))} />
                )}

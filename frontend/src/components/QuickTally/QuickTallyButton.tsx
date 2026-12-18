@@ -3,6 +3,9 @@ import { autoT } from '@/i18n/auto';
 
 interface QuickTallyButtonProps {
   value: number;
+  max?: number;
+  empty?: boolean;
+  describedBy?: string;
   onChange: (newValue: number) => void;
   label?: string;
   disabled?: boolean;
@@ -18,6 +21,9 @@ interface QuickTallyButtonProps {
  */
 export default function QuickTallyButton({
   value,
+  max,
+  empty = false,
+  describedBy,
   onChange,
   label,
   disabled = false,
@@ -59,11 +65,11 @@ export default function QuickTallyButton({
   }, []);
 
   const increment = useCallback(() => {
-    if (disabled) return;
+    if (disabled || (max !== undefined && value >= max)) return;
     triggerHaptic();
     onChange(value + 1);
     showFeedback(1);
-  }, [value, onChange, disabled, showFeedback, triggerHaptic]);
+  }, [value, max, onChange, disabled, showFeedback, triggerHaptic]);
 
   const decrement = useCallback(() => {
     if (disabled || value <= 0) return;
@@ -224,9 +230,10 @@ export default function QuickTallyButton({
           ? { backgroundColor: 'var(--input-disabled-bg)', borderColor: 'var(--border-subtle)', color: 'var(--text-faint)' }
           : { backgroundColor: 'var(--surface-1)', borderColor: 'var(--cambridge-blue)', color: 'var(--viridian)' }
         }
-      aria-label={label ? `${label}: ${value}` : autoT('ui_4d730a6286e0', { value0: value })}
+      aria-describedby={describedBy}
+      aria-label={label ? `${label}: ${empty ? 'nicht erfasst' : value}` : autoT('ui_4d730a6286e0', { value0: value })}
     >
-      <span className={`text-2xl tabular-nums ${valueClassName || ''}`}>{value}</span>
+      <span className={`text-2xl tabular-nums ${valueClassName || ''}`}>{empty ? '–' : value}</span>
       {feedback ? (
         <span
           aria-live="polite"

@@ -20,7 +20,16 @@ for platform in "${platforms[@]}"; do
   container=''
   if [[ -n "$expected" ]]; then
     cmp "$expected" "$file"
-  elif ! grep -Eq '^[[:space:]]*proxy_pass[[:space:]]+http://backend:3000/api/;' "$file"; then
+  elif ! awk '
+    { sub(/\r$/, "") }
+    $1 == "location" { api = ($2 == "/api/" && $3 == "{") }
+    $1 == "}" { api = 0 }
+    api && $1 == "proxy_pass" {
+      routes++
+      local_backend = ($2 == "http://backend:3000/api/;")
+    }
+    END { exit !(routes == 1 && local_backend) }
+  ' "$file"; then
     echo "Missing local API proxy in $image_ref on $platform" >&2
     exit 1
   fi

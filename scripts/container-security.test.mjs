@@ -24,9 +24,10 @@ docker() {
   elif [[ "$1" == cp ]]; then
     printf 'config %s\\n' "$2" >> "$TEST_LOG"
     if [[ -n "$FAIL_MATCH" && "$2" == *"$FAIL_MATCH"* ]]; then
-      printf 'proxy_pass https://external.example/api/;\\n' > "$3"
+      # A valid upstream in a different location must not mask external API routing.
+      printf 'location /api/ {\\nproxy_pass https://external.example/api/;\\n}\\nlocation /other/ {\\nproxy_pass http://backend:3000/api/;\\n}\\n' > "$3"
     else
-      printf 'proxy_pass http://backend:3000/api/;\\n' > "$3"
+      printf 'location /api/ {\\nproxy_pass http://backend:3000/api/;\\n}\\n' > "$3"
     fi
   elif [[ "$1" != rm ]]; then
     return 2

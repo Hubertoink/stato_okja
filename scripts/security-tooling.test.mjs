@@ -74,13 +74,7 @@ test('both native scans block publication and preserve unfiltered reports', () =
     assert.equal(report.with.severity, 'UNKNOWN,LOW,MEDIUM,HIGH,CRITICAL');
   }
   assert.ok(scan.steps.some(step => step.with?.path === 'trivy-*.sarif'));
-  const gate = scan.steps.find(step => step.run?.includes('trivy image')).run;
-  assert.match(gate, /--severity HIGH,CRITICAL/);
-  assert.match(gate, /--ignore-unfixed --exit-code 1/);
-  assert.match(gate, /--list-all-pkgs/);
-  assert.match(gate, /ImageConfig\.architecture == \$arch/);
-  assert.match(gate, /"alpine".*"musl"/);
-  assert.match(gate, /"node-pkg".*"sharp"/);
+  assert.ok(scan.steps.some(step => step.run?.includes('scripts/scan-runtime-image.sh docker')));
   const check = jobs['security-scan'];
   assert.deepEqual(check.needs, ['image-security']);
   assert.equal(check.if, 'always()');

@@ -13,6 +13,9 @@ const digest = `sha256:${'a'.repeat(64)}`;
 const mockCommands = `
 trivy() {
   printf 'scan %s\\n' "$*" >> "$TEST_LOG"
+  arch=amd64
+  if [[ "$*" == *linux/arm64* ]]; then arch=arm64; fi
+  printf '{"Metadata":{"ImageConfig":{"architecture":"%s"}},"Results":[{"Class":"os-pkgs","Type":"debian","Packages":[{"Name":"libc6"}]},{"Type":"node-pkg","Packages":[{"Name":"sharp"}]}]}' "$arch"
   if [[ -n "$FAIL_MATCH" && "$*" == *"$FAIL_MATCH"* ]]; then return 1; fi
 }
 docker() {
@@ -167,4 +170,28 @@ test('latest requires a local frontend API proxy on both release platforms', () 
   const allowed = run(script, images);
   assert.equal(allowed.status, 0, allowed.stderr);
   assert.equal(allowed.lines.filter(line => line.startsWith('promote ')).length, 2);
+});
+
+test('the inventory gate rejects wrong architectures, empty scans and missing runtime packages', () => {
+  function verify(service, names, nodePackages = [], arch = 'amd64') {
+    const packages = values => values.map(Name => ({ Name }));
+    const result = spawnSync(process.execPath, ['scripts/check-image-inventory.mjs', 'linux/amd64', 'stato-' + service + ':security-scan'], {
+      input: JSON.stringify({
+        Metadata: { ImageConfig: { architecture: arch } },
+        Results: [
+          { Class: 'os-pkgs', Type: 'alpine', Packages: packages(names) },
+          { Type: 'node-pkg', Packages: packages(nodePackages) },
+        ],
+      }),
+    });
+    assert.ifError(result.error);
+    return result.status;
+  }
+  assert.equal(verify('backend', ['musl'], ['sharp']), 0);
+  assert.equal(verify('frontend', ['musl', 'nginx']), 0);
+  assert.equal(verify('backup', ['musl', 'libpq']), 0);
+  assert.notEqual(verify('frontend', []), 0);
+  assert.notEqual(verify('frontend', ['musl', 'nginx'], [], 'arm64'), 0);
+  assert.notEqual(verify('backend', ['musl']), 0);
+  assert.notEqual(verify('backup', ['musl']), 0);
 });

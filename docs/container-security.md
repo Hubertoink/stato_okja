@@ -29,9 +29,11 @@ All three runtimes use Alpine 3.25. Docker runs the package update in the
 runner stage, which is rebuilt for scans and publication. The final stage copies
 the complete resulting filesystem, including the APK database and release
 metadata. This leaves the original BusyBox layer out of the shipped image.
-The native scan jobs require an Alpine package inventory for their architecture
-and a Node package inventory containing sharp for the backend. A missing
-inventory fails the job even when Trivy reports zero vulnerabilities.
+Both the CI and registry checks validate the target architecture and OS
+package inventory. The scanner must detect musl and the appropriate service
+dependencies (Nginx, libpq or the sharp Node package). Missing inventories
+fail the check even when Trivy reports zero vulnerabilities. Previously
+published Debian images are recognized by their Debian package inventory.
 
 - Backend compiles TypeScript on the build host. Node 24 and the production
   modules come from the target architecture's Alpine image so native libraries
@@ -39,13 +41,16 @@ inventory fails the job even when Trivy reports zero vulnerabilities.
   and encodes a PNG. Keep the node user at UID 1000, writable uploads, tar,
   gzip and find for existing installers and restores.
 - Frontend uses Alpine's stable Nginx package as UID 101. The main config puts
-  runtime files under /tmp for read-only deployments. Keep wget for the health
-  and installer probes. Release and On-Prem builds use /api with the local
+  runtime files under /tmp for read-only deployments. Keep wget and sleep
+  for the health and installer probes. Access logs omit URLs and referrers
+  because links can contain private tokens. Release and On-Prem builds use /api with the local
   proxy. Branch builds retain their configured modes. The workflow compares
   each platform's actual Nginx configuration with the checked-in source.
-- Backup takes the four PostgreSQL 16 clients and libpq from the matching
-  official Alpine image. Keep the locking and archive tools. Test real dumps,
-  restores, permission handling and retention when updating this image.
+- Backup takes the four PostgreSQL 16 clients from the matching official
+  Alpine image. Alpine supplies libpq.so.5 as a tracked package. The tests
+  used libpq 19 with PostgreSQL 16.16 tools and a local PostgreSQL 16 server.
+  Keep the locking and archive tools. Test real dumps, restores, permission
+  handling and retention when updating this image.
 
 ### Support and upgrades
 
@@ -74,12 +79,12 @@ images. Deployed installations and previously published tags are unchanged.
 | Runtime | Debian findings | Alpine findings | Alpine packages | AMD64 size before / after (MB) |
 | --- | ---: | ---: | ---: | ---: |
 | Backend | 213 | 0 | 33 | 132.8 / 103.3 |
-| Frontend | 214 | 0 | 26 | 79.9 / 12.6 |
-| Backup | 253 | 0 | 45 | 43.1 / 9.2 |
+| Frontend | 214 | 0 | 34 | 79.9 / 13.3 |
+| Backup | 253 | 0 | 38 | 43.1 / 8.1 |
 
-The standalone AMD64 installation took 23.5 seconds to become ready. Median
-/api/health latency was 2.24 ms for 50 warm requests. Memory after the first
-backup was 74.78 MiB for the backend, 12.89 MiB for Nginx and 2.31 MiB for the
+The AMD64 installation took 23.7 seconds to become ready. Median
+/api/health latency was 2.72 ms for 50 warm requests. Memory after the first
+backup was 75.76 MiB for the backend, 12.88 MiB for Nginx and 2.32 MiB for the
 backup service. Both platforms passed the installation and restore tests on
 Docker Desktop with ARM64 under emulation.
 

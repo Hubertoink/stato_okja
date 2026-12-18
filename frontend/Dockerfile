@@ -31,12 +31,12 @@ RUN set -eu; for flag in "$VITE_ENABLE_DEV_TOOLS" "$VITE_ENABLE_ORG_MOVE" "$VITE
     done; npm run build
 
 FROM alpine:3.25 AS runner
-# Keep the deployment UID, POSIX /bin/sh and wget for existing Compose probes.
+# Keep the deployment UID, shell, sleep and wget for the installer and Compose probes.
 RUN --mount=type=tmpfs,target=/var/cache/apk \
     apk update && apk upgrade \
     && addgroup -S nginx \
     && adduser -S -D -H -u 101 -G nginx nginx \
-    && apk add nginx oils-for-unix-binsh wget tzdata \
+    && apk add nginx oils-for-unix-binsh coreutils wget tzdata \
     && ln -sf /dev/stderr /var/log/nginx/error.log \
     && ln -sf /dev/stdout /var/log/nginx/access.log \
     && apk del busybox \

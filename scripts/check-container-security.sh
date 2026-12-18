@@ -16,8 +16,6 @@ fi
 IFS=',' read -r -a platforms <<< "$platform_list"
 status=0
 for platform in "${platforms[@]}"; do
-  trivy image --image-src remote --platform "$platform" \
-    --scanners vuln --severity HIGH,CRITICAL --ignore-unfixed \
-    --exit-code 1 --timeout 10m "$image_ref" || status=1
+  bash scripts/scan-runtime-image.sh remote "$platform" "$image_ref" || status=1
 done
 exit "$status"

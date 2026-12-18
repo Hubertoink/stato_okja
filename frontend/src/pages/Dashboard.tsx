@@ -1,4 +1,4 @@
-import { Fragment } from 'react';
+import { Fragment, useRef } from 'react';
 import { useDashboardLayout, type DashboardSectionId } from '@/lib/dashboardLayout';
 import type { ReactNode } from 'react';
 import MobileLogbookCard from '@/components/MobileLogbookCard';
@@ -303,13 +303,6 @@ export default function Dashboard() {
       title: t('trend.title'),
     };
   }, [dashboardTrendPeriod, month, now, t, year]);
-  const currentMonthRange = useMemo(
-    () => ({
-      from: `${year}-${String(month).padStart(2, '0')}-01`,
-      to: `${year}-${String(month).padStart(2, '0')}-${String(new Date(year, month, 0).getDate()).padStart(2, '0')}`,
-    }),
-    [month, year],
-  );
   const { data: summary } = useDashboardSummary(dashboardTrendRange.from, dashboardTrendRange.to, scopeKey, {
     refetchOnWindowFocus: 'always',
     refetchIntervalMs: publicConfig?.liveRefreshIntervalMs,
@@ -323,7 +316,6 @@ export default function Dashboard() {
     refetchIntervalMs: publicConfig?.liveRefreshIntervalMs,
     },
   );
-  useActivities(currentMonthRange);
   const { data: audit } = useAuditLogs(50, {
     refetchOnWindowFocus: 'always',
     refetchIntervalMs: publicConfig?.liveRefreshIntervalMs,
@@ -598,10 +590,14 @@ export default function Dashboard() {
     }));
   }, [activitiesMonth, audit]);
 
+  const lastActivityAudit = useRef<string | undefined>(undefined);
   useEffect(() => {
-    if (!activityAuditRefreshKey) return;
+    if (!audit) return;
+    const previous = lastActivityAudit.current;
+    lastActivityAudit.current = activityAuditRefreshKey;
+    if (previous === undefined || previous === activityAuditRefreshKey) return;
     void refetchDailyLogActivities();
-  }, [activityAuditRefreshKey, refetchDailyLogActivities]);
+  }, [audit, activityAuditRefreshKey, refetchDailyLogActivities]);
 
   const toggleRecentActionGroup = (action: AuditLogAction) => {
     setExpandedRecentActionGroups((current) => ({

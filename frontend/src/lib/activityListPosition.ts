@@ -3,6 +3,10 @@ import { useEffect, useRef } from 'react';
 type ActivityListPosition = { page: number; y: number };
 const positions = new Map<string, ActivityListPosition>();
 
+export function clearActivityListPositions() {
+  positions.clear();
+}
+
 export function getActivityListPosition(key: string) {
   return positions.get(key);
 }

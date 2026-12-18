@@ -25,14 +25,15 @@ import { useKeyboardOpen } from '@/lib/useKeyboardOpen';
 import { useShellHeaderHeight } from '@/lib/useShellHeaderHeight';
 import Modal from '@/components/Modal';
 import { useResolvedImageSrc } from '@/components/ProtectedImage';
-import { listAccessibleOrgs, listOrgs, type OrgDto, createOrgApi } from '@/lib/orgs';
+import { useShellOrganizations } from './shell/useShellOrganizations';
+import { type OrgDto, createOrgApi } from '@/lib/orgs';
 import { useProcessOAccess } from '@/lib/processes';
 import { useOrgScope, useOrgScopeKey } from '@/lib/orgScope';
 import { useToast } from '@/components/Toast';
 import { ImprintModal, PrivacyNoticeModal, TermsOfUseModal } from '@/components/LegalModals';
 import { QuickTally, QuickTallyMinimizedPill, useQuickTallySession } from '@/components/QuickTally';
 import { useSessionTimeout } from '@/lib/sessionTimeout';
-import { DEFAULT_PUBLIC_CONFIG, fetchPublicConfig } from '@/lib/publicConfig';
+import { DEFAULT_PUBLIC_CONFIG, usePublicConfig } from '@/lib/publicConfig';
 import DemoMobilePageGuide, { hasDemoMobileGuideForPath } from '@/demo/DemoMobilePageGuide';
 import { demoModeEnabled } from '@/demo/config';
 import { setDemoMobileGuideMuted, useDemoMobileGuideMuted } from '@/demo/mobileGuideState';
@@ -200,6 +201,21 @@ export default function Layout() {
 
   const { session: quickTallySession } = useQuickTallySession();
   const [quickTallyOpen, setQuickTallyOpen] = useState(false);
+  const [outletScope, setOutletScope] = useState(scopeKey);
+  useEffect(() => {
+    if (scopeKey === outletScope) return;
+    setQuickTallyOpen(false);
+    const section = location.pathname.match(/^\/(activities|logbook|projects|calendar|statistics|dashboard)(?:\/|$)/)?.[1];
+    if (section) {
+      const target = section === 'statistics' ? location.pathname : '/' + section;
+      if (location.search || location.hash || location.state || target !== location.pathname) {
+        navigate(target, { replace: true });
+        return;
+      }
+    }
+    window.scrollTo({ top: 0, behavior: 'auto' });
+    setOutletScope(scopeKey);
+  }, [scopeKey, outletScope, location, navigate]);
   const modules = useOrganizationModules();
   const logbookEnabled = modules.data?.logbook === true;
   const surveysEnabled = modules.data?.surveys === true;
@@ -259,21 +275,20 @@ export default function Layout() {
   const [imprintModalOpen, setImprintModalOpen] = useState(false);
   const [privacyModalOpen, setPrivacyModalOpen] = useState(false);
   const [termsModalOpen, setTermsModalOpen] = useState(false);
-  const [orgList, setOrgList] = useState<OrgDto[]>([]);
   const [pendingScope, setPendingScope] = useState<string | null | undefined>(undefined);
-  const [activeOrgName, setActiveOrgName] = useState<string | null>(null);
-  const [activeOrgBranding, setActiveOrgBranding] = useState<OrgDto | null>(null);
-  const [branding, setBranding] = useState(DEFAULT_PUBLIC_CONFIG);
+  const { data: branding = DEFAULT_PUBLIC_CONFIG } = usePublicConfig();
   // Quick-create org modal state
   const [createModalOpen, setCreateModalOpen] = useState(false);
   const [newOrgName, setNewOrgName] = useState('');
   const [parentForNewOrg, setParentForNewOrg] = useState<string | 'root' | ''>('');
   const isSuperadmin = user?.role === 'superadmin';
   const canSwitchOrganization = isSuperadmin || (user?.memberships?.length ?? 0) > 1;
-  const assignedOrgs = useMemo<OrgDto[]>(() => (user?.memberships || []).map((membership) => ({
-    id: membership.orgId,
-    name: membership.orgName,
-  })), [user?.memberships]);
+  const organizations = useShellOrganizations(!!scope || scopeModalOpen || createModalOpen);
+  const orgList = organizations.data ?? [];
+  const activeOrgBranding = orgList.find(org => org.id === scope);
+  const activeOrgName = scope
+    ? activeOrgBranding?.name || (scope === user?.orgId && user.orgName) || t('workflow.chooseOrganization')
+    : isSuperadmin ? t('shell.globalOrganization') : t('workflow.noOrganizationAssigned');
   const fixedParentOrgName =
     orgList.find((o) => o.id === user?.orgId)?.name || user?.orgName || autoT('ui_89e32a6a5474');
   // Keep the visible organisation structure in the switcher for every role.
@@ -296,156 +311,24 @@ export default function Layout() {
   };
   const activeBannerSrc = useResolvedImageSrc(activeOrgBranding?.bannerUrl);
 
-  // Resolve the active org name once on load and whenever scope/user changes
-  useEffect(() => {
-    const ORG_NAME_CACHE_KEY = 'org_name_cache';
-    const readCache = (): Record<string, string> => {
-      try {
-        return JSON.parse(localStorage.getItem(ORG_NAME_CACHE_KEY) || '{}') as Record<
-          string,
-          string
-        >;
-      } catch {
-        return {};
-      }
-    };
-    const writeCache = (map: Record<string, string>) => {
-      try {
-        localStorage.setItem(ORG_NAME_CACHE_KEY, JSON.stringify(map));
-      } catch {
-        /* ignore */
-      }
-    };
-
-    if (typeof scope === 'undefined') {
-      // Use the account role to label an unselected context.
-      setActiveOrgName(user?.role === 'superadmin' ? t('shell.globalOrganization') : t('workflow.noOrganizationAssigned'));
-      return;
-    }
-    if (scope === null) {
-      setActiveOrgName(user?.role === 'superadmin' ? t('shell.globalOrganization') : t('workflow.noOrganizationAssigned'));
-      return;
-    }
-    // scope is an orgId string
-    if (user?.orgId === scope && user?.orgName) {
-      setActiveOrgName(user.orgName);
-      return;
-    }
-    const cache = readCache();
-    if (cache[scope]) {
-      setActiveOrgName(cache[scope]);
-      return;
-    }
-    let cancelled = false;
-    (async () => {
-      try {
-        let list: OrgDto[] = [];
-        if (user?.role === 'superadmin') {
-          list = await listOrgs();
-        } else {
-          list = assignedOrgs;
-        }
-        const found = list.find((o) => o.id === scope);
-        if (!cancelled) {
-          if (found?.name) {
-            setActiveOrgName(found.name);
-            cache[scope] = found.name;
-            writeCache(cache);
-          } else {
-            setActiveOrgName(`Org ${scope.substring(0, 6)}…`);
-          }
-        }
-      } catch {
-        if (!cancelled) setActiveOrgName(`Org ${scope.substring(0, 6)}…`);
-      }
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, [scope, user?.id, user?.role, user?.orgId, user?.orgName, assignedOrgs, t]);
-
-  // Banner data is loaded independently from the name cache so an organisation
-  // switch never briefly shows the preceding organisation's visual identity.
-  useEffect(() => {
-    if (typeof scope !== 'string') {
-      setActiveOrgBranding(null);
-      return;
-    }
-    let cancelled = false;
-    void (async () => {
-      try {
-        const orgs = user?.role === 'superadmin' ? await listOrgs() : await listAccessibleOrgs();
-        const active = orgs.find((org) => org.id === scope) || null;
-        if (!cancelled) setActiveOrgBranding(active);
-      } catch {
-        if (!cancelled) setActiveOrgBranding(null);
-      }
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, [scope, user?.id, user?.role]);
-
   useEffect(() => {
     const onBrandingChanged = (event: Event) => {
       const updated = (event as CustomEvent<OrgDto>).detail;
-      if (updated?.id && updated.id === scope) setActiveOrgBranding(updated);
+      if (!updated?.id) return;
+      queryClient.setQueriesData<OrgDto[]>({ queryKey: ['sidebar-organizations', user?.id] },
+        orgs => orgs?.map(org => org.id === updated.id ? updated : org));
     };
     window.addEventListener('stato:organization-branding-changed', onBrandingChanged);
     return () => window.removeEventListener('stato:organization-branding-changed', onBrandingChanged);
-  }, [scope]);
-  useEffect(() => {
-    if (!scopeModalOpen) return;
-    (async () => {
-      try {
-        if (user?.role === 'superadmin') {
-          setOrgList(await listOrgs());
-        } else {
-          setOrgList(await listAccessibleOrgs());
-        }
-      } catch {
-        /* ignore */
-      }
-      // Default selection to current scope; for legacy undefined use null (safe)
-      setPendingScope(typeof scope === 'undefined' ? null : scope);
-    })();
-  }, [scopeModalOpen, user?.role, assignedOrgs, scope]);
-  // Load org list when opening quick-create modal as well
-  useEffect(() => {
-    if (!createModalOpen) return;
-    (async () => {
-      try {
-        if (user?.role === 'superadmin') {
-          setOrgList(await listOrgs());
-        } else {
-          setOrgList(assignedOrgs);
-        }
-        // Default parent to user's org for org_admins; allow 'root' only for superadmin
-        if (user?.role !== 'superadmin') {
-          setParentForNewOrg((user?.orgId as string | undefined) ?? '');
-        } else {
-          setParentForNewOrg('root');
-        }
-      } catch {
-        /* ignore */
-      }
-    })();
-  }, [createModalOpen, user?.role, user?.orgId, assignedOrgs]);
+  }, [queryClient, user?.id]);
 
   useEffect(() => {
-    let cancelled = false;
-    (async () => {
-      try {
-        const config = await fetchPublicConfig();
-        if (!cancelled) setBranding(config);
-      } catch {
-        /* keep defaults */
-      }
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, []);
+    if (scopeModalOpen) setPendingScope(scope ?? null);
+  }, [scopeModalOpen, scope]);
+
+  useEffect(() => {
+    if (createModalOpen) setParentForNewOrg(isSuperadmin ? 'root' : user?.orgId ?? '');
+  }, [createModalOpen, isSuperadmin, user?.orgId]);
 
   const mobileViewport = useIsMobile(768, { touchIsMobile: false });
   const sidebarActive = !restrictToPasswordChange && !mobileViewport && user?.navigationLayout !== 'top';
@@ -551,12 +434,12 @@ export default function Layout() {
               <p className="my-3">{t('workflow.contextHelp')}</p>
               <Button onClick={() => setScopeModalOpen(true)}>{t('workflow.chooseOrganization')}</Button>
             </section>
-          ) : <Outlet key={`${scopeKey}:${location.pathname}`} context={{ openQuickTally }} />}
+          ) : outletScope === scopeKey && <Outlet key={`${scopeKey}:${location.pathname}`} context={{ openQuickTally }} />}
         </OrganizationAssignmentGate>
       </main>
 
       {/* QuickTally overlay (global) */}
-      {quickTallyOpen && (
+      {quickTallyOpen && outletScope === scopeKey && (
         <QuickTally onClose={() => setQuickTallyOpen(false)} onMinimize={minimizeQuickTally} />
       )}
       {!restrictToPasswordChange && !!quickTallySession && !quickTallyOpen && (
@@ -786,6 +669,11 @@ export default function Layout() {
                 <span className="min-w-0 flex-1 font-medium">{autoT('ui_d672fc0dd1fd')}</span>
               </label>
             </div>
+          )}
+          {organizations.isError && (
+            <Button variant="ghost" onClick={() => void organizations.refetch()}>
+              {t('shell.retryOrganizations')}
+            </Button>
           )}
           <div className="max-h-72 overflow-auto rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-1)]">
             <ul className="divide-y divide-[var(--border-subtle)]">

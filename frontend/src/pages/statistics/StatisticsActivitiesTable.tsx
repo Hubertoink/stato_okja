@@ -4,6 +4,7 @@ import type { ReactNode } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { ArrowUpRight, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight } from 'lucide-react';
+import type { FeatureMetric } from './featureMetric';
 import type { Activity } from '@/lib/activities';
 import { isCancelledActivity } from '@/lib/activityExecutionStatus';
 import ActivityExecutionStatusBadge from '@/components/ActivityExecutionStatusBadge';
@@ -31,6 +32,7 @@ export function StatisticsActivitiesTable({
   formatNumber,
   getTypeLabel,
   staffId,
+  metric,
 }: {
   activities: Activity[];
   isLoading: boolean;
@@ -46,11 +48,12 @@ export function StatisticsActivitiesTable({
   formatNumber: (value?: number) => string;
   getTypeLabel: (type?: string | null) => string;
   staffId?: string;
+  metric?: FeatureMetric;
 }) {
   const { t } = useTranslation('common');
   const location = useLocation();
   const teamHeaders = teamColumnHeaders(staffId);
-  const columns = 9 + teamHeaders.length;
+  const columns = 9 + teamHeaders.length + (metric ? 1 : 0);
   const pages: (number | 'ellipsis')[] = [];
   if (totalPages <= 7) for (let index = 1; index <= totalPages; index++) pages.push(index);
   else {
@@ -67,7 +70,7 @@ export function StatisticsActivitiesTable({
         <h3 className="text-lg font-semibold text-viridian">
           {autoT('ui_44eeeedb9e8f')}
           <span className="ml-2 text-sm font-normal text-gray-500">
-            {totalActivities} {autoT('ui_303e11fd9d2b')}
+            {formatNumber(totalActivities)} {totalActivities === 1 ? autoT('ui_d28fd7140d15') : autoT('ui_303e11fd9d2b')}
           </span>
         </h3>
         <div className="flex items-center gap-2" data-chart-export-ignore="true">
@@ -98,8 +101,9 @@ export function StatisticsActivitiesTable({
                 autoT('ui_3c363836cf4e'),
                 autoT('ui_d62550d402f1'),
                 ...teamHeaders,
+                ...(metric ? [metric.label] : []),
               ].map((label, index) => (
-                <th key={label} className={`px-3 py-2 ${index < 4 ? 'text-left' : 'text-right'}`}>
+                <th key={index} className={`px-3 py-2 ${index < 4 ? 'text-left' : 'text-right'}`}>
                   {label}
                 </th>
               ))}
@@ -147,6 +151,7 @@ export function StatisticsActivitiesTable({
                   <td className="px-3 py-1.5 text-right">
                     {getActivityDurationMinutes(activity) ?? ''}
                   </td>
+                  {metric && <td className="px-3 py-1.5 text-right">{metric.activityValue(activity)}</td>}
                   {staffId !== undefined && <>
                     <td className="px-3 py-1.5 text-right">{teamActivityValue(activity, staffId)}</td>
                     <td className="px-3 py-1.5"><ActivityExecutionStatusBadge status={activity.executionStatus} compact /></td>

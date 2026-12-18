@@ -1,3 +1,4 @@
+import { useVisitorFeatures } from '@/lib/visitorFeatures';
 import { useContributors } from '@/lib/contributors';
 import { useEffect, useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
@@ -45,6 +46,7 @@ export default function ActivitiesFilterDrawer({
   const { data: locations = [] } = useLocations({ active: true });
   const { data: staff = [] } = useStaff({ active: true });
   const contributors = useContributors();
+  const features = useVisitorFeatures(open);
   const availabilityQuery = useQuery({
     queryKey: ['activities-filter-taxonomy-availability', scopeKey],
     queryFn: () => fetchActivitiesFilterAvailability(scope),
@@ -288,6 +290,23 @@ export default function ActivitiesFilterDrawer({
                 ))}
               </div>
             </div>
+          </div>
+        </details>
+
+        <details className="activity-filter-section" open={Boolean(f.visitorFeatureIds?.length)}>
+          <summary>Besuchermerkmale</summary>
+          <div className="mt-3 max-h-48 overflow-auto rounded-lg border border-[var(--border-subtle)] p-2 text-sm space-y-1">
+            {features.data?.map(feature => (
+              <label key={feature.id} className="flex items-center gap-2">
+                <Input type="checkbox" className="!w-4 !min-h-0 !p-0"
+                  checked={!!f.visitorFeatureIds?.includes(feature.id)}
+                  onChange={() => toggleIn('visitorFeatureIds', feature.id)} />
+                <span>{feature.name}{feature.isInherited && feature.sourceOrgName && ' · ' + feature.sourceOrgName}{!feature.active && ' (archiviert)'}</span>
+              </label>
+            ))}
+            {features.isPending && <p role="status">Besuchermerkmale werden geladen …</p>}
+            {features.isError && <p role="alert">Besuchermerkmale konnten nicht geladen werden.</p>}
+            {features.data?.length === 0 && <p>Keine Besuchermerkmale vorhanden.</p>}
           </div>
         </details>
 

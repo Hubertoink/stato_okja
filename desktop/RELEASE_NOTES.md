@@ -2,8 +2,9 @@ StatO Desktop für Windows verbindet sich mit einer bestehenden StatO-Installati
 
 ### Neu in __VERSION__
 
-- Die Windows-App verwendet Electron 45.7.0.
-- Mit einem StatO-Server ab 1.27.1 stehen die neuen Besuchermerkmale, die überarbeitete Teamstatistik und persönliche Einladungstexte zur Verfügung.
+- Mit StatO-Server 1.27.2 erscheinen gespeicherte Aktivitäten schneller in der Liste und im Kalender. Beim Wechsel der Organisation werden die Filter zurückgesetzt.
+- Ebenfalls ab Serverversion 1.27.2 lassen sich Aktivitäten nach Besuchermerkmalen filtern und deren Diagramme als PNG herunterladen.
+- Die Windows-App verwendet weiterhin Electron 45.7.0. Das Desktop-Update aktualisiert den verbundenen Server nicht.
 
 ### Installation und einmaliger Umstieg
 

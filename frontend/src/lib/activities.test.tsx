@@ -2,10 +2,10 @@ import { act, renderHook, waitFor } from '@testing-library/react';
 import { dehydrate, hydrate, QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { afterEach, expect, it, vi } from 'vitest';
-import { useActivity, useUpdateActivity } from './activities';
+import { useCreateActivity, useActivity, useUpdateActivity } from './activities';
 
-const api = vi.hoisted(() => ({ get: vi.fn(), patch: vi.fn() }));
-vi.mock('./api', () => ({ api }));
+const api = vi.hoisted(() => ({ get: vi.fn(), post: vi.fn(), patch: vi.fn() }));
+vi.mock('./api', () => ({ api, getAuthSessionGeneration: () => 1 }));
 vi.mock('./orgScope', () => ({
   useOrgScopeKey: () => 'org-1',
   useOrgScopedQueryState: () => ({ scopeKey: 'org-1', ready: true }),
@@ -46,6 +46,29 @@ it('fetches the latest detail after a conflict without retrying the write', asyn
   });
   await waitFor(() => expect(result.current.detail.data?.countFemale).toBe(8));
   expect(api.patch).toHaveBeenCalledTimes(1);
+  unmount();
+  client.clear();
+});
+
+it('publishes the confirmed response before navigation and leaves rejected writes out of the list', async () => {
+  const { client, wrapper } = setup();
+  const listKey = ['activities', 'org-1', 'paged', { order: 'desc' }, 1, 50];
+  const empty = { data: [], total: 0, page: 1, pageSize: 50 };
+  client.setQueryData(listKey, empty);
+  const { result, unmount } = renderHook(() => useCreateActivity(), { wrapper });
+  api.post.mockRejectedValueOnce(new Error('save failed'));
+  await act(async () => {
+    await expect(result.current.mutateAsync({ title: 'Rejected' })).rejects.toThrow('save failed');
+  });
+  expect(client.getQueryData(listKey)).toEqual(empty);
+  const saved = { id: 'new', orgId: 'org-1', date: '2026-03-01', title: 'Confirmed' };
+  api.post.mockResolvedValueOnce({ data: saved });
+  const navigate = vi.fn(() => client.getQueryData(listKey));
+  await act(async () => {
+    await result.current.mutateAsync({ title: 'Draft' }, { onSuccess: navigate });
+  });
+  expect(navigate).toHaveReturnedWith({ ...empty, total: 1, data: [saved] });
+  expect(client.getQueryState(listKey)?.isInvalidated).toBe(true);
   unmount();
   client.clear();
 });

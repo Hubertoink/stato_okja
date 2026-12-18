@@ -21,6 +21,7 @@ export type ActivityListFilters = {
   contributorIds?: string[];
   hasContributions?: boolean;
   cohortIds?: string[];
+  visitorFeatureIds?: string[];
   executionStatuses?: string[];
   closureState?: string;
   weekdays?: number[];
@@ -71,12 +72,11 @@ export class ActivityListQuery {
   async findPaged(
     filters: ActivityListFilters & { page: number; limit: number },
   ): Promise<{ data: Activity[]; total: number; page: number; pageSize: number }> {
-    const qb = await this.build(filters, { includeStaff: true });
     const page = Math.max(filters.page || 1, 1);
     const limit = Math.min(Math.max(filters.limit || 50, 1), 50);
 
     if (filters?.cohortIds?.length && !this.usesPostgresCohortQuery()) {
-      const rows = await qb.getMany();
+      const rows = await (await this.build(filters)).getMany();
       const filteredRows = rows.filter((row) => this.matchesSelectedCohorts(row, filters.cohortIds));
       const start = (page - 1) * limit;
       return {
@@ -87,25 +87,38 @@ export class ActivityListQuery {
       };
     }
 
-    qb.take(limit).skip((page - 1) * limit);
-    const [rows, total] = await qb.getManyAndCount();
-    return { data: rows, total, page, pageSize: limit };
+    // Bound the page before loading staff, tags and categories. Joining them
+    // first multiplies every matching activity, even for the count query.
+    const matches = await this.build(filters, { pageIds: true });
+    const [ids, total] = await Promise.all([
+      matches.clone().select('a.id', 'id').addSelect(['a.date', 'a.startTime'])
+        .limit(limit).offset((page - 1) * limit).getRawMany<{ id: string }>(),
+      matches.getCount(),
+    ]);
+    if (!ids.length) return { data: [], total, page, pageSize: limit };
+    const rows = await this.build({ orgId: filters.orgId, orgIds: filters.orgIds, order: filters.order });
+    const data = await rows.andWhereInIds(ids.map(row => row.id)).getMany();
+    return { data, total, page, pageSize: limit };
   }
 
   async build(
     filters?: ActivityListFilters,
     options?: {
       includeStaff?: boolean;
+      pageIds?: boolean;
     },
   ) {
-    const qb = applyActivityRelationJoins(
-      this.activityRepository.createQueryBuilder('a'),
-      'a',
-      ['location', 'categories', 'tags', 'project'],
-    ).distinct(true);
-
-    if (options?.includeStaff !== false) {
-      qb.leftJoinAndSelect('a.staff', 'staff');
+    const qb = this.activityRepository.createQueryBuilder('a');
+    if (options?.pageIds) {
+      if (filters?.search) qb.leftJoin('a.project', 'project');
+      if (filters?.categoryIds?.length || filters?.uncategorized) qb.leftJoin('a.categories', 'categories');
+      if (filters?.tagIds?.length) qb.leftJoin('a.tags', 'tags');
+      if (filters?.categoryIds?.length || filters?.tagIds?.length || filters?.staffIds?.length) {
+        qb.distinct(true);
+      }
+    } else {
+      applyActivityRelationJoins(qb, 'a', ['location', 'categories', 'tags', 'project']).distinct(true);
+      if (options?.includeStaff !== false) qb.leftJoinAndSelect('a.staff', 'staff');
     }
 
     if (filters?.from && filters?.to) {
@@ -166,6 +179,18 @@ export class ActivityListQuery {
       qb.leftJoin('a.staff', 'filteredStaff');
       qb.andWhere('filteredStaff.id IN (:...staffIds)', { staffIds: filters.staffIds });
     }
+    if (filters?.visitorFeatureIds?.length) {
+      // An explicitly recorded zero is still an observation. Filter before counting/paging.
+      const postgres = this.usesPostgresCohortQuery();
+      const source = postgres
+        ? "jsonb_array_elements(COALESCE(NULLIF(a.visitorFeatures, ''), '[]')::jsonb)"
+        : "json_each(COALESCE(NULLIF(a.visitorFeatures, ''), '[]'))";
+      const id = postgres ? "feature_entry->>'featureId'" : "json_extract(feature_entry.value, '$.featureId')";
+      qb.andWhere(
+        'EXISTS (SELECT 1 FROM ' + source + ' AS feature_entry WHERE ' + id + ' IN (:...visitorFeatureIds))',
+        { visitorFeatureIds: filters.visitorFeatureIds },
+      );
+    }
     if (filters?.hasContributions || filters?.contributorIds?.length) {
       const postgres = this.usesPostgresCohortQuery();
       const source = postgres
@@ -224,7 +249,7 @@ export class ActivityListQuery {
     }
 
     const dir = filters?.order?.toUpperCase() === 'ASC' ? 'ASC' : 'DESC';
-    qb.orderBy('a.date', dir as 'ASC' | 'DESC').addOrderBy('a.startTime', dir as 'ASC' | 'DESC');
+    qb.orderBy('a.date', dir as 'ASC' | 'DESC').addOrderBy('a.startTime', dir as 'ASC' | 'DESC').addOrderBy('a.id', 'ASC');
     return qb;
   }
 

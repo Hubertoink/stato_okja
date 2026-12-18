@@ -1,5 +1,9 @@
+import { useEffect } from 'react';
+import { applyActivityChange, type Change } from './activityCache';
+import { addDevMetricEvent } from './devMetrics';
 import { type QueryClient, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { api } from './api';
+import { devToolsFeatureEnabled } from './devToolsConfig';
+import { api, getAuthSessionGeneration } from './api';
 import { useOrgScopeKey, useOrgScopedQueryState } from './orgScope';
 import type { VisitorCounts } from './visitorFeatures';
 import type { Location } from './locations';
@@ -23,6 +27,51 @@ function invalidateStatsQueries(qc: QueryClient, scopeKey: string) {
   });
 }
 
+let confirmation: {
+  scopeKey: string; kind: Change['kind']; id: string; version?: number; time: number;
+} | undefined;
+
+function useActivityRenderMetric(scopeKey: string, rows: Activity[] | undefined, view: string) {
+  useEffect(() => {
+    if (!rows || !confirmation || confirmation.scopeKey !== scopeKey) return;
+    const { kind, id, version, time } = confirmation;
+    const durationMs = performance.now() - time;
+    if (durationMs > 10000) {
+      confirmation = undefined;
+      return;
+    }
+    const visible = kind === 'delete'
+      ? !rows.some(row => row.id === id)
+      : rows.some(row => row.id === id && row.version === version);
+    if (!visible) return;
+    confirmation = undefined;
+    addDevMetricEvent({
+      kind: 'flow', status: 'success', name: 'activity-confirmed-to-render',
+      durationMs, meta: { action: kind, view },
+    });
+  }, [scopeKey, rows, view]);
+}
+
+function mutationOrigin(scopeKey: string) {
+  return { scopeKey, session: getAuthSessionGeneration() };
+}
+
+function confirmActivity(qc: QueryClient, origin: ReturnType<typeof mutationOrigin>, change: Change) {
+  if (origin.session !== getAuthSessionGeneration()) return;
+  const { scopeKey } = origin;
+  if (devToolsFeatureEnabled) {
+    confirmation = {
+      scopeKey, kind: change.kind, time: performance.now(),
+      id: change.kind === 'delete' ? change.id : change.activity.id,
+      version: change.kind === 'delete' ? undefined : change.activity.version,
+    };
+  }
+  applyActivityChange(qc, scopeKey, change);
+  void qc.invalidateQueries({ queryKey: ['activities', scopeKey] });
+  void qc.invalidateQueries({ queryKey: ['activities-filter-taxonomy-availability', scopeKey] });
+  invalidateStatsQueries(qc, scopeKey);
+}
+
 function applyOrgScopeParam(qp: Record<string, unknown>, scope: string | null | undefined) {
   if (typeof scope === 'string') {
     qp.orgId = scope;
@@ -34,6 +83,7 @@ function applyOrgScopeParam(qp: Record<string, unknown>, scope: string | null | 
 }
 
 export interface Activity {
+  orgId?: string | null;
   id: string;
   version?: number;
   date: string; // ISO date
@@ -80,6 +130,7 @@ export type ActivitiesFilter = {
   contributorIds?: string[];
   hasContributions?: boolean;
   cohortIds?: string[];
+  visitorFeatureIds?: string[];
   executionStatuses?: ActivityExecutionStatus[];
   closureState?: OrganizationClosureStateFilter;
   hasNotes?: boolean;
@@ -105,7 +156,7 @@ export function buildActivityQueryParams(
   const qp: Record<string, unknown> = { ...params };
   applyOrgScopeParam(qp, scope);
   const arrayKeys: (keyof ActivitiesFilter)[] = [
-    'types', 'locationIds', 'projectIds', 'categoryIds', 'tagIds', 'staffIds', 'contributorIds', 'cohortIds', 'executionStatuses',
+    'types', 'locationIds', 'projectIds', 'categoryIds', 'tagIds', 'staffIds', 'contributorIds', 'cohortIds', 'visitorFeatureIds', 'executionStatuses',
   ];
   for (const key of arrayKeys) {
     const value = params?.[key];
@@ -119,9 +170,9 @@ export function buildActivityQueryParams(
 
 export function useActivities(params?: ActivitiesFilter, options?: ActivitiesQueryOptions) {
   const { scope, scopeKey, ready } = useOrgScopedQueryState();
-  return useQuery({
+  const result = useQuery({
     queryKey: ['activities', scopeKey, params],
-    queryFn: () => fetchAllActivities(params, scope),
+    queryFn: ({ signal }) => fetchAllActivities(params, scope, signal),
     enabled: ready && (options?.enabled ?? true),
     refetchOnMount: options?.refetchOnMount ?? 'always',
     refetchOnWindowFocus: options?.refetchOnWindowFocus ?? false,
@@ -132,6 +183,8 @@ export function useActivities(params?: ActivitiesFilter, options?: ActivitiesQue
         ? options.refetchIntervalMs
         : false,
   });
+  useActivityRenderMetric(scopeKey, result.data, 'range');
+  return result;
 }
 
 export interface PagedActivitiesResult {
@@ -164,6 +217,7 @@ export async function fetchActivitiesFilterAvailability(
 export async function fetchAllActivities(
   params?: ActivitiesFilter,
   scope?: string | null | undefined,
+  signal?: AbortSignal,
 ): Promise<Activity[]> {
   const qp = buildActivityQueryParams(params, scope);
   const limit = 50;
@@ -173,6 +227,7 @@ export async function fetchAllActivities(
 
   do {
     const response = await api.get<PagedActivitiesResult>('/activities', {
+      signal,
       params: { ...qp, page, limit },
     });
     const payload = response.data;
@@ -186,16 +241,16 @@ export async function fetchAllActivities(
   return data;
 }
 
-export function useActivitiesPaged(
+export function activityPageQuery(
   params: ActivitiesFilter | undefined,
   page: number,
-  limit: number = 50,
-  options?: ActivitiesQueryOptions,
+  limit: number,
+  scope: string | null | undefined,
+  scopeKey: string,
 ) {
-  const { scope, scopeKey, ready } = useOrgScopedQueryState();
-  return useQuery({
+  return {
     queryKey: ['activities', scopeKey, 'paged', params, page, limit],
-    queryFn: async ({ signal }) => {
+    queryFn: async ({ signal }: { signal: AbortSignal }) => {
       const qp = buildActivityQueryParams(params, scope);
       const res = await api.get('/activities', {
         signal,
@@ -203,6 +258,18 @@ export function useActivitiesPaged(
       });
       return res.data as PagedActivitiesResult;
     },
+  };
+}
+
+export function useActivitiesPaged(
+  params: ActivitiesFilter | undefined,
+  page: number,
+  limit: number = 50,
+  options?: ActivitiesQueryOptions,
+) {
+  const { scope, scopeKey, ready } = useOrgScopedQueryState();
+  const result = useQuery({
+    ...activityPageQuery(params, page, limit, scope, scopeKey),
     enabled: ready && (options?.enabled ?? true),
     refetchOnMount: options?.refetchOnMount ?? 'always',
     refetchOnWindowFocus: options?.refetchOnWindowFocus ?? false,
@@ -214,6 +281,8 @@ export function useActivitiesPaged(
         : false,
     placeholderData: (previous, query) => query?.queryKey[1] === scopeKey ? previous : undefined,
   });
+  useActivityRenderMetric(scopeKey, result.isPlaceholderData ? undefined : result.data?.data, 'page');
+  return result;
 }
 
 export function useActivity(id?: string) {
@@ -241,13 +310,13 @@ export function useCreateActivity() {
   const qc = useQueryClient();
   const scopeKey = useOrgScopeKey();
   return useMutation({
+    onMutate: () => mutationOrigin(scopeKey),
     mutationFn: async (data: Partial<Activity> & Record<string, unknown>) => {
       const res = await api.post('/activities', data);
       return res.data as Activity;
     },
-    onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ['activities', scopeKey] });
-      invalidateStatsQueries(qc, scopeKey);
+    onSuccess: (activity, _, origin) => {
+      confirmActivity(qc, origin, { kind: 'create', activity });
     },
   });
 }
@@ -256,19 +325,19 @@ export function useUpdateActivity() {
   const qc = useQueryClient();
   const scopeKey = useOrgScopeKey();
   return useMutation({
+    onMutate: () => mutationOrigin(scopeKey),
     mutationFn: async ({ id, data }: { id: string; data: Partial<Activity> & Record<string, unknown> }) => {
       const res = await api.patch(`/activities/${id}`, data);
       return res.data as Activity;
     },
-    onSuccess: (_data, variables) => {
-      qc.invalidateQueries({ queryKey: ['activities', scopeKey] });
-      if (variables?.id) qc.invalidateQueries({ queryKey: ['activity', scopeKey, variables.id] });
-      invalidateStatsQueries(qc, scopeKey);
+    onSuccess: (activity, _, origin) => {
+      confirmActivity(qc, origin, { kind: 'update', activity });
     },
-    onError: (error: unknown, variables) => {
+    onError: (error: unknown, variables, origin) => {
+      if (origin?.session !== getAuthSessionGeneration()) return;
       if ((error as { response?: { status?: number } }).response?.status !== 409) return;
-      void qc.invalidateQueries({ queryKey: ['activity', scopeKey, variables.id] });
-      void qc.invalidateQueries({ queryKey: ['activities', scopeKey] });
+      void qc.invalidateQueries({ queryKey: ['activity', origin.scopeKey, variables.id] });
+      void qc.invalidateQueries({ queryKey: ['activities', origin.scopeKey] });
     },
   });
 }
@@ -277,14 +346,13 @@ export function useRemoveActivity() {
   const qc = useQueryClient();
   const scopeKey = useOrgScopeKey();
   return useMutation({
+    onMutate: () => mutationOrigin(scopeKey),
     mutationFn: async (id: string) => {
       await api.delete(`/activities/${id}`);
       return true;
     },
-    onSuccess: (_data, id) => {
-      qc.invalidateQueries({ queryKey: ['activities', scopeKey] });
-      if (id) qc.invalidateQueries({ queryKey: ['activity', scopeKey, id] });
-      invalidateStatsQueries(qc, scopeKey);
+    onSuccess: (_data, id, origin) => {
+      confirmActivity(qc, origin, { kind: 'delete', id });
     },
   });
 }

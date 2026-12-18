@@ -1,3 +1,4 @@
+import { filterStorageKey } from './filterStorageKey';
 export type StoredProjectsFilters = {
   showArchived: boolean;
   types: string[];
@@ -16,7 +17,7 @@ const DEFAULT_FILTERS: StoredProjectsFilters = {
 
 export function loadProjectsFilters(): StoredProjectsFilters {
   try {
-    const raw = localStorage.getItem(STORAGE_KEY);
+    const raw = localStorage.getItem(filterStorageKey(STORAGE_KEY));
     const parsed = raw ? (JSON.parse(raw) as unknown) : undefined;
     if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return { ...DEFAULT_FILTERS };
 
@@ -36,9 +37,13 @@ export function loadProjectsFilters(): StoredProjectsFilters {
   }
 }
 
+export function clearProjectsFilters() {
+  saveProjectsFilters(DEFAULT_FILTERS);
+}
+
 export function saveProjectsFilters(filters: StoredProjectsFilters): void {
   try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(filters));
+    localStorage.setItem(filterStorageKey(STORAGE_KEY), JSON.stringify(filters));
   } catch {
     /* ignore */
   }

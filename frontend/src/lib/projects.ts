@@ -1,4 +1,4 @@
-import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from './api';
 import { useOrgScopeKey, useOrgScopedQueryState } from './orgScope';
 import { autoT } from '@/i18n/auto';
@@ -77,12 +77,12 @@ export function useProjects(params?: { search?: string; archived?: boolean }) {
   const key = ['projects', scopeKey, params];
   const query = useQuery({
     queryKey: key,
-    queryFn: async () => {
-      const res = await api.get('/projects', { params });
+    queryFn: async ({ signal }) => {
+      const res = await api.get('/projects', { params, signal });
       return res.data as Project[];
     },
     // Keep showing the previous list while fetching new results for a new search term
-    placeholderData: keepPreviousData,
+    placeholderData: (previous, query) => query?.queryKey[1] === scopeKey ? previous : undefined,
     // Avoid instant trashing of cached results so quick toggles don't flicker
     gcTime: 1000 * 60 * 5,
     staleTime: 1000 * 5,

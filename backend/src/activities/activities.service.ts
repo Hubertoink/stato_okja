@@ -460,6 +460,7 @@ export class ActivitiesService {
       const location = await this.locationRepository.findOne({ where: { id: rest.locationId } });
       if (!location) throw new BadRequestException('Invalid locationId');
       this.assertRelationsBelongToActivityOrg([location], [rest.locationId], activityOrgId, 'location');
+      activity.location = location;
     }
 
     // Relations

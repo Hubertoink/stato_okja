@@ -474,6 +474,7 @@ export const resources = {
       filters: {
         advanced: 'Erweiterter Filter',
         resultsLoading: 'Treffer werden geladen…',
+        refreshing: 'Wird aktualisiert…',
         results: 'Treffer: {{count}}',
         reset: 'Filter zurücksetzen',
         range: 'Zeitraum',
@@ -1670,6 +1671,7 @@ export const resources = {
       filters: {
         advanced: 'Advanced filters',
         resultsLoading: 'Loading results…',
+        refreshing: 'Refreshing…',
         results: 'Results: {{count}}',
         reset: 'Reset filters',
         range: 'Period',

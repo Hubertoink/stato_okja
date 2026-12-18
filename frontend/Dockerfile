@@ -45,17 +45,16 @@ ARG VITE_COMMIT_SHA
 ENV VITE_COMMIT_SHA=${VITE_COMMIT_SHA}
 RUN npm run build
 
-FROM nginxinc/nginx-unprivileged:1.31-alpine AS runner
+FROM nginxinc/nginx-unprivileged:1.31-trixie AS runner
 USER root
 WORKDIR /usr/share/nginx/html
 
-# Refresh Alpine packages before removing the unused curl and image-filter stacks.
-# This keeps the final Nginx image on the patched package revisions published
-# by the upstream Alpine repository.
-# Image filtering is handled by the backend; Nginx only serves static assets
-# and proxies requests. Removing this module also removes libuuid/X11 dependencies.
-RUN apk upgrade --no-cache && \
-		apk del --no-network curl nginx-module-image-filter
+# Keep wget for the existing /healthz probe and remove unused Nginx modules.
+RUN apt-get update -o APT::Update::Error-Mode=any \
+    && apt-get purge -y --auto-remove nginx-module-image-filter nginx-module-geoip nginx-module-xslt \
+    && apt-get upgrade -y --no-install-recommends \
+    && apt-get install -y --no-install-recommends wget \
+    && rm -rf /var/lib/apt/lists/*
 
 # Remove default content and config
 RUN rm -rf ./* /etc/nginx/conf.d/* /etc/nginx/templates/*

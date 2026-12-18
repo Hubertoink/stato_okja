@@ -26,7 +26,7 @@ export const DEFAULT_VALUES = {
   setupToken: '',
 };
 
-export const ZIMAOS_DEFAULT_VERSION = '1.26.5';
+export const ZIMAOS_DEFAULT_VERSION = '1.27.0';
 
 const BASE_VARIABLES = [
   ['POSTGRES_DB', 'stato_prod'],

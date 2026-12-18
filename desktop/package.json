@@ -1,6 +1,6 @@
 {
   "name": "stato-desktop",
-  "version": "1.26.5",
+  "version": "1.27.0",
   "description": "StatO Desktop – lokal installierter Client für bestehende StatO-Server",
   "author": "OKJA Team",
   "license": "MIT",
@@ -73,7 +73,8 @@
     "minimatch@>=7 <11.0.10": "11.0.10",
     "@electron/asar@3": "4.3.4",
     "glob@14": "14.0.6",
-    "tar@7": "8.1.7"
+    "tar@7": "8.1.7",
+    "semver@~7.7.3": "7.8.6"
   },
   "dependencies": {
     "electron-updater": "6.8.11"

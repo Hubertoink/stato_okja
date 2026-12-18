@@ -2,8 +2,8 @@ StatO Desktop für Windows verbindet sich mit einer bestehenden StatO-Installati
 
 ### Neu in __VERSION__
 
-- Die Windows-App verwendet jetzt Electron 45.6.2.
-- Die Änderungen an der Sprachdarstellung werden mit dem Update des verbundenen StatO-Servers auf 1.26.5 wirksam.
+- Die Windows-App verwendet Electron 45.7.0.
+- Mit einem StatO-Server ab 1.27.0 stehen die neuen Besuchermerkmale, die überarbeitete Teamstatistik und persönliche Einladungstexte zur Verfügung.
 
 ### Installation und einmaliger Umstieg
 

@@ -3,9 +3,12 @@
 ## Build and publication policy
 
 - The daily scan runs at 05:23 UTC on the default branch. It rebuilds the current
-  source with fresh base images and runtime package layers; it does not deploy.
+  source with fresh base images and runtime package layers on native AMD64 and
+  ARM64 runners. It never deploys. Both jobs must pass the required check.
 - SARIF reports retain all vulnerability severities, including findings without
-  a published fix. Existing backend/frontend/backup categories remain stable.
+  a published fix. AMD64 keeps the three existing Code Scanning categories.
+  ARM64 reports are attached as the trivy-arm64 workflow artifact so identical
+  package alerts are not imported twice. Check this artifact for ARM-only issues.
 - Scanner errors and fixable HIGH/CRITICAL findings block publication. LOW/MEDIUM
   findings remain visible for triage and are not silently suppressed.
 - Publishing jobs first upload an untagged candidate by its content digest. Every
@@ -14,23 +17,135 @@
   place after approval by the scanner. A failed candidate may remain untagged in
   GHCR but is never promoted by this workflow.
 - Manual and automatic `latest` promotions resolve release tags to immutable
-  digests, scan AMD64 and ARM64, and only start tagging after all images pass.
+  digests, scan AMD64 and ARM64, and verify local frontend proxy routing on
+  both platforms. Only these jobs may assign latest. Automatic latest tags
+  from the image metadata action are disabled, including for On-Prem builds.
 - A green scan of rebuilt source does not certify previously deployed images.
   Existing installations need a new tested release and container replacement.
 
 ## Runtime images
 
-Backend and backup refresh Alpine packages at build time. Publication and scan
-builds invalidate the `runner` stage so Docker does not retain an old package
-upgrade layer. The backup copies PostgreSQL 16 client tools and libpq from the
-official image onto the same Alpine release, with only their runtime libraries.
-It does not contain the PostgreSQL server, extensions or gosu. Nginx does not
-include the unused image-filter module and its X11/libuuid dependency chain.
+All three runtimes use Alpine 3.25. Docker runs the package update in the
+runner stage, which is rebuilt for scans and publication. The final stage copies
+the complete resulting filesystem, including the APK database and release
+metadata. This leaves the original BusyBox layer out of the shipped image.
+Both the CI and registry checks validate the target architecture and OS
+package inventory. The scanner must detect musl and the appropriate service
+dependencies (Nginx, libpq or the sharp Node package). Missing inventories
+fail the check even when Trivy reports zero vulnerabilities. Previously
+published Debian images are recognized by their Debian package inventory.
+
+- Backend compiles TypeScript on the build host. Node 24 and the production
+  modules come from the target architecture's Alpine image so native libraries
+  use musl throughout. The non-root build step checks dependency resolution
+  and encodes a PNG. Keep the node user at UID 1000, writable uploads, tar,
+  gzip and find for existing installers and restores.
+- Frontend uses Alpine's stable Nginx package as UID 101. The main config puts
+  runtime files under /tmp for read-only deployments. Keep wget and sleep
+  for the health and installer probes. Access logs omit URLs and referrers
+  because links can contain private tokens. Release and On-Prem builds use /api with the local
+  proxy. Branch builds retain their configured modes. The workflow compares
+  each platform's actual Nginx configuration with the checked-in source.
+- Backup takes the four PostgreSQL 16 clients from the matching official
+  Alpine image. Alpine supplies libpq.so.5 as a tracked package. The tests
+  used libpq 19 with PostgreSQL 16.16 tools and a local PostgreSQL 16 server.
+  Keep the locking and archive tools. Test real dumps, restores, permission
+  handling and retention when updating this image.
+
+### Support and upgrades
+
+The original ARM64 BusyBox packages lagged the AMD64 fixes. The runtimes use
+the signed oils-for-unix-binsh package as /bin/sh and install the command-line
+utilities required by each service. The [Alpine release feed](https://alpinelinux.org/releases.json)
+lists 2027-05-01 as the community support deadline for 3.25. The main
+repository has a longer support period. Trivy 0.70.0 did not know this
+branch's end-of-life date during testing. The daily Dependency health workflow
+checks the community date separately, warns during the last 45 days and fails
+at expiry or when support data is missing.
+
+Before expiry, evaluate the next supported release or a return to the default
+shell once both platforms have patched packages. Keep the Alpine versions of
+Node production dependencies and PostgreSQL clients aligned with their runners.
+Repeat both platform scans, installation, proxy and restore tests. The exact
+Node and PostgreSQL versions still need upstream maintenance because the APK
+inventory does not track binaries copied from the official images.
+
+### Alpine comparison on 2026-12-18
+
+Local Trivy 0.70.0 with the same database as the Debian comparison below.
+AMD64 and emulated ARM64 reported the same results. Counts apply to rebuilt
+images. Deployed installations and previously published tags are unchanged.
+
+| Runtime | Debian findings | Alpine findings | Alpine packages | AMD64 size before / after (MB) |
+| --- | ---: | ---: | ---: | ---: |
+| Backend | 213 | 0 | 33 | 132.8 / 103.3 |
+| Frontend | 214 | 0 | 34 | 79.9 / 13.3 |
+| Backup | 253 | 0 | 38 | 43.1 / 8.1 |
+
+The AMD64 installation took 23.7 seconds to become ready. Median
+/api/health latency was 2.72 ms for 50 warm requests. Memory after the first
+backup was 75.76 MiB for the backend, 12.88 MiB for Nginx and 2.32 MiB for the
+backup service. Both platforms passed the installation and restore tests on
+Docker Desktop with ARM64 under emulation.
+
+The backend scan additionally identified 298 Node packages. The old ARM64
+BusyBox images failed the same gate as a negative control. A zero result is
+specific to the database snapshot and [Alpine advisory coverage](https://trivy.dev/docs/latest/coverage/os/alpine/).
+It is not proof of the absence of vulnerabilities.
+
+### Earlier Debian comparison on 2026-12-18
+
+Local Trivy 0.70.0 results per architecture with one frozen vulnerability DB.
+Both architectures had the same counts for the release and selected builds.
+
+| Runtime | 1.27.2 | Selected | HIGH before / after | CRITICAL before / after |
+| --- | ---: | ---: | ---: | ---: |
+| Backend | 213 | 213 | 9 / 9 | 1 / 1 |
+| Frontend | 393 | 214 | 64 / 50 | 1 / 0 |
+| Backup | 253 | 253 | 52 / 52 | 0 / 0 |
+| Total | 859 | 680 | 125 / 111 | 2 / 1 |
+
+The number of distinct vulnerability identifiers fell from 243 to 173.
+No finding in the selected images had a fixed version in that snapshot.
+Recheck when updated packages appear. The remaining CRITICAL zlib1g finding
+is [CVE-2023-45853](https://security-tracker.debian.org/tracker/CVE-2023-45853).
+Debian records that Bookworm's zlib does not build the affected MiniZip code.
+The separate MiniZip library was absent from the backend. Keep the report visible.
+
+The Trixie backend trial raised HIGH findings to 48. A Bookworm backup required
+extra dependencies and raised the total for that image to 355. Alpine returned
+zero on AMD64 but 39 findings on ARM64, including 12 fixable HIGH findings for
+BusyBox packages. The tested ARM64 repositories still served older versions.
+Reconsider Alpine when both architectures pass with supported packages and
+the installation, image processing, proxy and restore tests pass. Compare
+[vendor coverage](https://trivy.dev/docs/latest/coverage/os/alpine/) before
+drawing conclusions from differences in counts across distributions.
+
+### Earlier Debian AMD64 smoke measurements
+
+Local Docker Desktop, using onprem-1.27.2 for the reference installation.
+Image sizes are decimal MB reported by Docker. Memory is a docker stats sample
+after the first successful scheduled backup and the HTTP probes.
+
+| Runtime | MB before / after | MiB before / after |
+| --- | ---: | ---: |
+| Backend | 187.7 / 132.8 | 95.27 / 80.28 |
+| Frontend | 81.1 / 79.9 | 14.14 / 13.23 |
+| Backup | 43.1 / 43.1 | 1.00 / 0.97 |
+
+Warm HTTP medians (50 requests per endpoint after five warm-ups) were 3.03
+vs 2.94 ms for /api/health, 4.05 vs 3.80 ms for /api/auth/public-config
+and 1.37 vs 1.16 ms for /. Earlier probes before synchronization measured
+82.04 vs 82.21 MiB for the backend and 1.27 vs 6.23 MiB for the backup
+process. Treat these samples as smoke checks only. They are sensitive to
+background work and do not establish a performance improvement. ARM64 images
+were tested under emulation against an isolated native PostgreSQL 16 instance.
+The CI matrix provides the native ARM64 checks on the next workflow run.
 
 ## Validation
 
 ```sh
-node --test scripts/container-security.test.mjs
+node --test scripts/container-security.test.mjs scripts/check-runtime-security.test.cjs scripts/security-tooling.test.mjs
 bash scripts/test-backup-image.sh stato-backup:security-scan
 ```
 

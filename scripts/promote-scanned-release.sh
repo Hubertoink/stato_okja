@@ -18,6 +18,9 @@ for image in "$@"; do
   image_ref="$image@$digest"
   # Release images must include both supported architectures.
   bash scripts/check-container-security.sh "$image_ref" linux/amd64,linux/arm64
+  if [[ "$image" == */stato-frontend ]]; then
+    bash scripts/check-frontend-image.sh "$image_ref" linux/amd64,linux/arm64
+  fi
   checked_refs+=("$image_ref")
 done
 # No latest tag is changed until every image has passed.

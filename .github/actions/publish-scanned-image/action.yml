@@ -13,9 +13,18 @@ inputs:
   platforms:
     required: true
     description: Comma-separated runtime platforms
-  build-args:
+  nginx-mode:
     default: ''
-    description: Docker build arguments
+    description: Nginx configuration for frontend builds
+  api-base-url:
+    default: /api
+    description: API base for the frontend bundle
+  demo-mode:
+    default: 'false'
+    description: Enable demo mode
+  dev-tools:
+    default: 'false'
+    description: Enable development tools
   cache-scope:
     required: true
     description: Isolated build cache scope
@@ -35,10 +44,39 @@ runs:
         first_tag="${IMAGE_TAGS%%$'\n'*}"
         echo "name=${first_tag%:*}" >> "$GITHUB_OUTPUT"
 
+    # A trailing CRLF in a repository variable can fold subsequent build
+    # arguments into one value. Pass only fixed argument names to Buildx.
+    - name: Prepare frontend build
+      if: inputs.file == './frontend/Dockerfile'
+      id: frontend
+      shell: bash
+      env:
+        API_BASE: ${{ inputs.api-base-url }}
+        MODE: ${{ inputs.nginx-mode }}
+      run: |
+        set -euo pipefail
+        base="${API_BASE%$'\n'}"
+        base="${base%$'\r'}"
+        [[ -n "$base" && "$base" != *$'\r'* && "$base" != *$'\n'* ]] || exit 1
+        [[ "$MODE" =~ ^(proxy|direct|direct-dev)$ ]] || exit 1
+        {
+          echo "api=$base"
+          echo "config=frontend/nginx.$MODE.conf"
+          echo 'args<<EOF'
+          printf '%s\n' VITE_API_BASE_URL VITE_ENABLE_DEV_TOOLS VITE_DEMO_MODE VITE_COMMIT_SHA NGINX_MODE
+          echo EOF
+        } >> "$GITHUB_OUTPUT"
+
     # Upload only an untagged content-addressed candidate. Release, branch and
     # deployment tags remain untouched until every architecture passes the gate.
     - name: Build candidate
       id: build
+      env:
+        VITE_API_BASE_URL: ${{ steps.frontend.outputs.api }}
+        VITE_ENABLE_DEV_TOOLS: ${{ inputs.dev-tools }}
+        VITE_DEMO_MODE: ${{ inputs.demo-mode }}
+        VITE_COMMIT_SHA: ${{ github.sha }}
+        NGINX_MODE: ${{ inputs.nginx-mode }}
       uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7
       with:
         context: .
@@ -47,11 +85,11 @@ runs:
         labels: ${{ inputs.labels }}
         outputs: type=image,push-by-digest=true,name-canonical=true,push=${{ inputs.push }}
         platforms: ${{ inputs.platforms }}
-        build-args: ${{ inputs.build-args }}
+        build-args: ${{ steps.frontend.outputs.args }}
         cache-from: type=gha,scope=${{ inputs.cache-scope }}
         cache-to: type=gha,scope=${{ inputs.cache-scope }},mode=max
         pull: true
-        # Package upgrades must not reuse a stale RUN apk upgrade layer.
+        # Package upgrades must not reuse stale runtime packages.
         no-cache-filters: runner
         sbom: true
         provenance: true
@@ -70,6 +108,15 @@ runs:
         IMAGE_REF: ${{ steps.repository.outputs.name }}@${{ steps.build.outputs.digest }}
         IMAGE_PLATFORMS: ${{ inputs.platforms }}
       run: bash scripts/check-container-security.sh "$IMAGE_REF" "$IMAGE_PLATFORMS"
+
+    - name: Verify frontend configuration before tagging
+      if: inputs.push == 'true' && steps.frontend.outputs.config != ''
+      shell: bash
+      env:
+        IMAGE_REF: ${{ steps.repository.outputs.name }}@${{ steps.build.outputs.digest }}
+        CONFIG: ${{ steps.frontend.outputs.config }}
+        IMAGE_PLATFORMS: ${{ inputs.platforms }}
+      run: bash scripts/check-frontend-image.sh "$IMAGE_REF" "$IMAGE_PLATFORMS" "$CONFIG"
 
     - name: Assign tags to the checked digest
       if: inputs.push == 'true'

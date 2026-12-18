@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { demoModeEnabled, demoUser } from '../demo/config';
 import { getDemoUser, resetDemoStore } from '../demo/store';
@@ -82,7 +82,15 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [loading, setLoading] = useState(!demoModeEnabled);
   const qc = useQueryClient();
 
+  const profileRequest = useRef<AbortController | null>(null);
+  const cancelProfileRequest = useCallback(() => {
+    profileRequest.current?.abort();
+    profileRequest.current = null;
+  }, []);
+  useEffect(() => cancelProfileRequest, [cancelProfileRequest]);
+
   const applyResolvedUser = useCallback((nextUser: AuthUser, options?: { resetCache?: boolean }) => {
+    cancelProfileRequest();
     const normalizedTheme = normalizeThemeName(nextUser.theme);
     const themeMode = normalizeThemeMode(nextUser.themeMode);
     const locale = normalizeAppLocale(nextUser.locale);
@@ -93,9 +101,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     if (options?.resetCache) {
       qc.clear();
     }
-  }, [qc]);
+  }, [cancelProfileRequest, qc]);
 
   const clearSession = useCallback(() => {
+    cancelProfileRequest();
     invalidateAuthSession();
     setAuthToken(undefined);
     clearStoredAuthToken();
@@ -104,7 +113,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     setUser(null);
     applyStoredThemePreference();
     qc.clear();
-  }, [qc]);
+  }, [cancelProfileRequest, qc]);
 
   const applyAuthenticatedSession = useCallback((payload: AuthSessionPayload) => {
     invalidateAuthSession();
@@ -122,10 +131,15 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       applyResolvedUser(getDemoUser());
       return;
     }
+    const scope = api.defaults.headers.common['X-Org-Scope'];
     const generation = getAuthSessionGeneration();
+    const request = new AbortController();
+    cancelProfileRequest();
+    profileRequest.current = request;
     try {
-      const res = await api.get<AuthUser>('/auth/me');
-      if (generation !== getAuthSessionGeneration()) return;
+      const res = await api.get<AuthUser>('/auth/me', { signal: request.signal });
+      if (request.signal.aborted || generation !== getAuthSessionGeneration() ||
+          scope !== api.defaults.headers.common['X-Org-Scope']) return;
       const nextUser = res.data;
       const mustResetCache = !!user && (
         user.id !== nextUser.id ||
@@ -135,8 +149,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       applyResolvedUser(nextUser, { resetCache: mustResetCache });
     } catch {
       // ignore transient refresh failures
+    } finally {
+      if (profileRequest.current === request) profileRequest.current = null;
     }
-  }, [applyResolvedUser, user]);
+  }, [applyResolvedUser, cancelProfileRequest, user]);
 
   useEffect(() => {
     if (demoModeEnabled) {
@@ -172,7 +188,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
     const handleVisibilityOrFocus = () => {
       if (document.visibilityState === 'hidden') return;
-      void refreshProfile();
+      if (!profileRequest.current) void refreshProfile();
     };
 
     window.addEventListener('focus', handleVisibilityOrFocus);

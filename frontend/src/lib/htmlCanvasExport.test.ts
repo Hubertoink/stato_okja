@@ -123,6 +123,7 @@ describe('captureExportNode', () => {
       expect(clone.style.width).toBe('720px');
       expect(clone.querySelector('text')?.getAttribute('fill')).toBe('#334155');
       expect(clone.querySelector('text')?.getAttribute('stroke')).toBe('none');
+      expect(clone.querySelector<HTMLElement>('[data-export-chart="pie"]')?.style.marginLeft).toBe('auto');
       expect(clone.querySelector('.recharts-pie-labels')).toBeNull();
       expect(clone.querySelector('.recharts-legend-wrapper')).toBeNull();
       expect(clone.querySelector('path')?.getAttribute('fill')).toBe('#7c3aed');

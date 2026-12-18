@@ -239,7 +239,7 @@ export class StatsService {
     return visitorFeatureStatistics(feature, activities
       .filter(activity => appliesToActivity(feature, activity))
       .map(activity => ({
-        month: this.toCalendarDateString(activity.date).slice(0, 7),
+        date: this.toCalendarDateString(activity.date),
         countTotal: activity.countTotal,
         visitorFeatures: activity.visitorFeatures,
       })));

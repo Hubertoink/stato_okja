@@ -151,6 +151,11 @@ function prepareSafeExportClone(sourceRoot: HTMLElement, cloneRoot: HTMLElement,
   cloneRoot.querySelectorAll('[data-export-chart="pie"] .recharts-pie-labels, [data-export-chart="pie"] .recharts-legend-wrapper').forEach((element) => {
     element.remove();
   });
+  // The export table widens narrow cards. Keep the fixed-size pie centered in the wider image.
+  cloneRoot.querySelectorAll<HTMLElement>('[data-export-chart="pie"]').forEach((chart) => {
+    chart.style.setProperty('margin-left', 'auto', 'important');
+    chart.style.setProperty('margin-right', 'auto', 'important');
+  });
   if (cloneRoot.querySelector('[data-export-only] table')) {
     cloneRoot.style.setProperty('width', `${Math.max(720, sourceRoot.clientWidth)}px`, 'important');
   }

@@ -89,6 +89,39 @@ function formatStatisticsWeekday(iso: string) {
   return new Intl.DateTimeFormat(getCurrentIntlLocale(), { weekday: 'long' }).format(date);
 }
 
+// ISO weeks belong to the year of their Thursday. UTC prevents DST shifts at boundaries.
+function isoWeek(date: string) {
+  const thursday = new Date(date + 'T00:00:00Z');
+  thursday.setUTCDate(thursday.getUTCDate() + 4 - (thursday.getUTCDay() || 7));
+  const year = thursday.getUTCFullYear();
+  const week = 1 + Math.floor((thursday.getTime() - Date.UTC(year, 0, 1)) / (7 * 86400000));
+  return year + '-W' + String(week).padStart(2, '0');
+}
+
+export function aggregateStatisticsTrend(
+  days: Array<{ date: string; totalParticipants: number; activityCount?: number }>,
+  interval: StatisticsTimeAggregation,
+  average = false,
+) {
+  const groups = new Map<string, { total: number; count: number }>();
+  for (const day of days) {
+    const date = day.date.slice(0, 10);
+    const key = interval === 'week' ? isoWeek(date) : interval === 'month' ? date.slice(0, 7) : date;
+    const group = groups.get(key) ?? { total: 0, count: 0 };
+    group.total += day.totalParticipants;
+    group.count += day.activityCount ?? 0;
+    groups.set(key, group);
+  }
+  return [...groups]
+    .sort(([a], [b]) => a.localeCompare(b))
+    .map(([date, group]) => ({
+      date,
+      totalParticipants: average
+        ? Math.round((group.total * 10) / Math.max(1, group.count)) / 10
+        : group.total,
+    }));
+}
+
 export function formatStatisticsAggregationTickLabel(
   value: string,
   aggregation: StatisticsTimeAggregation,

@@ -1,3 +1,4 @@
+import { filterStorageKey } from './filterStorageKey';
 import type { ActivitiesFilter } from './activities';
 
 export type ActivitiesFilterOrder = 'asc' | 'desc';
@@ -6,12 +7,6 @@ export type StoredActivitiesFilters = {
   advanced: ActivitiesFilter;
   order: ActivitiesFilterOrder;
   search: string;
-};
-
-export type ActivitiesPrefetchParams = {
-  params: ActivitiesFilter;
-  page: number;
-  limit: number;
 };
 
 const ADVANCED_FILTERS_KEY = 'activities:advancedFilters:v1';
@@ -26,7 +21,7 @@ const DEFAULT_FILTERS: StoredActivitiesFilters = {
 
 function readJsonObject(key: string): Record<string, unknown> | undefined {
   try {
-    const raw = localStorage.getItem(key);
+    const raw = localStorage.getItem(filterStorageKey(key));
     const parsed = raw ? (JSON.parse(raw) as unknown) : undefined;
     return parsed && typeof parsed === 'object' && !Array.isArray(parsed)
       ? (parsed as Record<string, unknown>)
@@ -42,7 +37,7 @@ function readAdvancedFilters(): ActivitiesFilter {
 
 function readOrder(): ActivitiesFilterOrder {
   try {
-    const raw = localStorage.getItem(ORDER_KEY);
+    const raw = localStorage.getItem(filterStorageKey(ORDER_KEY));
     return raw === 'asc' ? 'asc' : 'desc';
   } catch {
     return 'desc';
@@ -72,9 +67,9 @@ export function loadActivitiesFilters(): StoredActivitiesFilters {
 
 export function saveActivitiesFilters(filters: StoredActivitiesFilters): void {
   try {
-    localStorage.setItem(ADVANCED_FILTERS_KEY, JSON.stringify(filters.advanced));
-    localStorage.setItem(ORDER_KEY, filters.order);
-    localStorage.setItem(COMBINED_FILTERS_KEY, JSON.stringify(filters));
+    localStorage.setItem(filterStorageKey(ADVANCED_FILTERS_KEY), JSON.stringify(filters.advanced));
+    localStorage.setItem(filterStorageKey(ORDER_KEY), filters.order);
+    localStorage.setItem(filterStorageKey(COMBINED_FILTERS_KEY), JSON.stringify(filters));
   } catch {
     /* ignore */
   }
@@ -82,16 +77,15 @@ export function saveActivitiesFilters(filters: StoredActivitiesFilters): void {
 
 export function clearActivitiesFilters(): StoredActivitiesFilters {
   try {
-    localStorage.removeItem(ADVANCED_FILTERS_KEY);
-    localStorage.removeItem(ORDER_KEY);
-    localStorage.removeItem(COMBINED_FILTERS_KEY);
+    localStorage.removeItem(filterStorageKey(ADVANCED_FILTERS_KEY));
+    localStorage.removeItem(filterStorageKey(ORDER_KEY));
+    localStorage.removeItem(filterStorageKey(COMBINED_FILTERS_KEY));
   } catch {
     /* ignore */
   }
   return { ...DEFAULT_FILTERS };
 }
 
-export function getActivitiesPrefetchParams(): ActivitiesPrefetchParams {
-  const { advanced, order } = loadActivitiesFilters();
-  return { params: { ...advanced, order }, page: 1, limit: 50 };
+export function activityListParams({ advanced, order, search }: StoredActivitiesFilters): ActivitiesFilter {
+  return { ...advanced, order, search: search.trim() || undefined };
 }

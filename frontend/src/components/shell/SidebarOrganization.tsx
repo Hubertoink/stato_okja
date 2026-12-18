@@ -1,12 +1,11 @@
 import SidebarTooltip from './SidebarTooltip';
 import { Building2 } from 'lucide-react';
-import { useQuery } from '@tanstack/react-query';
+import { useShellOrganizations } from './useShellOrganizations';
 import { useTranslation } from 'react-i18next';
 import OrganizationDropdown from './OrganizationDropdown';
 import { Button } from '@/components/ui/Button';
 import { useAuth } from '@/lib/auth';
 import { useOrgScope } from '@/lib/orgScope';
-import { listAccessibleOrgs, listOrgs } from '@/lib/orgs';
 import { compareLocalized } from '@/i18n/formatters';
 import './sidebar-organization.css';
 
@@ -22,11 +21,7 @@ export default function SidebarOrganization({
   const { user } = useAuth();
   const { scope, setScope, switching } = useOrgScope();
   const superadmin = user?.role === 'superadmin';
-  const organizations = useQuery({
-    queryKey: ['sidebar-organizations', user?.id, user?.role],
-    queryFn: () => (superadmin ? listOrgs() : listAccessibleOrgs()),
-    enabled: canSwitch,
-  });
+  const organizations = useShellOrganizations(canSwitch);
   const options = [...(organizations.data || [])].sort((a, b) => compareLocalized(a.name, b.name));
   const currentName = activeOrgName || t('workflow.noOrganization');
   const contextLabel = scope ? t('shell.activeOrganization') : t('shell.organizationContext');

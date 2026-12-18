@@ -81,6 +81,7 @@ export class ActivitiesController {
   @ApiQuery({ name: 'tagIds', required: false, description: 'CSV Liste' })
   @ApiQuery({ name: 'hasStaff', required: false, type: Boolean })
   @ApiQuery({ name: 'staffIds', required: false, description: 'CSV Liste' })
+  @ApiQuery({ name: 'visitorFeatureIds', required: false, description: 'Erhobene Besuchermerkmale (CSV, mindestens eines)' })
   @ApiQuery({ name: 'cohortIds', required: false, description: 'CSV Liste' })
   @ApiQuery({ name: 'executionStatuses', required: false, description: 'CSV Liste (completed,cancelled,planned)' })
   @ApiQuery({ name: 'closureState', required: false, description: 'closed|open' })
@@ -135,6 +136,7 @@ export class ActivitiesController {
     @Query('contributorIds') contributorIdsCsv?: string,
     @Query('hasContributions') hasContributions?: string,
     @Query('hasStaff') hasStaff?: string,
+    @Query('visitorFeatureIds') visitorFeatureIdsCsv?: string,
   ) {
     // Activities belong to exactly one organization. A selected parent must
     // not implicitly include activities of its child organizations.
@@ -167,6 +169,7 @@ export class ActivitiesController {
       contributorIds: csvToArray(contributorIdsCsv),
       hasContributions: hasContributions === 'true' || hasContributions === '1',
       cohortIds: csvToArray(cohortIdsCsv),
+      visitorFeatureIds: csvToArray(visitorFeatureIdsCsv),
       executionStatuses: csvToExecutionStatuses(executionStatusesCsv),
       closureState: parseClosureState(closureState),
       weekdays: csvToWeekdays(weekdaysCsv),

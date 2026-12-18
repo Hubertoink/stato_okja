@@ -26,7 +26,6 @@ type PlanningActivity = {
 /** Validate the final merged record, including partial updates from older clients. */
 export function validateActivityPlanning(
   activity: PlanningActivity,
-  previousStatus?: ActivityExecutionStatus,
   now = new Date(),
 ): void {
   const date = activity.date instanceof Date
@@ -38,9 +37,6 @@ export function validateActivityPlanning(
     : normalizeExecutionStatus(activity.executionStatus);
   if (future && activity.executionStatus === ActivityExecutionStatus.COMPLETED) {
     throw new BadRequestException('Zukünftige Aktivitäten können nur als geplant oder ausgefallen gespeichert werden.');
-  }
-  if (activity.executionStatus === ActivityExecutionStatus.PLANNED && !future && previousStatus !== ActivityExecutionStatus.PLANNED) {
-    throw new BadRequestException('Neue Planungen benötigen ein zukünftiges Datum. Bestehende Planungen können weiterhin nachbearbeitet werden.');
   }
   if (future || activity.executionStatus === ActivityExecutionStatus.PLANNED) {
     const counts = [activity.countMale, activity.countFemale, activity.countDiverse, activity.countTotal,

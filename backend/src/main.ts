@@ -3,7 +3,6 @@ import { NestFactory } from '@nestjs/core';
 import { ValidationPipe } from '@nestjs/common';
 import { SwaggerModule, DocumentBuilder } from '@nestjs/swagger';
 import helmet from 'helmet';
-import { types as pgTypes } from 'pg';
 import { AppModule } from './app.module';
 import { NestExpressApplication } from '@nestjs/platform-express';
 import { join } from 'path';
@@ -16,16 +15,6 @@ import { HttpExceptionFilter } from './common/http-exception.filter';
 import { bootstrapEmptyDatabase } from './database/bootstrap-empty-database';
 import backendPackage from '../package.json';
 import { getActivityCategoryMode } from './config/activity-category.config';
-
-const PG_TIMESTAMP_OID = 1114;
-
-// Postgres `timestamp without time zone` values are timezone-naive.
-// We store and interpret them as UTC so JSON serialization stays stable
-// even when the Node process runs with a local TZ like Europe/Berlin.
-pgTypes.setTypeParser(PG_TIMESTAMP_OID, (value) => {
-  if (!value) return null;
-  return new Date(`${value}Z`);
-});
 
 async function bootstrap() {
   assertSecureRuntimeConfig();

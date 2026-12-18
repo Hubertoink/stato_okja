@@ -1,3 +1,4 @@
+import { formatExportTimestamp } from '@/lib/activityDate';
 import { api } from './api';
 import type { Survey, SurveyAnalytics, SurveyQuestion, SurveyResponse } from './surveys';
 import { getCurrentIntlLocale } from '@/i18n/formatters';
@@ -106,7 +107,7 @@ export async function exportSurveyRoundsToXlsx(
   const overview = [
     [labels.overview, survey.title],
     [labels.round, rounds.length],
-    [labels.createdAt, new Date().toLocaleString(getCurrentIntlLocale())],
+    [labels.createdAt, formatExportTimestamp(new Date())],
     [],
     [labels.round, labels.responses, labels.expectedParticipants, labels.responseRate],
     ...rounds.map((round) => [
@@ -160,7 +161,7 @@ export async function exportSurveyRoundsToXlsx(
         ['#', labels.submittedAt, ...round.survey.questions.map((question) => question.label || question.id)],
         ...round.responses.map((response) => [
           response.number,
-          new Date(response.submittedAt).toLocaleString(getCurrentIntlLocale()),
+          formatExportTimestamp(response.submittedAt),
           ...round.survey.questions.map((question) =>
             surveyAnswerLabel(question, response.answers[question.id]),
           ),
@@ -216,7 +217,7 @@ export async function exportSurveyRoundsToPdf(
   pdf.text(survey.title, margin, y);
   y += 9;
   pdf.setFont('helvetica', 'normal');
-  writeLines([`${rounds.length} ${rounds.length === 1 ? labels.round : labels.rounds}`, `${labels.createdAt}: ${new Date().toLocaleString(getCurrentIntlLocale())}`], 10, 5);
+  writeLines([`${rounds.length} ${rounds.length === 1 ? labels.round : labels.rounds}`, `${labels.createdAt}: ${formatExportTimestamp(new Date())}`], 10, 5);
 
   rounds.forEach((round, roundIndex) => {
     if (!firstPage || y > pageHeight - 55) {

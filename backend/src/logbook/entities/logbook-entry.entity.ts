@@ -28,7 +28,15 @@ export class LogbookEntry {
   @Column({ type: 'uuid', nullable: true })
   orgId: string | null;
 
-  @Column({ type: 'timestamp' })
+  @Column({
+    type: 'timestamp',
+    // pg writes the local wall clock for this user-entered time, and the date
+    // filters use that same clock. Undo the generic UTC parser on read only.
+    transformer: {
+      to: (value: Date) => value,
+      from: (value: Date) => new Date(value.toISOString().slice(0, -1)),
+    },
+  })
   occurredAt: Date;
 
   @Column({ type: 'enum', enum: LogbookEntryType, default: LogbookEntryType.OBSERVATION })

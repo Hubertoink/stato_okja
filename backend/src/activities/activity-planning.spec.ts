@@ -11,23 +11,23 @@ describe('activity planning rules', () => {
   });
   it('defaults future dates to planned and rejects premature completion', () => {
     const future = { date: '2026-11-03', executionStatus: undefined as Status | undefined };
-    validateActivityPlanning(future, undefined, now);
+    validateActivityPlanning(future, now);
     expect(future.executionStatus).toBe(Status.PLANNED);
-    expect(() => validateActivityPlanning({ ...future, executionStatus: Status.COMPLETED }, undefined, now)).toThrow('Zukünftige');
+    expect(() => validateActivityPlanning({ ...future, executionStatus: Status.COMPLETED }, now)).toThrow('Zukünftige');
   });
   it.each([
     { countMale: 1 }, { countFemale: 1 }, { countDiverse: 1 }, { countTotal: 1 },
     { cohorts: [{ m: 1 }] }, { cohorts: [{ w: 1 }] }, { cohorts: [{ d: 1 }] }, { cohorts: [{ count: 1 }] },
   ])('rejects actual visitor counts on a plan: %j', (counts) => {
-    expect(() => validateActivityPlanning({ date: '2026-11-03', executionStatus: Status.PLANNED, ...counts }, undefined, now)).toThrow('Besucherzahlen');
+    expect(() => validateActivityPlanning({ date: '2026-11-03', executionStatus: Status.PLANNED, ...counts }, now)).toThrow('Besucherzahlen');
   });
   it('keeps overdue plans pending and allows documenting or cancelling them', () => {
     const plan = { date: '2026-11-01', executionStatus: Status.PLANNED };
-    validateActivityPlanning(plan, Status.PLANNED, now);
+    validateActivityPlanning(plan, now);
     expect(plan.executionStatus).toBe(Status.PLANNED);
-    expect(() => validateActivityPlanning({ ...plan, executionStatus: Status.COMPLETED, countFemale: 8 }, Status.PLANNED, now)).not.toThrow();
-    expect(() => validateActivityPlanning({ ...plan, executionStatus: Status.CANCELLED }, Status.PLANNED, now)).not.toThrow();
-    expect(() => validateActivityPlanning(plan, undefined, now)).toThrow('zukünftiges Datum');
+    expect(() => validateActivityPlanning({ ...plan, executionStatus: Status.COMPLETED, countFemale: 8 }, now)).not.toThrow();
+    expect(() => validateActivityPlanning({ ...plan, executionStatus: Status.CANCELLED }, now)).not.toThrow();
+    expect(() => validateActivityPlanning({ ...plan, countTotal: 1 }, now)).toThrow('Besucherzahlen');
   });
 });
 
@@ -52,6 +52,10 @@ describe('planning through activity writes', () => {
   afterEach(() => jest.useRealTimers());
   it('persists an implicit plan for a new future date', async () => {
     const created = await service.create({ date: new Date('2026-11-03') });
+    expect(created.executionStatus).toBe(Status.PLANNED);
+  });
+  it('accepts a deliberate plan for today or earlier without visitor counts', async () => {
+    const created = await service.create({ date: new Date('2026-11-01'), executionStatus: Status.PLANNED });
     expect(created.executionStatus).toBe(Status.PLANNED);
   });
   it('rejects counts on partial updates without losing the saved plan', async () => {

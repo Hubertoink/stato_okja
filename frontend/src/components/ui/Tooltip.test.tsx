@@ -45,6 +45,38 @@ describe('App action tooltip', () => {
     expect(modalKey).toHaveBeenCalledOnce();
   });
 
+  it('opens a note only on click and dismisses it before the editor handles Escape', () => {
+    const editorKey = vi.fn();
+    document.addEventListener('keydown', editorKey, true);
+    try {
+      render(
+        <Tooltip text="Nur einmal zählen" trigger="click">
+          <IconButton aria-label="Erstbesuche">i</IconButton>
+        </Tooltip>,
+      );
+      const button = screen.getByRole('button');
+      fireEvent.mouseEnter(button);
+      act(() => button.focus());
+      expect(screen.queryByRole('tooltip')).toBeNull();
+      fireEvent.click(button);
+      fireEvent.mouseLeave(button);
+      const note = screen.getByRole('tooltip');
+      fireEvent.scroll(note);
+      expect(note).toBeVisible();
+      fireEvent.keyDown(button, { key: 'Escape' });
+      expect(editorKey).not.toHaveBeenCalled();
+      expect(screen.queryByRole('tooltip')).toBeNull();
+      fireEvent.click(button);
+      fireEvent.pointerDown(document.body);
+      expect(screen.queryByRole('tooltip')).toBeNull();
+      fireEvent.click(button);
+      fireEvent.scroll(window);
+      expect(screen.queryByRole('tooltip')).toBeNull();
+    } finally {
+      document.removeEventListener('keydown', editorKey, true);
+    }
+  });
+
   it('makes explanations for disabled actions reachable by keyboard', () => {
     render(
       <Tooltip text="Abschluss nach dem 31.12.2026 möglich" disabled>

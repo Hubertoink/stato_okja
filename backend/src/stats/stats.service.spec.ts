@@ -13,6 +13,7 @@ describe('StatsService date normalization', () => {
   };
 
   const createQueryBuilder = (rows: TimeseriesRow[]) => ({
+    innerJoin: jest.fn().mockReturnThis(),
     leftJoin: jest.fn().mockReturnThis(),
     select: jest.fn().mockReturnThis(),
     distinct: jest.fn().mockReturnThis(),
@@ -48,6 +49,14 @@ describe('StatsService date normalization', () => {
       metric: 'duration_hours_per_week', [key]: ['2026-01-01', '2026-01-02'],
     })).rejects.toThrow('pro Datumsgrenze');
     expect(qb.getRawMany).not.toHaveBeenCalled();
+  });
+
+  it('restricts daily counts to the selected member without joining staff for totals', async () => {
+    const { service, qb } = createService([]);
+    await service.getParticipantsTimeseries();
+    expect(qb.innerJoin).not.toHaveBeenCalled();
+    await service.getParticipantsTimeseries({ staffId: 'anna' });
+    expect(qb.innerJoin).toHaveBeenCalledWith('activity.staff', 'member', 'member.id = :staffId', { staffId: 'anna' });
   });
 
   it('keeps calendar dates stable for timeseries rows represented as Date objects', async () => {

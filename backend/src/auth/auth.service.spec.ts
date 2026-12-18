@@ -4,7 +4,7 @@ import { AuthService } from './auth.service';
 import { User } from '../users/entities/user.entity';
 import { OrganizationMembership } from '../users/entities/organization-membership.entity';
 import { ValidationPipe } from '@nestjs/common';
-import { AcceptInviteDto, UpdateMeDto } from './dto/auth.dto';
+import { AcceptInviteDto, InvitationMessageDto, InviteUserDto, UpdateMeDto } from './dto/auth.dto';
 
 describe('AuthService invitations', () => {
   function createService(options: {
@@ -58,11 +58,11 @@ describe('AuthService invitations', () => {
       id: 'pending', email: 'pending@example.org', name: 'Pending', role: 'user', orgId: 'old-org', passwordHash: null, inviteTokenVersion: 2,
     } });
     memberships.findOne.mockResolvedValue({ role: 'editor', status: 'active' });
-    await expect(service.resendInvite('pending', 'org_admin', 'current-org')).resolves.toMatchObject({ outcome: 'resent', emailQueued: true });
+    await expect(service.resendInvite('pending', 'org_admin', 'current-org', 'Neuer Link')).resolves.toMatchObject({ outcome: 'resent', emailQueued: true });
     expect(memberships.findOne).toHaveBeenCalledWith({ where: { userId: 'pending', orgId: 'current-org', status: 'active' } });
     expect(users.update).toHaveBeenCalledWith({ id: 'pending' }, { inviteTokenVersion: 3 });
     expect(jwt.signAsync).toHaveBeenCalledWith({ sub: 'pending', purpose: 'invite', version: 3 }, expect.any(Object));
-    expect(email.sendInviteEmail).toHaveBeenCalledTimes(1);
+    expect(email.sendInviteEmail).toHaveBeenCalledWith('pending@example.org', 'Pending', expect.any(String), 'Neuer Link');
     expect(memberships.save).not.toHaveBeenCalled();
     expect(users.save).not.toHaveBeenCalled();
   });
@@ -89,6 +89,15 @@ describe('AuthService invitations', () => {
     if (throws) email.sendInviteEmail.mockRejectedValueOnce(new Error('SMTP rejected'));
     await expect(service.resendInvite('pending', 'superadmin', null)).rejects.toMatchObject({ status: 503 });
     expect(users.update).not.toHaveBeenCalled();
+  });
+
+  it.each([InviteUserDto, InvitationMessageDto])('validates optional personal messages on %p', async (metatype) => {
+    const pipe = new ValidationPipe({ whitelist: true });
+    const metadata = { type: 'body' as const, metatype };
+    const body = metatype === InviteUserDto ? { email: 'mara@example.org' } : {};
+    await expect(pipe.transform(body, metadata)).resolves.toEqual(body);
+    await expect(pipe.transform({ ...body, message: 'Willkommen!' }, metadata)).resolves.toMatchObject({ message: 'Willkommen!' });
+    await expect(pipe.transform({ ...body, message: 'x'.repeat(1001) }, metadata)).rejects.toMatchObject({ status: 400 });
   });
 
   it('explains missing consent from an old client without allowing implicit consent', async () => {
@@ -191,6 +200,7 @@ describe('AuthService invitations', () => {
     const result = await service.inviteUser({
       email: 'New.User@example.org',
       name: 'New User',
+      message: 'Willkommen im Team!',
       role: 'user',
       orgId: 'org-1',
     });
@@ -210,6 +220,7 @@ describe('AuthService invitations', () => {
       'new.user@example.org',
       'New User',
       expect.stringContaining('/accept-invite?token=invite-token'),
+      'Willkommen im Team!',
     );
   });
 

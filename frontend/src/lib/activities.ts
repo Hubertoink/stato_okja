@@ -1,6 +1,7 @@
 import { type QueryClient, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from './api';
 import { useOrgScopeKey, useOrgScopedQueryState } from './orgScope';
+import type { VisitorCounts } from './visitorFeatures';
 import type { Location } from './locations';
 import type { Project } from './projects';
 import type { ActivityExecutionStatus } from './activityExecutionStatus';
@@ -51,6 +52,7 @@ export interface Activity {
   tags?: Array<{ id: string; name: string; color?: string | null }>;
   categories?: Array<{ id: string; name: string; color?: string | null }>;
   staff?: Array<{ id: string; name: string }>;
+  visitorFeatures?: VisitorCounts[] | null;
   countMale?: number;
   countFemale?: number;
   countDiverse?: number;
@@ -74,6 +76,7 @@ export type ActivitiesFilter = {
   uncategorized?: boolean;
   tagIds?: string[];
   staffIds?: string[];
+  hasStaff?: boolean;
   contributorIds?: string[];
   hasContributions?: boolean;
   cohortIds?: string[];

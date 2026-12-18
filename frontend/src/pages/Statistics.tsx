@@ -3,14 +3,16 @@ import ContributionStatistics from './statistics/ContributionStatistics';
 import { useStaff } from '@/lib/staff';
 import { StatisticsEmptyState } from './statistics/StatisticsEmptyState';
 import { DataTransition } from '@/components/ui/DataTransition';
-import { MonthActivityIndicator, monthlyActivityCounts } from './statistics/MonthActivityIndicator';
+import { formatActivityDateGerman } from '@/lib/activityDate';
 import { useStatisticsMonthCounts } from './statistics/useStatisticsOverview';
+import { MonthActivityIndicator, monthlyActivityCounts } from './statistics/MonthActivityIndicator';
 import { StatisticsTabs } from '@/components/AnnualTargetCards';
 import { formatStatisticsReportPeriod } from './statistics/reportPeriod';
 import { useTranslation } from 'react-i18next';
 import { useActiveOrganizationName } from '@/lib/useActiveOrganizationName';
+import { VisitorFeatureStatistics, type VisitorFeatureHandle } from './statistics/VisitorFeatureStatistics';
 import { TeamStatistics, TeamMemberChips, type TeamStatisticsHandle } from './statistics/TeamStatistics';
-import { useState, useMemo, useRef, useEffect } from 'react';
+import { useState, useMemo, useRef, useEffect, useCallback } from 'react';
 import {
   ResponsiveContainer,
   Tooltip,
@@ -148,9 +150,11 @@ function getActivityTypeLabel(type?: string | null) {
 }
 
 export default function Statistics() {
+  const [currentFeature, setCurrentFeature] = useState<{ scopeKey: string; id: string }>();
+  const featureRef = useRef<VisitorFeatureHandle>(null);
   const teamStatisticsRef = useRef<TeamStatisticsHandle>(null);
   const [selectedTeamMember, setSelectedTeamMember] = useState('');
-  const [audience, setAudience] = useState<'visitors' | 'team'>('visitors');
+  const [audience, setAudience] = useState<'visitors' | 'team' | 'features'>('visitors');
   const { t } = useTranslation('common');
   const organizationName = useActiveOrganizationName();
   // Touch-enabled laptops still use the desktop controls and floating menu.
@@ -298,14 +302,20 @@ export default function Statistics() {
     [teamMembers, teamQuery.data],
   );
   useEffect(() => { setSelectedTeamMember(''); }, [scopeKey]);
+  const setFeatureId = useCallback((id: string) => setCurrentFeature({ scopeKey, id }), [scopeKey]);
+  const featureId = currentFeature?.scopeKey === scopeKey ? currentFeature.id : '';
   const teamMemberFilter = audience === 'team' ? (
     <TeamMemberChips people={teamPeople} selectedId={selectedTeamMember} onChange={setSelectedTeamMember} />
   ) : null;
-  const monthCountsQ = useStatisticsMonthCounts(statsParams, scopeKey, selectedYear, ready && filterMode === 'month' && !isCustomRange);
+  const monthCountsQ = useStatisticsMonthCounts(
+    statsParams, scopeKey, selectedYear, ready && filterMode === 'month' && !isCustomRange,
+    audience === 'team' ? { staffId: selectedTeamMember || undefined } : undefined,
+    audience === 'features' ? featureId : undefined,
+  );
   const monthCounts = monthlyActivityCounts(monthCountsQ.data ?? [], selectedYear);
   const monthMaximum = Math.max(0, ...monthCounts);
   const monthDescription = (month: number, name: string) => monthCountsQ.data
-    ? `${name}: ${monthCounts[month - 1]} Aktivitäten (im Verhältnis zum stärksten Monat)`
+    ? `${name}: ${monthCounts[month - 1]} Aktivitäten${audience === 'features' ? ' mit Erhebung' : ''} (im Verhältnis zum stärksten Monat)`
     : `${name}: ${monthCountsQ.isError ? 'Monatsübersicht nicht verfügbar' : 'Monatsübersicht wird geladen …'}`;
   useProgressToast(audience === 'team' ? teamQuery.isFetching : overviewQ.isFetching, 'Statistik wird aktualisiert …');
   const overview = overviewQ.data;
@@ -1019,7 +1029,7 @@ export default function Statistics() {
         cohorts: cohortsAll as Cohort[],
         projects: projectsAll,
         weeklyProfile,
-        exportRangeLabel,
+        exportRangeLabel: buildStatisticsExportRangeLabel(formatActivityDateGerman(from), formatActivityDateGerman(to)),
         fileName: getControllingExportFileName(),
         fetchLogbookEntries: () =>
           fetchAllLogbookEntries({
@@ -1145,7 +1155,7 @@ export default function Statistics() {
 
       {/* Time Range Selector */}
       <SurfaceCard className="mb-6">
-        <div className="mb-4"><SegmentedControl ariaLabel="Statistikansicht" value={audience} onChange={setAudience} options={[{ value: 'visitors', label: 'Besucher*innen' }, { value: 'team', label: 'Team' }]} /></div>
+        <div className="mb-4"><SegmentedControl ariaLabel="Statistikansicht" value={audience} onChange={setAudience} options={[{ value: 'visitors', label: 'Besucher*innen' }, { value: 'team', label: 'Team' }, { value: 'features', label: 'Merkmale' }]} /></div>
         {(() => {
           const openAdvancedFilters = () => {
             setTempFrom(isCustomRange ? from : '');
@@ -1327,7 +1337,7 @@ export default function Statistics() {
                     </Button>
                     <Button
                       disabled={isExportInProgress}
-                      onClick={() => audience === 'team' ? teamStatisticsRef.current?.export() : setReportExportOpen(true)}
+                      onClick={() => audience === 'features' ? featureRef.current?.export() : audience === 'team' ? teamStatisticsRef.current?.export() : setReportExportOpen(true)}
                       title={autoT('ui_8dbb5c1c7f40')}
                     >
                       <FileDown aria-hidden="true" />
@@ -1542,7 +1552,7 @@ export default function Statistics() {
                 <div ref={reportExportTriggerRef} className="flex items-center gap-2 sm:ml-0">
                   <Button
                     disabled={isExportInProgress}
-                    onClick={() => audience === 'team' ? teamStatisticsRef.current?.export() : setReportExportOpen(true)}
+                    onClick={() => audience === 'features' ? featureRef.current?.export() : audience === 'team' ? teamStatisticsRef.current?.export() : setReportExportOpen(true)}
                     title={autoT('ui_4e4a0d7117ee')}
                   >
                     <FileDown aria-hidden="true" />
@@ -1741,7 +1751,8 @@ export default function Statistics() {
         })()}
       </SurfaceCard>
 
-      {audience === 'team' ? <TeamStatistics ref={teamStatisticsRef} params={statsParams} query={teamQuery} staffId={selectedTeamMember}
+      {audience === 'features' ? <VisitorFeatureStatistics key={scopeKey} ref={featureRef} params={statsParams} onFeatureChange={setFeatureId} />
+        : audience === 'team' ? <TeamStatistics ref={teamStatisticsRef} params={statsParams} query={teamQuery} staffId={selectedTeamMember}
         firstActivity={firstActivity} /> : <DataTransition variant="statistics" showStatus={false} pending={overviewQ.isPending || overviewQ.isPlaceholderData}
         refreshing={overviewQ.isFetching} error={overviewQ.isError}
         label={`Statistik für ${formatRangeDisplay(MONTH_NAMES)} wird geladen …`}

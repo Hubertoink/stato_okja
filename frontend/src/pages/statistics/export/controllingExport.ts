@@ -1,3 +1,4 @@
+import { formatActivityDateGerman, formatExportDate } from '@/lib/activityDate';
 import type { Activity } from '@/lib/activities';
 import type { LogbookEntry } from '@/lib/logbook';
 import type { Cohort } from '@/lib/taxonomy';
@@ -7,7 +8,6 @@ import { formatWeeklyProfileTime, type WeeklyProfile } from '@/lib/weeklyProfile
 import { autoT } from '@/i18n/auto';
 import type { ControllingExportRow } from '../types';
 import {
-  formatActivityDateGerman,
   getActivityDurationMinutes,
   getActivityParticipantTotal,
 } from './activitiesExport';
@@ -306,7 +306,7 @@ export async function exportControllingDataAsExcel({
       autoT('ui_76231e1d047c'),
     ],
     ...logbookEntries.map((entry) => [
-      formatActivityDateGerman(entry.occurredAt),
+      formatExportDate(entry.occurredAt),
       entry.type,
       entry.title,
       entry.status,

@@ -33,6 +33,7 @@ export type ActivityFormState = {
   tagIds?: string[];
   notes?: string;
   staffIds?: string[];
+  visitorFeatures?: Activity['visitorFeatures'];
   staffTimes?: Array<{ staffId: string; minutes: number }>;
   contributions?: ContributionTime[];
   cohortCounts?: Record<string, { m: number; w: number; d: number }>;
@@ -72,6 +73,7 @@ export function getActivityFormSnapshot(form: ActivityFormState): string {
     staffIds: normalizedIds(form.staffIds),
     staffTimes: customStaffTimes(form.staffTimes, form.staffIds, activityFormMinutes(form)).sort((a, b) => a.staffId.localeCompare(b.staffId)),
     cohortCounts,
+    visitorFeatures: form.visitorFeatures ?? [],
     attendance: getFormAttendance(form),
     contributions: resolveContributionTimes(form.contributions || [], activityFormMinutes(form)).sort((a, b) => a.contributorId.localeCompare(b.contributorId)),
   });
@@ -201,6 +203,15 @@ export function mergeProjectStaffIds(
   return Array.from(ids);
 }
 
+// Only a change of date should complete a plan. Opening an overdue plan leaves it pending.
+export function changeActivityDate(form: ActivityFormState, date: string): ActivityFormState {
+  const movedBack = date && !isFutureActivityDate(date) && (!form.date || isFutureActivityDate(form.date));
+  const executionStatus = movedBack && isPlannedActivity(form.executionStatus)
+    ? DEFAULT_ACTIVITY_EXECUTION_STATUS
+    : activityStatusForDate(form.executionStatus, date);
+  return { ...form, date, executionStatus };
+}
+
 export function createActivityDraft(date: string, projectId?: string): ActivityFormState {
   return { date: date.slice(0, 10), projectId, cohortCounts: {}, executionStatus: activityStatusForDate(undefined, date) };
 }
@@ -293,6 +304,7 @@ export function getActivityFormStateFromActivity(activity: Activity): ActivityFo
     tagIds: (activity.tags || []).map((tag) => tag.id),
     notes: activity.notes || undefined,
     staffIds,
+    visitorFeatures: activity.visitorFeatures ?? [],
     staffTimes: customStaffTimes(activity.staffTimes ?? undefined, staffIds, duration),
     cohortCounts,
     recordedAttendance: { m, w, d, total: activity.countTotal ?? m + w + d },
@@ -333,6 +345,7 @@ export function buildActivitySavePayload({
     staffTimes: customStaffTimes(form.staffTimes, form.staffIds, durationMinutes),
     contributions: resolveContributionTimes(form.contributions || [], durationMinutes),
     durationMinutes,
+    visitorFeatures: activityStatusForDate(form.executionStatus, date) === 'completed' ? form.visitorFeatures ?? [] : [],
     ...(form.recordedAttendance ? {} : {
       countMale: cohortSums.m,
       countFemale: cohortSums.w,

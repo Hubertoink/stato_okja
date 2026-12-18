@@ -32,6 +32,7 @@ interface OrgChildTaxonomyDefaults {
   categories: OrgTaxonomyTypeSetting;
   tags: OrgTaxonomyTypeSetting;
   cohorts: OrgTaxonomyTypeSetting;
+  visitorFeatures: OrgTaxonomyTypeSetting;
   allowChildAdminOverrides: boolean;
 }
 
@@ -60,21 +61,25 @@ export interface OrgTaxonomySettingsSnapshot {
     categories: OrgTaxonomyTypeSetting;
     tags: OrgTaxonomyTypeSetting;
     cohorts: OrgTaxonomyTypeSetting;
+    visitorFeatures: OrgTaxonomyTypeSetting;
   };
   settingsSource: {
     categories: { mode: 'explicit' | 'default' | 'legacy'; sourceOrgId: string | null; sourceOrgName: string | null };
     tags: { mode: 'explicit' | 'default' | 'legacy'; sourceOrgId: string | null; sourceOrgName: string | null };
     cohorts: { mode: 'explicit' | 'default' | 'legacy'; sourceOrgId: string | null; sourceOrgName: string | null };
+    visitorFeatures: { mode: 'explicit' | 'default' | 'legacy'; sourceOrgId: string | null; sourceOrgName: string | null };
   };
   fallbackSettings: {
     categories: OrgTaxonomyTypeSetting;
     tags: OrgTaxonomyTypeSetting;
     cohorts: OrgTaxonomyTypeSetting;
+    visitorFeatures: OrgTaxonomyTypeSetting;
   };
   fallbackSource: {
     categories: { mode: 'default' | 'legacy'; sourceOrgId: string | null; sourceOrgName: string | null };
     tags: { mode: 'default' | 'legacy'; sourceOrgId: string | null; sourceOrgName: string | null };
     cohorts: { mode: 'default' | 'legacy'; sourceOrgId: string | null; sourceOrgName: string | null };
+    visitorFeatures: { mode: 'default' | 'legacy'; sourceOrgId: string | null; sourceOrgName: string | null };
   };
   childDefaults: OrgChildTaxonomyDefaults;
   ownAdminPolicy: {
@@ -90,16 +95,19 @@ export interface OrgTaxonomySettingsSnapshot {
     categories: { canCreateOwn: boolean };
     tags: { canCreateOwn: boolean };
     cohorts: { canCreateOwn: boolean };
+    visitorFeatures: { canCreateOwn: boolean };
   };
   parentOptions: {
     categories: VisibleTaxonomyItem[];
     tags: VisibleTaxonomyItem[];
     cohorts: Array<VisibleTaxonomyItem & { minAge?: number; maxAge?: number }>;
+    visitorFeatures: VisibleTaxonomyItem[];
   };
   childDefaultOptions: {
     categories: VisibleTaxonomyItem[];
     tags: VisibleTaxonomyItem[];
     cohorts: Array<VisibleTaxonomyItem & { minAge?: number; maxAge?: number }>;
+    visitorFeatures: VisibleTaxonomyItem[];
   };
 }
 
@@ -125,16 +133,19 @@ export interface OrgMovePreview {
     categories: OrgMoveImpactItem[];
     tags: OrgMoveImpactItem[];
     cohorts: OrgMoveImpactItem[];
+    visitorFeatures: OrgMoveImpactItem[];
   };
   gained: {
     categories: OrgMoveImpactItem[];
     tags: OrgMoveImpactItem[];
     cohorts: OrgMoveImpactItem[];
+    visitorFeatures: OrgMoveImpactItem[];
   };
   activityConflicts: {
     categories: { activities: number; items: OrgMoveImpactItem[] };
     tags: { activities: number; items: OrgMoveImpactItem[] };
     cohorts: { activities: number; items: OrgMoveImpactItem[] };
+    visitorFeatures: { activities: number; items: OrgMoveImpactItem[] };
   };
   projectConflicts: {
     categories: { projects: number; items: OrgMoveImpactItem[] };
@@ -198,8 +209,8 @@ export type InviteUserResult = {
   };
 };
 
-export async function inviteUserApi(payload: { email: string; name?: string; role?: 'org_admin' | 'editor' | 'user'; orgId?: string|null }): Promise<InviteUserResult> {
-  const res = await api.post<InviteUserResult>('/auth/invite', payload);
+export async function inviteUserApi(payload: { email: string; message?: string; name?: string; role?: 'org_admin' | 'editor' | 'user'; orgId?: string|null }): Promise<InviteUserResult> {
+  const res = await api.post<InviteUserResult>('/auth/invite', { ...payload, message: payload.message?.trim() || undefined });
   return res.data;
 }
 

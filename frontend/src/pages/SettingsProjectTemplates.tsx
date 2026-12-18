@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Pencil, Save as SaveIcon } from 'lucide-react';
+import { Save as SaveIcon } from 'lucide-react';
 import { api } from '@/lib/api';
 import Modal from '@/components/Modal';
 import { MAX_IMAGE_BYTES, processImageForUpload } from '@/lib/imageProcessing';
@@ -27,7 +27,7 @@ import {
   useUpdateProjectTemplate,
 } from '@/lib/projectTemplatesApi';
 import { autoT } from '@/i18n/auto';
-import { Button, DeleteIconButton } from '@/components/ui/Button';
+import { Button, DeleteIconButton, EditIconButton } from '@/components/ui/Button';
 import { EditorActions } from '@/components/ui/EditorFrame';
 
 type TagWithColor = { name: string; color: string };
@@ -346,18 +346,14 @@ export default function SettingsProjectTemplates() {
                     </div>
                   </div>
                   <div className="flex items-center gap-2 shrink-0">
-                    <button
-                      type="button"
-                      className="inline-flex items-center justify-center rounded-full bg-viridian/10 p-1.5 opacity-90 hover:bg-viridian/20 hover:opacity-100"
+                    <EditIconButton
                       title={autoT('ui_104f3bfdc340')}
                       aria-label={autoT('ui_8b7bf2fb497b', { value0: t.title })}
                       onClick={() => {
                         setEditing(t);
                         setModalOpen(true);
                       }}
-                    >
-                      <Pencil className="h-4 w-4 text-viridian" aria-hidden="true" />
-                    </button>
+                    />
                     <DeleteIconButton
                       size="icon-compact"
                       aria-label={autoT('ui_ffa5a8a7e21d')}

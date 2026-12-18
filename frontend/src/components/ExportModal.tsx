@@ -1,3 +1,4 @@
+import { formatActivityDateGerman } from '@/lib/activityDate';
 import { useTranslation } from 'react-i18next';
 import { useActiveOrganizationName } from '@/lib/useActiveOrganizationName';
 import { useMemo, useState } from 'react';
@@ -246,7 +247,7 @@ export default function ExportModal({
       const staff = a.staff?.map((s) => s.name).join(' | ') || '';
       const cohortTotals = cohortColumns.map((c) => a.executionStatus === 'planned' ? '' : String(getCohortTotal(a, c.id)));
       rows.push([
-        a.date?.slice(0, 10) || '',
+        formatActivityDateGerman(a.date),
         executionStatusLabel(a.executionStatus),
         hhmm(a.startTime),
         hhmm(a.endTime),
@@ -518,7 +519,7 @@ export default function ExportModal({
       const staff = a.staff?.map((s) => s.name).join(' | ') || '';
       const cohortTotals = cohortColumns.map((c) => a.executionStatus === 'planned' ? '' : getCohortTotal(a, c.id));
       return [
-        a.date?.slice(0, 10) || '',
+        formatActivityDateGerman(a.date),
         executionStatusLabel(a.executionStatus),
         hhmm(a.startTime),
         hhmm(a.endTime),

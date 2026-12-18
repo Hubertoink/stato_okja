@@ -16,6 +16,7 @@ import { Location } from '../locations/entities/location.entity';
 import { Category } from '../taxonomy/entities/category.entity';
 import { Tag } from '../taxonomy/entities/tag.entity';
 import { Cohort } from '../taxonomy/entities/cohort.entity';
+import { VisitorFeature } from '../taxonomy/entities/visitor-feature.entity';
 import { Activity } from '../activities/entities/activity.entity';
 import { Project } from '../projects/entities/project.entity';
 import { type SupportedLocale, User } from '../users/entities/user.entity';
@@ -24,13 +25,14 @@ import { OrganizationMembership } from '../users/entities/organization-membershi
 const SUBTREE_CACHE_TTL_MS = 10_000;
 const ORGANIZATION_BANNER_URL_PATTERN = /^\/uploads\/images\/[a-z0-9][a-z0-9_.-]*$/i;
 type SubtreeCacheEntry = { expiresAt: number; ids: string[] };
-type TaxonomyRecord = Category | Tag | Cohort;
+type TaxonomyRecord = Category | Tag | Cohort | VisitorFeature;
 type TaxonomySettingMap<T> = Record<OrganizationTaxonomyType, T>;
 type NormalizedTaxonomySetting = { allowOwn: boolean; inheritedIds: string[]; inheritAll: boolean };
 type NormalizedChildTaxonomyDefaults = {
   categories: NormalizedTaxonomySetting;
   tags: NormalizedTaxonomySetting;
   cohorts: NormalizedTaxonomySetting;
+  visitorFeatures: NormalizedTaxonomySetting;
   allowChildAdminOverrides: boolean;
 };
 type ResolvedTaxonomySetting = {
@@ -58,7 +60,7 @@ type OrgTaxonomyConfigContext = {
 
 const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 const TIME_RE = /^\d{2}:\d{2}$/;
-const TAXONOMY_KINDS: OrganizationTaxonomyType[] = ['categories', 'tags', 'cohorts'];
+const TAXONOMY_KINDS: OrganizationTaxonomyType[] = ['categories', 'tags', 'cohorts', 'visitorFeatures'];
 
 export interface VisibleTaxonomyMeta {
   sourceOrgId: string | null;
@@ -71,6 +73,7 @@ export interface TaxonomyAccessMap {
   categories: { canCreateOwn: boolean };
   tags: { canCreateOwn: boolean };
   cohorts: { canCreateOwn: boolean };
+  visitorFeatures: { canCreateOwn: boolean };
 }
 
 export interface OrgTaxonomySettingsSnapshot {
@@ -87,26 +90,31 @@ export interface OrgTaxonomySettingsSnapshot {
     categories: NormalizedTaxonomySetting;
     tags: NormalizedTaxonomySetting;
     cohorts: NormalizedTaxonomySetting;
+    visitorFeatures: NormalizedTaxonomySetting;
   };
   settingsSource: {
     categories: Omit<ResolvedTaxonomySetting, 'setting'>;
     tags: Omit<ResolvedTaxonomySetting, 'setting'>;
     cohorts: Omit<ResolvedTaxonomySetting, 'setting'>;
+    visitorFeatures: Omit<ResolvedTaxonomySetting, 'setting'>;
   };
   fallbackSettings: {
     categories: NormalizedTaxonomySetting;
     tags: NormalizedTaxonomySetting;
     cohorts: NormalizedTaxonomySetting;
+    visitorFeatures: NormalizedTaxonomySetting;
   };
   fallbackSource: {
     categories: Omit<ResolvedTaxonomySetting, 'setting'>;
     tags: Omit<ResolvedTaxonomySetting, 'setting'>;
     cohorts: Omit<ResolvedTaxonomySetting, 'setting'>;
+    visitorFeatures: Omit<ResolvedTaxonomySetting, 'setting'>;
   };
   childDefaults: {
     categories: NormalizedTaxonomySetting;
     tags: NormalizedTaxonomySetting;
     cohorts: NormalizedTaxonomySetting;
+    visitorFeatures: NormalizedTaxonomySetting;
     allowChildAdminOverrides: boolean;
   };
   ownAdminPolicy: OrgAdminPolicy;
@@ -119,11 +127,13 @@ export interface OrgTaxonomySettingsSnapshot {
     categories: Array<Category & VisibleTaxonomyMeta>;
     tags: Array<Tag & VisibleTaxonomyMeta>;
     cohorts: Array<Cohort & VisibleTaxonomyMeta>;
+    visitorFeatures: Array<VisitorFeature & VisibleTaxonomyMeta>;
   };
   childDefaultOptions: {
     categories: Array<Category & VisibleTaxonomyMeta>;
     tags: Array<Tag & VisibleTaxonomyMeta>;
     cohorts: Array<Cohort & VisibleTaxonomyMeta>;
+    visitorFeatures: Array<VisitorFeature & VisibleTaxonomyMeta>;
   };
 }
 
@@ -144,16 +154,19 @@ export interface OrgMovePreview {
     categories: MoveImpactItem[];
     tags: MoveImpactItem[];
     cohorts: MoveImpactItem[];
+    visitorFeatures: MoveImpactItem[];
   };
   gained: {
     categories: MoveImpactItem[];
     tags: MoveImpactItem[];
     cohorts: MoveImpactItem[];
+    visitorFeatures: MoveImpactItem[];
   };
   activityConflicts: {
     categories: { activities: number; items: MoveImpactItem[] };
     tags: { activities: number; items: MoveImpactItem[] };
     cohorts: { activities: number; items: MoveImpactItem[] };
+    visitorFeatures: { activities: number; items: MoveImpactItem[] };
   };
   projectConflicts: {
     categories: { projects: number; items: MoveImpactItem[] };
@@ -170,6 +183,7 @@ export class OrgsService {
     @InjectRepository(Category) private readonly categories: Repository<Category>,
     @InjectRepository(Tag) private readonly tags: Repository<Tag>,
     @InjectRepository(Cohort) private readonly cohorts: Repository<Cohort>,
+    @InjectRepository(VisitorFeature) private readonly visitorFeatures: Repository<VisitorFeature>,
     @InjectRepository(Activity) private readonly activities: Repository<Activity>,
     @InjectRepository(Project) private readonly projects: Repository<Project>,
     @InjectRepository(User) private readonly users: Repository<User>,
@@ -299,6 +313,7 @@ export class OrgsService {
       categories: this.normalizeTaxonomySetting(settings?.categories),
       tags: this.normalizeTaxonomySetting(settings?.tags),
       cohorts: this.normalizeTaxonomySetting(settings?.cohorts),
+      visitorFeatures: this.normalizeTaxonomySetting(settings?.visitorFeatures),
     };
   }
 
@@ -451,7 +466,11 @@ export class OrgsService {
       ? parentVisible
       : parentVisible.filter((item) => selectedIds?.has(item.id));
     const visible = new Map<string, T>();
-    for (const item of inherited) visible.set(item.id, item);
+    for (const item of inherited) {
+      // A project belongs to one organization and cannot be selected in a child.
+      if (kind === 'visitorFeatures' && 'projectId' in item && item.projectId) continue;
+      visible.set(item.id, item);
+    }
     for (const item of own) visible.set(item.id, item);
 
     const sorted = this.sortTaxonomies(kind, Array.from(visible.values()));
@@ -462,6 +481,7 @@ export class OrgsService {
   private async loadTaxonomies(kind: OrganizationTaxonomyType): Promise<TaxonomyRecord[]> {
     if (kind === 'categories') return this.categories.find({ order: { name: 'ASC' } });
     if (kind === 'tags') return this.tags.find({ order: { name: 'ASC' } });
+    if (kind === 'visitorFeatures') return this.visitorFeatures.find({ order: { name: 'ASC' } });
     return this.cohorts.find({ order: { sortOrder: 'ASC', minAge: 'ASC' } });
   }
 
@@ -512,6 +532,10 @@ export class OrgsService {
     return this.listVisibleTaxonomiesForOrg('tags', orgId) as Promise<Array<Tag & VisibleTaxonomyMeta>>;
   }
 
+  async listVisibleVisitorFeaturesForOrg(orgId: string | null) {
+    return this.listVisibleTaxonomiesForOrg('visitorFeatures', orgId) as Promise<Array<VisitorFeature & VisibleTaxonomyMeta>>;
+  }
+
   async listVisibleCohortsForOrg(orgId?: string | null) {
     return this.listVisibleTaxonomiesForOrg('cohorts', orgId) as Promise<Array<Cohort & VisibleTaxonomyMeta>>;
   }
@@ -521,20 +545,23 @@ export class OrgsService {
       categories: new Set<string>(),
       tags: new Set<string>(),
       cohorts: new Set<string>(),
+      visitorFeatures: new Set<string>(),
     };
   }
 
   private async getVisibleTaxonomyIdSets(orgId: string): Promise<TaxonomySettingMap<Set<string>>> {
-    const [categories, tags, cohorts] = await Promise.all([
+    const [categories, tags, cohorts, visitorFeatures] = await Promise.all([
       this.listVisibleCategoriesForOrg(orgId),
       this.listVisibleTagsForOrg(orgId),
       this.listVisibleCohortsForOrg(orgId),
+      this.listVisibleVisitorFeaturesForOrg(orgId),
     ]);
 
     return {
       categories: new Set(categories.map((item) => item.id)),
       tags: new Set(tags.map((item) => item.id)),
       cohorts: new Set(cohorts.map((item) => item.id)),
+      visitorFeatures: new Set(visitorFeatures.filter(item => !item.projectId).map((item) => item.id)),
     };
   }
 
@@ -571,6 +598,7 @@ export class OrgsService {
       categories: { canCreateOwn: await this.canCreateOwnTaxonomy(orgId, 'categories') },
       tags: { canCreateOwn: await this.canCreateOwnTaxonomy(orgId, 'tags') },
       cohorts: { canCreateOwn: await this.canCreateOwnTaxonomy(orgId, 'cohorts') },
+      visitorFeatures: { canCreateOwn: await this.canCreateOwnTaxonomy(orgId, 'visitorFeatures') },
     };
   }
 
@@ -770,16 +798,19 @@ export class OrgsService {
       categories: this.resolveTaxonomySettingFromData('categories', org, orgMap),
       tags: this.resolveTaxonomySettingFromData('tags', org, orgMap),
       cohorts: this.resolveTaxonomySettingFromData('cohorts', org, orgMap),
+      visitorFeatures: this.resolveTaxonomySettingFromData('visitorFeatures', org, orgMap),
     };
     const fallbackSettings = {
       categories: this.resolveFallbackTaxonomySettingFromData('categories', org, orgMap),
       tags: this.resolveFallbackTaxonomySettingFromData('tags', org, orgMap),
       cohorts: this.resolveFallbackTaxonomySettingFromData('cohorts', org, orgMap),
+      visitorFeatures: this.resolveFallbackTaxonomySettingFromData('visitorFeatures', org, orgMap),
     };
     const settings = {
       categories: resolvedSettings.categories.setting,
       tags: resolvedSettings.tags.setting,
       cohorts: resolvedSettings.cohorts.setting,
+      visitorFeatures: resolvedSettings.visitorFeatures.setting,
     };
     const access = await this.getTaxonomyAccessForOrg(org.id);
     const directChildCount = orgs.filter((candidate) => candidate.parentId === org.id).length;
@@ -800,16 +831,19 @@ export class OrgsService {
         categories: { mode: resolvedSettings.categories.mode, sourceOrgId: resolvedSettings.categories.sourceOrgId, sourceOrgName: resolvedSettings.categories.sourceOrgName },
         tags: { mode: resolvedSettings.tags.mode, sourceOrgId: resolvedSettings.tags.sourceOrgId, sourceOrgName: resolvedSettings.tags.sourceOrgName },
         cohorts: { mode: resolvedSettings.cohorts.mode, sourceOrgId: resolvedSettings.cohorts.sourceOrgId, sourceOrgName: resolvedSettings.cohorts.sourceOrgName },
+        visitorFeatures: { mode: resolvedSettings.visitorFeatures.mode, sourceOrgId: resolvedSettings.visitorFeatures.sourceOrgId, sourceOrgName: resolvedSettings.visitorFeatures.sourceOrgName },
       },
       fallbackSettings: {
         categories: fallbackSettings.categories.setting,
         tags: fallbackSettings.tags.setting,
         cohorts: fallbackSettings.cohorts.setting,
+        visitorFeatures: fallbackSettings.visitorFeatures.setting,
       },
       fallbackSource: {
         categories: { mode: fallbackSettings.categories.mode, sourceOrgId: fallbackSettings.categories.sourceOrgId, sourceOrgName: fallbackSettings.categories.sourceOrgName },
         tags: { mode: fallbackSettings.tags.mode, sourceOrgId: fallbackSettings.tags.sourceOrgId, sourceOrgName: fallbackSettings.tags.sourceOrgName },
         cohorts: { mode: fallbackSettings.cohorts.mode, sourceOrgId: fallbackSettings.cohorts.sourceOrgId, sourceOrgName: fallbackSettings.cohorts.sourceOrgName },
+        visitorFeatures: { mode: fallbackSettings.visitorFeatures.mode, sourceOrgId: fallbackSettings.visitorFeatures.sourceOrgId, sourceOrgName: fallbackSettings.visitorFeatures.sourceOrgName },
       },
       childDefaults: this.normalizeChildTaxonomyDefaults(org.childTaxonomyDefaults),
       ownAdminPolicy,
@@ -822,11 +856,13 @@ export class OrgsService {
         categories: org.parentId ? await this.listVisibleCategoriesForOrg(org.parentId) : [],
         tags: org.parentId ? await this.listVisibleTagsForOrg(org.parentId) : [],
         cohorts: org.parentId ? await this.listVisibleCohortsForOrg(org.parentId) : [],
+        visitorFeatures: org.parentId ? (await this.listVisibleVisitorFeaturesForOrg(org.parentId)).filter(item => !item.projectId) : [],
       },
       childDefaultOptions: {
         categories: await this.listVisibleCategoriesForOrg(org.id),
         tags: await this.listVisibleTagsForOrg(org.id),
         cohorts: await this.listVisibleCohortsForOrg(org.id),
+        visitorFeatures: (await this.listVisibleVisitorFeaturesForOrg(org.id)).filter(item => !item.projectId),
       },
     };
   }
@@ -854,6 +890,7 @@ export class OrgsService {
               categories: { ...normalized.categories, inheritAll: false, inheritedIds: [] },
               tags: { ...normalized.tags, inheritAll: false, inheritedIds: [] },
               cohorts: { ...normalized.cohorts, inheritAll: false, inheritedIds: [] },
+              visitorFeatures: { ...normalized.visitorFeatures, inheritAll: false, inheritedIds: [] },
             }
           : normalized;
 
@@ -865,6 +902,7 @@ export class OrgsService {
           categories: 'Ungültige Kategorien-Vererbung',
           tags: 'Ungültige Tags-Vererbung',
           cohorts: 'Ungültige Kohorten-Vererbung',
+          visitorFeatures: 'Ungültige Besuchermerkmal-Vererbung',
         });
 
         org.taxonomySettings = normalizedSettings;
@@ -882,6 +920,7 @@ export class OrgsService {
           categories: 'Ungültige Kategorien-Standardvererbung',
           tags: 'Ungültige Tags-Standardvererbung',
           cohorts: 'Ungültige Kohorten-Standardvererbung',
+          visitorFeatures: 'Ungültige Besuchermerkmal-Standardvererbung',
         });
 
         org.childTaxonomyDefaults = normalizedChildDefaults;
@@ -912,14 +951,17 @@ export class OrgsService {
     const categoryItems = await this.categories.find({ order: { name: 'ASC' } });
     const tagItems = await this.tags.find({ order: { name: 'ASC' } });
     const cohortItems = await this.cohorts.find({ order: { sortOrder: 'ASC', minAge: 'ASC' } });
+    const visitorFeatureItems = await this.visitorFeatures.find();
 
     const currentCategoriesByOrg = new Map<string, Category[]>();
     const currentTagsByOrg = new Map<string, Tag[]>();
     const currentCohortsByOrg = new Map<string, Cohort[]>();
+    const currentVisitorFeaturesByOrg = new Map<string, VisitorFeature[]>();
     for (const orgId of subtreeIds) {
       currentCategoriesByOrg.set(orgId, await this.listVisibleCategoriesForOrg(orgId));
       currentTagsByOrg.set(orgId, await this.listVisibleTagsForOrg(orgId));
       currentCohortsByOrg.set(orgId, await this.listVisibleCohortsForOrg(orgId));
+      currentVisitorFeaturesByOrg.set(orgId, await this.listVisibleVisitorFeaturesForOrg(orgId));
     }
 
     const simulatedMap = new Map<string, Organization>(
@@ -932,16 +974,20 @@ export class OrgsService {
     const categoryGrouped = this.groupTaxonomiesByOrg(categoryItems);
     const tagGrouped = this.groupTaxonomiesByOrg(tagItems);
     const cohortGrouped = this.groupTaxonomiesByOrg(cohortItems);
+    const visitorFeatureGrouped = this.groupTaxonomiesByOrg(visitorFeatureItems);
     const afterCategoriesByOrg = new Map<string, Category[]>();
     const afterTagsByOrg = new Map<string, Tag[]>();
     const afterCohortsByOrg = new Map<string, Cohort[]>();
+    const afterVisitorFeaturesByOrg = new Map<string, VisitorFeature[]>();
     const categoryCache = new Map<string, Category[]>();
     const tagCache = new Map<string, Tag[]>();
     const cohortCache = new Map<string, Cohort[]>();
+    const visitorFeatureCache = new Map<string, VisitorFeature[]>();
     for (const orgId of subtreeIds) {
       afterCategoriesByOrg.set(orgId, this.resolveVisibleTaxonomiesFromData('categories', orgId, simulatedMap, categoryGrouped, categoryCache));
       afterTagsByOrg.set(orgId, this.resolveVisibleTaxonomiesFromData('tags', orgId, simulatedMap, tagGrouped, tagCache));
       afterCohortsByOrg.set(orgId, this.resolveVisibleTaxonomiesFromData('cohorts', orgId, simulatedMap, cohortGrouped, cohortCache));
+      afterVisitorFeaturesByOrg.set(orgId, this.resolveVisibleTaxonomiesFromData('visitorFeatures', orgId, simulatedMap, visitorFeatureGrouped, visitorFeatureCache));
     }
 
     const lostCategoryIds = new Set<string>();
@@ -949,7 +995,9 @@ export class OrgsService {
     const lostTagIds = new Set<string>();
     const gainedTagIds = new Set<string>();
     const lostCohortIds = new Set<string>();
+    const lostVisitorFeatureIds = new Set<string>();
     const gainedCohortIds = new Set<string>();
+    const gainedVisitorFeatureIds = new Set<string>();
 
     for (const orgId of subtreeIds) {
       const beforeCategoryIds = new Set((currentCategoriesByOrg.get(orgId) || []).map((item) => item.id));
@@ -957,14 +1005,18 @@ export class OrgsService {
       const beforeTagIds = new Set((currentTagsByOrg.get(orgId) || []).map((item) => item.id));
       const afterTagIds = new Set((afterTagsByOrg.get(orgId) || []).map((item) => item.id));
       const beforeCohortIds = new Set((currentCohortsByOrg.get(orgId) || []).map((item) => item.id));
+      const beforeVisitorFeatureIds = new Set((currentVisitorFeaturesByOrg.get(orgId) || []).map((item) => item.id));
       const afterCohortIds = new Set((afterCohortsByOrg.get(orgId) || []).map((item) => item.id));
+      const afterVisitorFeatureIds = new Set((afterVisitorFeaturesByOrg.get(orgId) || []).map((item) => item.id));
 
       for (const itemId of beforeCategoryIds) if (!afterCategoryIds.has(itemId)) lostCategoryIds.add(itemId);
       for (const itemId of afterCategoryIds) if (!beforeCategoryIds.has(itemId)) gainedCategoryIds.add(itemId);
       for (const itemId of beforeTagIds) if (!afterTagIds.has(itemId)) lostTagIds.add(itemId);
       for (const itemId of afterTagIds) if (!beforeTagIds.has(itemId)) gainedTagIds.add(itemId);
       for (const itemId of beforeCohortIds) if (!afterCohortIds.has(itemId)) lostCohortIds.add(itemId);
+      for (const itemId of beforeVisitorFeatureIds) if (!afterVisitorFeatureIds.has(itemId)) lostVisitorFeatureIds.add(itemId);
       for (const itemId of afterCohortIds) if (!beforeCohortIds.has(itemId)) gainedCohortIds.add(itemId);
+      for (const itemId of afterVisitorFeatureIds) if (!beforeVisitorFeatureIds.has(itemId)) gainedVisitorFeatureIds.add(itemId);
     }
 
     const subtreeSet = new Set(subtreeIds);
@@ -979,11 +1031,13 @@ export class OrgsService {
       categories: new Set<string>(),
       tags: new Set<string>(),
       cohorts: new Set<string>(),
+      visitorFeatures: new Set<string>(),
     };
     const activityConflictItems = {
       categories: new Set<string>(),
       tags: new Set<string>(),
       cohorts: new Set<string>(),
+      visitorFeatures: new Set<string>(),
     };
 
     for (const activity of activities) {
@@ -993,6 +1047,7 @@ export class OrgsService {
       const allowedCategories = new Set((afterCategoriesByOrg.get(orgId) || []).map((item) => item.id));
       const allowedTags = new Set((afterTagsByOrg.get(orgId) || []).map((item) => item.id));
       const allowedCohorts = new Set((afterCohortsByOrg.get(orgId) || []).map((item) => item.id));
+      const allowedVisitorFeatures = new Set((afterVisitorFeaturesByOrg.get(orgId) || []).map((item) => item.id));
 
       for (const category of activity.categories || []) {
         if (!allowedCategories.has(category.id)) {
@@ -1010,6 +1065,12 @@ export class OrgsService {
         if (!allowedCohorts.has(cohort.cohortId)) {
           activityConflictActivities.cohorts.add(activity.id);
           activityConflictItems.cohorts.add(cohort.cohortId);
+        }
+      }
+      for (const entry of activity.visitorFeatures || []) {
+        if (!allowedVisitorFeatures.has(entry.featureId)) {
+          activityConflictActivities.visitorFeatures.add(activity.id);
+          activityConflictItems.visitorFeatures.add(entry.featureId);
         }
       }
     }
@@ -1038,21 +1099,26 @@ export class OrgsService {
         lostTagIds.size > 0 ||
         gainedTagIds.size > 0 ||
         lostCohortIds.size > 0 ||
+        lostVisitorFeatureIds.size > 0 ||
         gainedCohortIds.size > 0 ||
+        gainedVisitorFeatureIds.size > 0 ||
         activityConflictActivities.categories.size > 0 ||
         activityConflictActivities.tags.size > 0 ||
         activityConflictActivities.cohorts.size > 0 ||
+        activityConflictActivities.visitorFeatures.size > 0 ||
         projectConflictProjects.size > 0,
       resetNotice: 'Die Vererbungsregeln der verschobenen Organisation werden auf Standard zurückgesetzt.',
       lost: {
         categories: this.toMoveImpactItems(categoryItems.filter((item) => lostCategoryIds.has(item.id)), currentMap),
         tags: this.toMoveImpactItems(tagItems.filter((item) => lostTagIds.has(item.id)), currentMap),
         cohorts: this.toMoveImpactItems(cohortItems.filter((item) => lostCohortIds.has(item.id)), currentMap),
+        visitorFeatures: this.toMoveImpactItems(visitorFeatureItems.filter((item) => lostVisitorFeatureIds.has(item.id)), currentMap),
       },
       gained: {
         categories: this.toMoveImpactItems(categoryItems.filter((item) => gainedCategoryIds.has(item.id)), currentMap),
         tags: this.toMoveImpactItems(tagItems.filter((item) => gainedTagIds.has(item.id)), currentMap),
         cohorts: this.toMoveImpactItems(cohortItems.filter((item) => gainedCohortIds.has(item.id)), currentMap),
+        visitorFeatures: this.toMoveImpactItems(visitorFeatureItems.filter((item) => gainedVisitorFeatureIds.has(item.id)), currentMap),
       },
       activityConflicts: {
         categories: {
@@ -1066,6 +1132,10 @@ export class OrgsService {
         cohorts: {
           activities: activityConflictActivities.cohorts.size,
           items: this.toMoveImpactItems(cohortItems.filter((item) => activityConflictItems.cohorts.has(item.id)), currentMap),
+        },
+        visitorFeatures: {
+          activities: activityConflictActivities.visitorFeatures.size,
+          items: this.toMoveImpactItems(visitorFeatureItems.filter((item) => activityConflictItems.visitorFeatures.has(item.id)), currentMap),
         },
       },
       projectConflicts: {

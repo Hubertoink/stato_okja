@@ -1,3 +1,4 @@
+import { VisitorFeature } from '../taxonomy/entities/visitor-feature.entity';
 import { Test, TestingModule } from '@nestjs/testing';
 import { getRepositoryToken } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
@@ -41,6 +42,7 @@ describe('OrgsService taxonomy access', () => {
         { provide: getRepositoryToken(Location), useValue: {} },
         { provide: getRepositoryToken(Category), useValue: categoryRepo },
         { provide: getRepositoryToken(Tag), useValue: tagRepo },
+        { provide: getRepositoryToken(VisitorFeature), useValue: { find: jest.fn().mockResolvedValue([]) } },
         { provide: getRepositoryToken(Cohort), useValue: cohortRepo },
         { provide: getRepositoryToken(Activity), useValue: {} },
         { provide: getRepositoryToken(Project), useValue: {} },

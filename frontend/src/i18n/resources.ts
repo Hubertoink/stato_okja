@@ -82,7 +82,11 @@ export const resources = {
         user: 'Benutzer',
         demoHints: 'Demo-Hinweise wieder einblenden',
       },
+      categoryChips: { less: 'Weniger anzeigen', more: '{{count}} weitere anzeigen' },
+      openStatisticsActivity: 'Aktivität öffnen – {{name}} am {{date}}',
+      invitationMessage: 'Persönliche Nachricht (optional)',
       roleInfo: {
+        heading: 'Meine Rolle',
         shortOrgAdmin: 'Org-Admin',
         label: 'Berechtigungen: {{role}}', close: 'Rolleninformation schließen',
         user: 'Arbeitet mit Aktivitäten und Auswertungen der zugewiesenen Organisation. Die Verwaltung von Benutzern und Taxonomien gehört nicht zu dieser Rolle.',
@@ -917,6 +921,7 @@ export const resources = {
         categories: 'Kategorien',
         templates: 'Vorlagen',
         tags: 'Tags',
+        visitorFeatures: 'Besuchermerkmale',
         cohorts: 'Altersgruppen',
         team: 'Team',
         contributors: 'Mitwirkende',
@@ -931,6 +936,7 @@ export const resources = {
         templates:
           'Vorlagen übersetzen wiederkehrende Angebotsformen in vorbereitete Projekte. So startet die Dokumentation konsistent, statt jedes Mal dieselben Grunddaten neu zu setzen.',
         tags: 'Tags ergänzen Kategorien um flexible Merkmale. Sie helfen, besondere Themen, Methoden oder Zielsetzungen später gezielt zu filtern und auszuwerten.',
+        visitorFeatures: 'Erfasse zusätzliche Merkmale als Summen pro Aktivität, unabhängig von Alter und Geschlecht.',
         cohorts:
           'Kohorten definieren die Altersgruppen, nach denen Teilnahmen dokumentiert werden. Dadurch bleiben Eingaben im Alltag schnell und die Auswertung spricht dieselbe Sprache.',
         contributors: 'Personen verwalten und ihre Mitwirkung je Monat und Projekt auswerten.',
@@ -1293,7 +1299,11 @@ export const resources = {
         user: 'User',
         demoHints: 'Show demo hints again',
       },
+      categoryChips: { less: 'Show less', more: 'Show {{count}} more' },
+      openStatisticsActivity: 'Open activity – {{name}} on {{date}}',
+      invitationMessage: 'Personal message (optional)',
       roleInfo: {
+        heading: 'My role',
         shortOrgAdmin: 'Org-Admin',
         label: 'Permissions: {{role}}', close: 'Close role information',
         user: 'Works with activities and reports in the assigned organization. Managing users and taxonomies is not part of this role.',
@@ -2101,6 +2111,7 @@ export const resources = {
         categories: 'Categories',
         templates: 'Templates',
         tags: 'Tags',
+        visitorFeatures: 'Visitor attributes',
         cohorts: 'Age groups',
         team: 'Team',
         contributors: 'Mitwirkende',
@@ -2115,6 +2126,7 @@ export const resources = {
         templates:
           'Templates turn recurring services into prepared projects. Documentation starts consistently without entering the same core data each time.',
         tags: 'Tags add flexible attributes to categories. They help filter and analyse specific topics, methods or objectives later.',
+        visitorFeatures: 'Record additional attendance counts independently of age and gender.',
         cohorts:
           'Cohorts define the age groups used to document participation. This keeps daily data entry quick and reporting consistent.',
         contributors: 'Manage contributors and review their contributions by month and project.',

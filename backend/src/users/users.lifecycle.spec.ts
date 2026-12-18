@@ -143,7 +143,7 @@ describe('user account lifecycle', () => {
 
   it('creates the child organization, location and creator membership atomically', async () => {
     const orgs = new OrgsService(db.getRepository(Organization), db.getRepository(Location),
-      {} as never, {} as never, {} as never, {} as never, {} as never, db.getRepository(User), db.getRepository(OrganizationMembership));
+      {} as never, {} as never, {} as never, {} as never, {} as never, {} as never, db.getRepository(User), db.getRepository(OrganizationMembership));
     const parent = await orgs.create('Parent');
     await expect(orgs.create('Child', parent.id, randomUUID())).rejects.toMatchObject({ status: 400 });
     expect(await db.getRepository(Organization).count()).toBe(1);

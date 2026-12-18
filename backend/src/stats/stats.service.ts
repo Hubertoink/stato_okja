@@ -1,9 +1,12 @@
+import { appliesToActivity } from '../taxonomy/visitor-features';
+import { visitorFeatureStatistics } from './visitor-feature-statistics';
 import { activityYearExpression } from '../common/activity-year-expression';
 import { Contributor } from '../contributors/contributor.entity';
 import { aggregateTeamStatistics } from './team-statistics';
 import { BadRequestException, Injectable } from '@nestjs/common';
 import { InjectDataSource, InjectRepository } from '@nestjs/typeorm';
 import { DataSource, In, Repository, SelectQueryBuilder } from 'typeorm';
+import { hasAssignedStaff } from '../activities/activity-list-query';
 import { Activity } from '../activities/entities/activity.entity';
 import { Cohort } from '../taxonomy/entities/cohort.entity';
 import { ActivityExecutionStatus, ActivityType } from '../common/enums';
@@ -11,6 +14,8 @@ import { OrgsService } from '../orgs/orgs.service';
 import type { CustomKpiMetric } from './entities/custom-kpi.entity';
 import type { AnnualTargetMetric, AnnualTargetScope, AnnualTargetSnapshot } from './entities/annual-target.entity';
 import { annualTargetValue, TargetTotals } from './annual-target-metrics';
+
+const TEAM_STATUSES = [ActivityExecutionStatus.COMPLETED, ActivityExecutionStatus.PLANNED, ActivityExecutionStatus.CANCELLED];
 
 type StatsScope = {
   from?: string;
@@ -218,10 +223,32 @@ export class StatsService {
     return qb;
   }
 
+  async getVisitorFeatureStatistics(scope: StatsScope, featureId: string) {
+    const orgId = scope.orgId ?? null;
+    const features = await this.orgs.listVisibleVisitorFeaturesForOrg(orgId);
+    const feature = features.find(item => item.id === featureId);
+    if (!feature) throw new BadRequestException('Besuchermerkmal nicht verfügbar.');
+    const qb = await this.createFilteredActivityQuery(
+      scope.from, scope.to, orgId, undefined, scope.projectId, scope.type,
+      [ActivityExecutionStatus.COMPLETED], scope.weekdays, scope.closureState,
+    );
+    const activities = await qb.select([
+      'activity.id', 'activity.date', 'activity.type', 'activity.projectId',
+      'activity.countTotal', 'activity.visitorFeatures',
+    ]).getMany();
+    return visitorFeatureStatistics(feature, activities
+      .filter(activity => appliesToActivity(feature, activity))
+      .map(activity => ({
+        month: this.toCalendarDateString(activity.date).slice(0, 7),
+        countTotal: activity.countTotal,
+        visitorFeatures: activity.visitorFeatures,
+      })));
+  }
+
   async getTeamStatistics(scope: StatsScope) {
     const qb = await this.createFilteredActivityQuery(scope.from, scope.to, scope.orgId, scope.orgIds, scope.projectId, scope.type, undefined, scope.weekdays, scope.closureState);
     // Team planning includes future assignments; visitor statistics retain their existing status rules.
-    qb.setParameter('executionStatuses', ['completed', 'planned', 'cancelled']);
+    qb.setParameter('executionStatuses', TEAM_STATUSES);
     const activities = await qb.select(['activity.id', 'activity.date', 'activity.type', 'activity.executionStatus', 'activity.durationMinutes', 'activity.staffTimes'])
       .leftJoinAndSelect('activity.staff', 'staff').getMany();
     return aggregateTeamStatistics(activities);
@@ -543,7 +570,7 @@ export class StatsService {
     const [summary, byType, participantsTimeseries, byCategory, byCohort, topTags, topProjects, availableYears, weeklyProfile, contributions] = await Promise.all([
       this.getSummary(from, to, orgId, orgIds, projectId, type, weekdays, executionStatuses, closureState),
       this.getByType(from, to, orgId, orgIds, projectId, type, weekdays, executionStatuses, closureState),
-      this.getParticipantsTimeseries(from, to, orgId, orgIds, projectId, type, weekdays, executionStatuses, closureState),
+      this.getParticipantsTimeseries(scope),
       this.getByCategory(from, to, orgId, orgIds, projectId, type, weekdays, executionStatuses, closureState),
       this.getByCohort(from, to, orgId, orgIds, projectId, type, weekdays, executionStatuses, closureState),
       this.getTopTags(from, to, orgId, orgIds, projectId, type, weekdays, executionStatuses, closureState),
@@ -723,9 +750,17 @@ export class StatsService {
     return { male, female, diverse };
   }
 
-  async getParticipantsTimeseries(from?: string, to?: string, orgId?: string|null, orgIds?: string[], projectId?: string, type?: string, weekdays?: number[], executionStatuses?: string[], closureState?: string) {
-    const rows = await (await this.createFilteredActivityQuery(from, to, orgId, orgIds, projectId, type, executionStatuses, weekdays, closureState))
-      .select('activity.date', 'date')
+  async getParticipantsTimeseries(scope: StatsScope & { staffId?: string; team?: boolean } = {}) {
+    const { from, to, orgId, orgIds, projectId, type, executionStatuses, weekdays, closureState, staffId } = scope;
+    const qb = await this.createFilteredActivityQuery(from, to, orgId, orgIds, projectId, type, executionStatuses, weekdays, closureState);
+    if (scope.team) {
+      qb.setParameter('executionStatuses', TEAM_STATUSES);
+      if (!staffId) qb.andWhere(hasAssignedStaff('activity'));
+    }
+    if (staffId) qb.innerJoin('activity.staff', 'member', 'member.id = :staffId', { staffId });
+    // Keep SQL dates as calendar days. A local midnight converted to UTC can fall in the previous month.
+    const rows = await qb
+      .select('CAST(activity.date AS text)', 'date')
       .addSelect('COALESCE(SUM(activity.countTotal), 0)', 'totalParticipants')
       .addSelect('COUNT(*)', 'activityCount')
       .addSelect('COALESCE(SUM(activity.durationMinutes), 0)', 'totalDurationMinutes')

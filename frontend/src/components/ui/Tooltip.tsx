@@ -16,18 +16,25 @@ export function Tooltip({
   disabled = false,
   placement = 'top',
   enabled = true,
+  trigger = 'hover',
 }: {
   text: string;
   children: ReactElement<{ 'aria-describedby'?: string; title?: string }>;
   disabled?: boolean;
   placement?: 'top' | 'right';
   enabled?: boolean;
+  trigger?: 'hover' | 'click';
 }) {
+  const clickOnly = trigger === 'click';
   const id = useId();
   const anchor = useRef<HTMLSpanElement>(null);
   const bubble = useRef<HTMLSpanElement>(null);
   const [visible, setVisible] = useState(false);
-  const [position, setPosition] = useState<{ left: number; top: number } | null>(null);
+  const [position, setPosition] = useState<{
+    left: number;
+    top: number;
+    maxHeight?: number;
+  } | null>(null);
   const hide = () => {
     setVisible(false);
     setPosition(null);
@@ -44,6 +51,18 @@ export function Tooltip({
     if (!visible || !anchor.current || !bubble.current) return;
     const rect = anchor.current.getBoundingClientRect();
     const box = bubble.current.getBoundingClientRect();
+    if (clickOnly) {
+      // Long notes can scroll inside the bubble without covering their own trigger.
+      const above = rect.top - 14;
+      const below = window.innerHeight - rect.bottom - 14;
+      const showAbove = above >= box.height || above > below;
+      setPosition({
+        left: Math.max(8, Math.min(rect.left, window.innerWidth - box.width - 8)),
+        top: showAbove ? Math.max(8, rect.top - box.height - 6) : rect.bottom + 6,
+        maxHeight: Math.max(0, showAbove ? above : below),
+      });
+      return;
+    }
     if (placement === 'right') {
       const preferredLeft = rect.right + 8;
       setPosition({
@@ -65,39 +84,67 @@ export function Tooltip({
           ? rect.top - box.height - 6
           : Math.min(window.innerHeight - box.height - 8, rect.bottom + 6),
     });
-  }, [visible, text, placement]);
+  }, [visible, text, placement, clickOnly]);
   useEffect(() => {
     if (!visible) return;
     const dismiss = () => {
       setVisible(false);
       setPosition(null);
     };
-    window.addEventListener('scroll', dismiss, true);
+    const outside = (event: Event) => {
+      const target = event.target;
+      if (
+        target instanceof Node &&
+        (anchor.current?.contains(target) || bubble.current?.contains(target))
+      )
+        return;
+      dismiss();
+    };
+    // Editor shortcuts capture Escape on document, so dismiss the note first.
+    const escape = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape') return;
+      event.preventDefault();
+      event.stopPropagation();
+      dismiss();
+    };
+    if (clickOnly) {
+      document.addEventListener('pointerdown', outside, true);
+      document.addEventListener('focusin', outside, true);
+      window.addEventListener('keydown', escape, true);
+    }
+    window.addEventListener('scroll', clickOnly ? outside : dismiss, true);
     window.addEventListener('resize', dismiss);
     return () => {
-      window.removeEventListener('scroll', dismiss, true);
+      document.removeEventListener('pointerdown', outside, true);
+      document.removeEventListener('focusin', outside, true);
+      window.removeEventListener('keydown', escape, true);
+      window.removeEventListener('scroll', clickOnly ? outside : dismiss, true);
       window.removeEventListener('resize', dismiss);
     };
-  }, [visible]);
+  }, [visible, clickOnly]);
 
   return (
     <span
       ref={anchor}
-      className="app-tooltip-trigger"
+      className={clickOnly ? 'app-tooltip-trigger min-w-0' : 'app-tooltip-trigger'}
       tabIndex={disabled ? 0 : undefined}
       aria-label={disabled ? text : undefined}
       aria-describedby={disabled && shown ? id : undefined}
       onMouseEnter={() => {
-        if (enabled) setVisible(true);
+        if (enabled && !clickOnly) setVisible(true);
       }}
       onMouseLeave={() => {
-        if (!anchor.current?.contains(document.activeElement)) hide();
+        if (!clickOnly && !anchor.current?.contains(document.activeElement)) hide();
       }}
       onFocus={() => {
-        if (enabled) setVisible(true);
+        if (enabled && !clickOnly) setVisible(true);
       }}
-      onBlur={hide}
-      onClick={hide}
+      onBlur={clickOnly ? undefined : hide}
+      onClick={(event) => {
+        if (!event.currentTarget.contains(event.target as Node)) return;
+        if (enabled && clickOnly && !visible) setVisible(true);
+        else hide();
+      }}
       onKeyDown={(event) => {
         if (shown && event.key === 'Escape') {
           event.preventDefault();
@@ -118,7 +165,7 @@ export function Tooltip({
             ref={bubble}
             id={id}
             role="tooltip"
-            className="app-action-tooltip"
+            className={clickOnly ? 'app-action-tooltip app-tooltip-note' : 'app-action-tooltip'}
             style={position ? position : { left: 0, top: 0, visibility: 'hidden' }}
           >
             {text}

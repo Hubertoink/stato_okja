@@ -25,7 +25,7 @@ export interface OrganizationClosureDay {
   to?: string | null; // HH:mm format; omitted/null means full-day closure
 }
 
-export type OrganizationTaxonomyType = 'categories' | 'tags' | 'cohorts';
+export type OrganizationTaxonomyType = 'categories' | 'tags' | 'cohorts' | 'visitorFeatures';
 
 export interface OrganizationTaxonomyTypeSetting {
   allowOwn?: boolean;
@@ -37,6 +37,7 @@ export interface OrganizationTaxonomySettings {
   categories?: OrganizationTaxonomyTypeSetting;
   tags?: OrganizationTaxonomyTypeSetting;
   cohorts?: OrganizationTaxonomyTypeSetting;
+  visitorFeatures?: OrganizationTaxonomyTypeSetting;
 }
 
 export interface OrganizationChildTaxonomyDefaults extends OrganizationTaxonomySettings {

@@ -1,13 +1,12 @@
 import { useState } from 'react';
 import Toggle from '@/components/Toggle';
 import { Tag, useCreateTag, useDeleteTag, useTags, useTaxonomyAccess, useUpdateTag } from '@/lib/taxonomy';
-import { Pencil } from 'lucide-react';
 import ConfirmModal from '@/components/ConfirmModal';
 import { api } from '@/lib/api';
 import { TagFormModal } from '@/components/settings/EntityFormModals';
 import { autoT } from '@/i18n/auto';
 import { canManageSettingsDestructiveActions, useAuth } from '@/lib/auth';
-import { ArchiveIconButton, DeleteIconButton } from '@/components/ui/Button';
+import { ArchiveIconButton, DeleteIconButton, EditIconButton } from '@/components/ui/Button';
 
 export default function SettingsTags() {
   const { user } = useAuth();
@@ -112,14 +111,11 @@ export default function SettingsTags() {
                     onClick={() => update.mutate({ id: t.id, data: { active: true } })}
                   />
                 )}
-                {canManage && <button
-                  className="opacity-90 hover:opacity-100 inline-flex items-center justify-center rounded-full bg-viridian/10 hover:bg-viridian/20 p-1.5"
+                {canManage && <EditIconButton
                   title={autoT('ui_104f3bfdc340')}
                   aria-label={autoT('ui_8b7bf2fb497b', { value0: t.name })}
                   onClick={() => setModal({ mode: 'edit', tag: t })}
-                >
-                  <Pencil className="w-4 h-4 text-viridian" />
-                </button>}
+                />}
                 {canManage && canDeleteTaxonomy && <DeleteIconButton
                   size="icon-compact"
                   aria-label={autoT('ui_ffa5a8a7e21d')}

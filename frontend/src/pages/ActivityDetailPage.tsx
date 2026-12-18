@@ -1,3 +1,4 @@
+import { VisitorFeatureFields } from '@/components/VisitorFeatureFields';
 import AnnualTargetCards from '@/components/AnnualTargetCards';
 import { ActivityContributionDetails } from '@/components/ActivityContributions';
 import DOMPurify from 'dompurify';
@@ -154,6 +155,7 @@ export default function ActivityDetailPage() {
           <h2>{t('detail.notes')}</h2>
           <p className="activity-detail-notes">{activity.notes?.trim() || 'Keine Notizen vorhanden.'}</p>
         </section>
+        {!!activity.visitorFeatures?.length && <VisitorFeatureFields total={activity.countTotal ?? 0} value={activity.visitorFeatures} />}
         {!!activity.contributions?.length && <ActivityContributionDetails entries={activity.contributions} />}
         <AnnualTargetCards year={Number(activity.date.slice(0, 4))} scope={{ activityId: activity.id }} />
         <footer className="activity-detail-actions">
@@ -166,6 +168,7 @@ export default function ActivityDetailPage() {
 
   return (
     <div className="max-w-3xl mx-auto px-4 md:px-6 py-4">
+      {!!activity.visitorFeatures?.length && <VisitorFeatureFields total={activity.countTotal ?? 0} value={activity.visitorFeatures} />}
       {!!activity.contributions?.length && <ActivityContributionDetails entries={activity.contributions} />}
       <AnnualTargetCards year={Number(activity.date.slice(0, 4))} scope={{ activityId: activity.id }} />
       <div className="flex items-center justify-between mb-4">

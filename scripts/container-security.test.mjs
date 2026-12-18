@@ -19,7 +19,16 @@ docker() {
     printf '%s\\n' "$TEST_DIGEST"
   elif [[ "$*" == *'imagetools create'* ]]; then
     printf 'promote %s\\n' "$*" >> "$TEST_LOG"
-  else
+  elif [[ "$1" == create ]]; then
+    echo "$3"
+  elif [[ "$1" == cp ]]; then
+    printf 'config %s\\n' "$2" >> "$TEST_LOG"
+    if [[ -n "$FAIL_MATCH" && "$2" == *"$FAIL_MATCH"* ]]; then
+      printf 'proxy_pass https://external.example/api/;\\n' > "$3"
+    else
+      printf 'proxy_pass http://backend:3000/api/;\\n' > "$3"
+    fi
+  elif [[ "$1" != rm ]]; then
     return 2
   fi
 }
@@ -27,19 +36,23 @@ export -f trivy docker
 bash "$@"
 `;
 
-function run(script, args, failMatch = '') {
+function runBash(args, env = {}) {
   const dir = mkdtempSync(join(tmpdir(), 'stato-security-test-'));
-  const log = join(dir, 'commands.log');
+  const log = join(dir, 'commands.log').replaceAll('\\', '/');
   try {
-    const result = spawnSync(bash, ['-c', mockCommands, 'test', script, ...args], {
+    const result = spawnSync(bash, args, {
       encoding: 'utf8',
-      env: { ...process.env, TEST_LOG: log.replaceAll('\\', '/'), TEST_DIGEST: digest, FAIL_MATCH: failMatch },
+      env: { ...process.env, TEST_LOG: log, GITHUB_OUTPUT: log, ...env },
     });
     assert.ifError(result.error);
-    return { ...result, lines: existsSync(log) ? readFileSync(log, 'utf8').trim().split('\n') : [] };
+    return { ...result, lines: existsSync(log) ? readFileSync(log, 'utf8').trim().split(/\r?\n/) : [] };
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
+}
+
+function run(script, args, failMatch = '') {
+  return runBash(['-c', mockCommands, 'test', script, ...args], { TEST_DIGEST: digest, FAIL_MATCH: failMatch });
 }
 
 test('mutable references are rejected before scanning', () => {
@@ -114,26 +127,15 @@ test('frontend arguments survive a CRLF in the API URL and cannot inject extra o
   const prepare = action.runs.steps.find(step => step.id === 'frontend');
   const build = action.runs.steps.find(step => step.id === 'build');
   function execute(base, mode) {
-    const dir = mkdtempSync(join(tmpdir(), 'stato-frontend-test-'));
-    const output = join(dir, 'output');
-    try {
-      const result = spawnSync(bash, ['-c', prepare.run], {
-        encoding: 'utf8',
-        env: { ...process.env, GITHUB_OUTPUT: output.replaceAll('\\', '/'), API_BASE: base, MODE: mode },
-      });
-      assert.ifError(result.error);
-      return { ...result, output: existsSync(output) ? readFileSync(output, 'utf8') : '' };
-    } finally {
-      rmSync(dir, { recursive: true, force: true });
-    }
+    return runBash(['-c', prepare.run], { API_BASE: base, MODE: mode });
   }
   assert.equal(build.with['build-args'], '${{ steps.frontend.outputs.args }}');
   for (const mode of ['direct', 'direct-dev', 'proxy']) {
     const result = execute('https://example.org/api\r\n', mode);
     assert.equal(result.status, 0, result.stderr);
-    const [url, config, start, ...args] = result.output.trim().split(/\r?\n/);
+    const [url, config, start, ...args] = result.lines;
     assert.equal(url, 'api=https://example.org/api');
-    assert.equal(config, 'config=frontend/nginx.' + mode.replace('-', '.') + '.conf');
+    assert.equal(config, 'config=frontend/nginx.' + mode + '.conf');
     assert.equal(start, 'args<<EOF');
     assert.equal(args.pop(), 'EOF');
     assert.deepEqual(args, ['VITE_API_BASE_URL', 'VITE_ENABLE_DEV_TOOLS', 'VITE_DEMO_MODE', 'VITE_COMMIT_SHA', 'NGINX_MODE']);
@@ -141,4 +143,18 @@ test('frontend arguments survive a CRLF in the API URL and cannot inject extra o
   }
   assert.notEqual(execute('/api\nNGINX_MODE=direct', 'proxy').status, 0);
   assert.notEqual(execute('/api', 'unknown').status, 0);
+});
+
+test('latest requires a local frontend API proxy on both release platforms', () => {
+  const script = 'scripts/promote-scanned-release.sh';
+  const images = ['1.27.2', 'example/stato-backend', 'example/stato-frontend'];
+  const blocked = run(script, images, 'arm64:/etc/nginx');
+  assert.notEqual(blocked.status, 0);
+  assert.match(blocked.stderr, /Missing local API proxy.*linux\/arm64/);
+  assert.equal(blocked.lines.filter(line => line.startsWith('config ')).length, 2);
+  assert.ok(!blocked.lines.some(line => line.startsWith('promote ')));
+
+  const allowed = run(script, images);
+  assert.equal(allowed.status, 0, allowed.stderr);
+  assert.equal(allowed.lines.filter(line => line.startsWith('promote ')).length, 2);
 });

@@ -58,14 +58,10 @@ runs:
         base="${API_BASE%$'\n'}"
         base="${base%$'\r'}"
         [[ -n "$base" && "$base" != *$'\r'* && "$base" != *$'\n'* ]] || exit 1
-        case "$MODE" in
-          proxy|direct) config="$MODE" ;;
-          direct-dev) config=direct.dev ;;
-          *) echo "Invalid frontend mode" >&2; exit 1 ;;
-        esac
+        [[ "$MODE" =~ ^(proxy|direct|direct-dev)$ ]] || exit 1
         {
           echo "api=$base"
-          echo "config=frontend/nginx.$config.conf"
+          echo "config=frontend/nginx.$MODE.conf"
           echo 'args<<EOF'
           printf '%s\n' VITE_API_BASE_URL VITE_ENABLE_DEV_TOOLS VITE_DEMO_MODE VITE_COMMIT_SHA NGINX_MODE
           echo EOF
@@ -119,10 +115,8 @@ runs:
       env:
         IMAGE_REF: ${{ steps.repository.outputs.name }}@${{ steps.build.outputs.digest }}
         CONFIG: ${{ steps.frontend.outputs.config }}
-      run: |
-        set -euo pipefail
-        docker run --rm --network none --entrypoint cat "$IMAGE_REF" /etc/nginx/conf.d/default.conf \
-          | cmp "$CONFIG" -
+        IMAGE_PLATFORMS: ${{ inputs.platforms }}
+      run: bash scripts/check-frontend-image.sh "$IMAGE_REF" "$IMAGE_PLATFORMS" "$CONFIG"
 
     - name: Assign tags to the checked digest
       if: inputs.push == 'true'

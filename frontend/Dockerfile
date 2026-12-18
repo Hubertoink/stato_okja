@@ -49,14 +49,9 @@ COPY --from=builder --chown=101:101 /app/frontend/dist .
 COPY --from=builder --chown=101:101 /app/docs/env-generator ./env-generator
 COPY --chown=101:101 docs/start ./start
 
-# Mount the sources only while selecting the deployment configuration.
+# Copy only the requested mode. A missing configuration fails the build.
 ARG NGINX_MODE=direct
-RUN --mount=type=bind,source=frontend,target=/configs \
-    set -eu; case "$NGINX_MODE" in \
-      proxy|direct) config="$NGINX_MODE" ;; \
-      direct-dev) config=direct.dev ;; \
-      *) echo "Invalid NGINX_MODE" >&2; exit 1 ;; \
-    esac; cp "/configs/nginx.$config.conf" /etc/nginx/conf.d/default.conf
+COPY frontend/nginx.${NGINX_MODE}.conf /etc/nginx/conf.d/default.conf
 
 USER 101
 EXPOSE 8080

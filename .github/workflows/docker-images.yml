@@ -98,10 +98,16 @@ jobs:
           docker compose -f deploy/onprem/compose.yaml --env-file deploy/onprem/stato.env.example config --quiet
           docker compose -f deploy/zimaos/compose.yaml --env-file deploy/zimaos/stato.env.example config --quiet
           grep -F 'proxy_pass http://backend:3000/api/' frontend/nginx.proxy.conf
-          ! grep -F 'api.stato-okja.de' frontend/nginx.proxy.conf
+          if grep -F 'api.stato-okja.de' frontend/nginx.proxy.conf; then exit 1; fi
           bash -n scripts/install-onprem-release.sh
           for script in scripts/onprem-runtime.sh backup/container-backup.sh backup/scheduler.sh; do bash -n "$script"; done
-          pwsh -NoProfile -Command '$errors = $null; [System.Management.Automation.Language.Parser]::ParseFile("scripts/install-onprem-release.ps1", [ref]$null, [ref]$errors) | Out-Null; if ($errors.Count) { $errors | Format-List | Out-String | Write-Error; exit 1 }'
+
+      - name: Validate PowerShell installer syntax
+        shell: pwsh
+        run: |
+          $errors = $null
+          [System.Management.Automation.Language.Parser]::ParseFile("scripts/install-onprem-release.ps1", [ref]$null, [ref]$errors) | Out-Null
+          if ($errors.Count) { throw ($errors | Out-String) }
 
       - name: Test and build backend
         run: |
@@ -232,6 +238,7 @@ jobs:
         id: meta
         uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6
         with:
+          flavor: latest=false
           images: ${{ env.IMAGE_BACKEND }}
           tags: |
             type=raw,value=dev,enable=${{ github.ref == 'refs/heads/dev' }}
@@ -289,6 +296,7 @@ jobs:
         id: meta
         uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6
         with:
+          flavor: latest=false
           images: ${{ env.IMAGE_FRONTEND }}
           tags: |
             type=raw,value=dev,enable=${{ github.ref == 'refs/heads/dev' }}
@@ -352,6 +360,7 @@ jobs:
         id: meta
         uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6
         with:
+          flavor: latest=false
           images: ${{ env.IMAGE_FRONTEND }}
           tags: |
             type=raw,value=stack-${{ steps.version.outputs.value }}
@@ -407,6 +416,7 @@ jobs:
         id: meta
         uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6
         with:
+          flavor: latest=false
           images: ${{ env.IMAGE_FRONTEND }}
           tags: |
             type=raw,value=onprem-dev,enable=${{ github.ref == 'refs/heads/dev' }}
@@ -466,6 +476,7 @@ jobs:
         id: meta
         uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6
         with:
+          flavor: latest=false
           images: ${{ env.IMAGE_BACKUP }}
           tags: |
             type=raw,value=dev,enable=${{ github.ref == 'refs/heads/dev' }}

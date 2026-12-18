@@ -17,7 +17,9 @@
   place after approval by the scanner. A failed candidate may remain untagged in
   GHCR but is never promoted by this workflow.
 - Manual and automatic `latest` promotions resolve release tags to immutable
-  digests, scan AMD64 and ARM64, and only start tagging after all images pass.
+  digests, scan AMD64 and ARM64, and verify local frontend proxy routing on
+  both platforms. Only these jobs may assign latest. Automatic latest tags
+  from the image metadata action are disabled, including for On-Prem builds.
 - A green scan of rebuilt source does not certify previously deployed images.
   Existing installations need a new tested release and container replacement.
 
@@ -37,7 +39,10 @@ security updates. A failed package index refresh fails the build.
   Release and On-Prem builds use the relative /api endpoint with the proxy
   configuration. Branch builds retain their configured modes. The workflow
   passes individual arguments by name and compares the candidate's actual
-  Nginx configuration with the checked-in source before assigning tags.
+  Nginx configuration on each platform with the checked-in source before
+  assigning tags. The general frontend 1.27.2 used the direct configuration
+  because a trailing CRLF in the API URL folded multiple build arguments.
+  The installer uses the working onprem-1.27.2 variant.
 - Backup takes the four PostgreSQL 16 clients from the official Trixie image
   and installs their runtime libraries and locking tools on Trixie slim.
   Changing distributions requires testing both dumps and real restores.
@@ -70,11 +75,26 @@ the installation, image processing, proxy and restore tests pass. Compare
 [vendor coverage](https://trivy.dev/docs/latest/coverage/os/alpine/) before
 drawing conclusions from differences in counts across distributions.
 
-Local AMD64 smoke measurements used the 1.27.2 On-Prem frontend as reference.
-The backend image size reported by Docker fell from 187.7 to 132.8 MB.
-Median /api/health latency over 50 warm requests was 2.91 vs 2.88 ms.
-Backend memory after the requests was 82.0 vs 82.2 MiB. These are single-run
-observations on Docker Desktop. They do not establish a performance improvement.
+### AMD64 smoke measurements
+
+Local Docker Desktop, using onprem-1.27.2 for the reference installation.
+Image sizes are decimal MB reported by Docker. Memory is a docker stats sample
+after the first successful scheduled backup and the HTTP probes.
+
+| Runtime | MB before / after | MiB before / after |
+| --- | ---: | ---: |
+| Backend | 187.7 / 132.8 | 95.27 / 80.28 |
+| Frontend | 81.1 / 79.9 | 14.14 / 13.23 |
+| Backup | 43.1 / 43.1 | 1.00 / 0.97 |
+
+Warm HTTP medians (50 requests per endpoint after five warm-ups) were 3.03
+vs 2.94 ms for /api/health, 4.05 vs 3.80 ms for /api/auth/public-config
+and 1.37 vs 1.16 ms for /. Earlier probes before synchronization measured
+82.04 vs 82.21 MiB for the backend and 1.27 vs 6.23 MiB for the backup
+process. Treat these samples as smoke checks only. They are sensitive to
+background work and do not establish a performance improvement. ARM64 images
+were tested under emulation against an isolated native PostgreSQL 16 instance.
+The CI matrix provides the native ARM64 checks on the next workflow run.
 
 ## Validation
 

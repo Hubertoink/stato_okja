@@ -85,3 +85,15 @@ test('both native scans block publication and preserve unfiltered reports', () =
     }
   }
 });
+
+test('only the promotion jobs may assign latest', () => {
+  const { jobs } = config('workflows/docker-images.yml');
+  for (const name of ['frontend', 'frontend-stack', 'frontend-onprem', 'backend', 'backup']) {
+    const meta = jobs[name].steps.find(step => step.uses?.startsWith('docker/metadata-action@'));
+    assert.equal(meta.with.flavor, 'latest=false');
+    assert.doesNotMatch(meta.with.tags, /value=latest/);
+  }
+  for (const name of ['promote-latest', 'manual-promote-latest']) {
+    assert.ok(jobs[name].steps.some(step => step.run?.includes('scripts/promote-scanned-release.sh')));
+  }
+});

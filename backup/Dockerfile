@@ -8,10 +8,9 @@ RUN apt-get update -o APT::Update::Error-Mode=any \
   && rm -rf /var/lib/apt/lists/*
 COPY --from=postgres-client /usr/lib/postgresql/16/bin/pg_dump /usr/lib/postgresql/16/bin/pg_restore /usr/lib/postgresql/16/bin/pg_isready /usr/lib/postgresql/16/bin/psql /usr/local/bin/
 
-COPY backup/container-backup.sh /usr/local/bin/stato-container-backup
-COPY backup/scheduler.sh /usr/local/bin/stato-backup-scheduler
-RUN chmod 0555 /usr/local/bin/stato-backup-scheduler
-RUN chmod 0555 /usr/local/bin/stato-container-backup \
+COPY --chmod=0555 backup/container-backup.sh /usr/local/bin/stato-container-backup
+COPY --chmod=0555 backup/scheduler.sh /usr/local/bin/stato-backup-scheduler
+RUN flock --version \
   && pg_dump --version && pg_restore --version && pg_isready --version && psql --version
 
 ENTRYPOINT ["/bin/sh", "-lc"]

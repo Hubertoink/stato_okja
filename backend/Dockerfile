@@ -1,11 +1,8 @@
-# Keep build and runtime on the same libc for native modules such as sharp.
-FROM node:24-bookworm-slim AS node-security-base
-RUN node -e "const a=process.versions.node.split('.').map(Number),b='24.22.3'.split('.').map(Number);if(a[0]!==b[0]||a[1]<b[1]||(a[1]===b[1]&&a[2]<b[2]))process.exit(1)"
-
-# Backend production Dockerfile (NestJS)
-# Build context must be the repository root so npm can use the workspace lockfile.
-
-FROM node-security-base AS builder
+# Compile TypeScript on the build host. Install native production modules for
+# the target platform with the same Node major and libc as the final image.
+FROM --platform=$BUILDPLATFORM node:24-bookworm-slim AS builder
+COPY scripts/check-runtime-security.cjs /tmp/check-runtime-security.cjs
+RUN node /tmp/check-runtime-security.cjs
 WORKDIR /app
 
 COPY package.json package-lock.json ./
@@ -20,40 +17,36 @@ WORKDIR /app/backend
 # so Nest always emits the complete runtime bundle inside the image.
 RUN rm -f tsconfig.tsbuildinfo && npm run build
 
-FROM node-security-base AS runner
-# Refresh security fixes even when the upstream Node image has not been rebuilt.
-RUN apt-get update -o APT::Update::Error-Mode=any \
-    && apt-get upgrade -y --no-install-recommends \
-    && rm -rf /var/lib/apt/lists/*
+FROM node:24-bookworm-slim AS production-deps
+COPY scripts/check-runtime-security.cjs /tmp/check-runtime-security.cjs
+RUN node /tmp/check-runtime-security.cjs
 WORKDIR /app
-ENV NODE_ENV=production
-# npm installs workspace dependencies below /app/backend/node_modules. The
-# compiled application intentionally runs from /app so uploads stay on the
-# existing /app/uploads volume; expose the workspace's runtime modules to Node.
-ENV NODE_PATH=/app/backend/node_modules
-
 COPY package.json package-lock.json ./
 COPY backend/package.json ./backend/package.json
 COPY frontend/package.json ./frontend/package.json
-# NPM is only required while building the image. Removing it keeps its bundled
-# package-manager toolchain out of the production runtime image.
-# npm can retain a development-only brace-expansion 1.x copy in the backend
-# workspace. Replace it explicitly with the patched runtime version.
-RUN npm ci --workspace backend --include-workspace-root=false --omit=dev --no-audit --no-fund --loglevel=error \
-	&& npm install --prefix /tmp/runtime-patches brace-expansion@2.1.7 --no-save --package-lock=false --ignore-scripts --no-audit --no-fund --loglevel=error \
-	&& rm -rf /app/backend/node_modules/brace-expansion \
-	&& cp -a /tmp/runtime-patches/node_modules/brace-expansion /app/backend/node_modules/brace-expansion \
-	&& rm -rf /tmp/runtime-patches \
-	&& node -e "const path = require('path'); const typeorm = require.resolve('typeorm'); require.resolve('tinyglobby', { paths: [path.dirname(typeorm)] }); for (const dependency of ['@nestjs/swagger', 'body-parser', 'brace-expansion']) require.resolve(dependency); const [yamlMajor, yamlMinor, yamlPatch] = require(require.resolve('js-yaml/package.json', { paths: [path.dirname(require.resolve('@nestjs/swagger'))] })).version.split('.').map(Number); if (yamlMajor !== 5 || !(yamlMinor > 2 || (yamlMinor === 2 && yamlPatch >= 2))) throw new Error('Swagger requires patched js-yaml >=5.2.2 <6'); if (require('brace-expansion/package.json').version !== '2.1.7') process.exit(1)" \
-	&& npm cache clean --force \
-	&& rm -rf /usr/local/lib/node_modules/npm /usr/local/bin/npm /usr/local/bin/npx
+RUN npm ci --workspace backend --include-workspace-root=false --omit=dev --no-audit --no-fund --loglevel=error
 
-COPY --from=builder --chown=node:node /app/backend/dist ./dist
-COPY --chown=node:node legal ./legal
-RUN mkdir -p /app/uploads/images \
-	&& chown -R node:node /app
+# Start with a clean runtime. Keep shell, tar and the node user for existing
+# installers and restores. Node uses its bundled CA roots as in node:24-slim.
+FROM debian:bookworm-slim AS runner
+RUN apt-get update -o APT::Update::Error-Mode=any \
+    && apt-get upgrade -y --no-install-recommends \
+    && apt-get install -y --no-install-recommends libstdc++6 \
+    && rm -rf /var/lib/apt/lists/* \
+    && groupadd --gid 1000 node && useradd --uid 1000 --gid node --create-home node
+COPY --from=production-deps /usr/local/bin/node /usr/local/bin/node
+COPY --from=production-deps /usr/local/LICENSE /usr/local/LICENSE
+WORKDIR /app
+ENV NODE_ENV=production NODE_PATH=/app/backend/node_modules
+COPY --from=production-deps /app/node_modules ./node_modules
+COPY --from=production-deps /app/backend ./backend
+COPY --from=production-deps /app/package.json ./
+COPY --from=builder /app/backend/dist ./dist
+COPY legal ./legal
+RUN mkdir -p /app/uploads/images && chown -R node:node /app/uploads
 
 USER node
-RUN node -e "require('sharp')({create:{width:2,height:2,channels:3,background:'white'}}).png().toBuffer().then(buffer => { if (!buffer.length) process.exit(1); console.log('Native image processing OK on ' + process.arch + ' / Node ' + process.versions.node); }).catch(error => { console.error(error); process.exit(1); })"
+RUN --mount=type=bind,source=scripts/check-backend-image.cjs,target=/app/check-backend-image.cjs \
+    node check-backend-image.cjs
 EXPOSE 3000
 CMD ["node", "dist/main.js"]

@@ -3,9 +3,12 @@
 ## Build and publication policy
 
 - The daily scan runs at 05:23 UTC on the default branch. It rebuilds the current
-  source with fresh base images and runtime package layers; it does not deploy.
+  source with fresh base images and runtime package layers on native AMD64 and
+  ARM64 runners. It never deploys. Both jobs must pass the required check.
 - SARIF reports retain all vulnerability severities, including findings without
-  a published fix. Existing backend/frontend/backup categories remain stable.
+  a published fix. AMD64 keeps the three existing Code Scanning categories.
+  ARM64 reports are attached as the trivy-arm64 workflow artifact so identical
+  package alerts are not imported twice. Check this artifact for ARM-only issues.
 - Scanner errors and fixable HIGH/CRITICAL findings block publication. LOW/MEDIUM
   findings remain visible for triage and are not silently suppressed.
 - Publishing jobs first upload an untagged candidate by its content digest. Every
@@ -20,17 +23,63 @@
 
 ## Runtime images
 
-Backend and backup refresh Alpine packages at build time. Publication and scan
-builds invalidate the `runner` stage so Docker does not retain an old package
-upgrade layer. The backup copies PostgreSQL 16 client tools and libpq from the
-official image onto the same Alpine release, with only their runtime libraries.
-It does not contain the PostgreSQL server, extensions or gosu. Nginx does not
-include the unused image-filter module and its X11/libuuid dependency chain.
+Release builds and scans invalidate the runner stage to refresh available Debian
+security updates. A failed package index refresh fails the build.
+
+- Backend compiles TypeScript on the build host and installs production modules
+  from the workspace lockfile on the target architecture. Node 24, native
+  modules and the final Debian slim image use the same Bookworm ABI. Keep the
+  shell, tar, node UID 1000 and writable uploads for existing installations.
+  The final non-root build step checks dependency resolution and encodes a PNG
+  with sharp. The runtime has no npm, Yarn or extra npm overrides.
+- Frontend uses unprivileged Nginx on Trixie. The runtime keeps wget for
+  health checks and removes unused dynamic modules and their dependencies.
+  Release and On-Prem builds use the relative /api endpoint with the proxy
+  configuration. Branch builds retain their configured modes. The workflow
+  passes individual arguments by name and compares the candidate's actual
+  Nginx configuration with the checked-in source before assigning tags.
+- Backup takes the four PostgreSQL 16 clients from the official Trixie image
+  and installs their runtime libraries and locking tools on Trixie slim.
+  Changing distributions requires testing both dumps and real restores.
+
+### Decision record for 2026-12-18
+
+Local Trivy 0.70.0 results per architecture with one frozen vulnerability DB.
+Both architectures had the same counts for the release and selected builds.
+
+| Runtime | 1.27.2 | Selected | HIGH before / after | CRITICAL before / after |
+| --- | ---: | ---: | ---: | ---: |
+| Backend | 213 | 213 | 9 / 9 | 1 / 1 |
+| Frontend | 393 | 214 | 64 / 50 | 1 / 0 |
+| Backup | 253 | 253 | 52 / 52 | 0 / 0 |
+| Total | 859 | 680 | 125 / 111 | 2 / 1 |
+
+The number of distinct vulnerability identifiers fell from 243 to 173.
+No finding in the selected images had a fixed version in that snapshot.
+Recheck when updated packages appear. The remaining CRITICAL zlib1g finding
+is [CVE-2023-45853](https://security-tracker.debian.org/tracker/CVE-2023-45853).
+Debian records that Bookworm's zlib does not build the affected MiniZip code.
+The separate MiniZip library was absent from the backend. Keep the report visible.
+
+The Trixie backend trial raised HIGH findings to 48. A Bookworm backup required
+extra dependencies and raised the total for that image to 355. Alpine returned
+zero on AMD64 but 39 findings on ARM64, including 12 fixable HIGH findings for
+BusyBox packages. The tested ARM64 repositories still served older versions.
+Reconsider Alpine when both architectures pass with supported packages and
+the installation, image processing, proxy and restore tests pass. Compare
+[vendor coverage](https://trivy.dev/docs/latest/coverage/os/alpine/) before
+drawing conclusions from differences in counts across distributions.
+
+Local AMD64 smoke measurements used the 1.27.2 On-Prem frontend as reference.
+The backend image size reported by Docker fell from 187.7 to 132.8 MB.
+Median /api/health latency over 50 warm requests was 2.91 vs 2.88 ms.
+Backend memory after the requests was 82.0 vs 82.2 MiB. These are single-run
+observations on Docker Desktop. They do not establish a performance improvement.
 
 ## Validation
 
 ```sh
-node --test scripts/container-security.test.mjs
+node --test scripts/container-security.test.mjs scripts/check-runtime-security.test.cjs scripts/security-tooling.test.mjs
 bash scripts/test-backup-image.sh stato-backup:security-scan
 ```
 

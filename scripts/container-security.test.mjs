@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { test } from 'node:test';
+import { parse } from 'yaml';
 
 const bash = process.platform === 'win32' && existsSync('C:/Program Files/Git/bin/bash.exe')
   ? 'C:/Program Files/Git/bin/bash.exe' : 'bash';
@@ -98,4 +99,46 @@ test('backup uses the same Debian release for PostgreSQL clients and runner', ()
   const runner = /^FROM debian:([a-z]+)-slim AS runner\s*$/m.exec(dockerfile);
   assert.ok(client && runner, 'both backup stages must pin their Debian release');
   assert.equal(client[1], runner[1]);
+});
+
+test('empty or malformed platform lists cannot skip a scan', () => {
+  for (const list of [',', 'linux/amd64,', 'linux/amd64\nlinux/arm64', 'linux/unknown']) {
+    const result = run('scripts/check-container-security.sh', ['example/backend@' + digest, list]);
+    assert.notEqual(result.status, 0, JSON.stringify(list));
+    assert.deepEqual(result.lines, []);
+  }
+});
+
+test('frontend arguments survive a CRLF in the API URL and cannot inject extra options', () => {
+  const action = parse(readFileSync(new URL('../.github/actions/publish-scanned-image/action.yml', import.meta.url), 'utf8'));
+  const prepare = action.runs.steps.find(step => step.id === 'frontend');
+  const build = action.runs.steps.find(step => step.id === 'build');
+  function execute(base, mode) {
+    const dir = mkdtempSync(join(tmpdir(), 'stato-frontend-test-'));
+    const output = join(dir, 'output');
+    try {
+      const result = spawnSync(bash, ['-c', prepare.run], {
+        encoding: 'utf8',
+        env: { ...process.env, GITHUB_OUTPUT: output.replaceAll('\\', '/'), API_BASE: base, MODE: mode },
+      });
+      assert.ifError(result.error);
+      return { ...result, output: existsSync(output) ? readFileSync(output, 'utf8') : '' };
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  }
+  assert.equal(build.with['build-args'], '${{ steps.frontend.outputs.args }}');
+  for (const mode of ['direct', 'direct-dev', 'proxy']) {
+    const result = execute('https://example.org/api\r\n', mode);
+    assert.equal(result.status, 0, result.stderr);
+    const [url, config, start, ...args] = result.output.trim().split(/\r?\n/);
+    assert.equal(url, 'api=https://example.org/api');
+    assert.equal(config, 'config=frontend/nginx.' + mode.replace('-', '.') + '.conf');
+    assert.equal(start, 'args<<EOF');
+    assert.equal(args.pop(), 'EOF');
+    assert.deepEqual(args, ['VITE_API_BASE_URL', 'VITE_ENABLE_DEV_TOOLS', 'VITE_DEMO_MODE', 'VITE_COMMIT_SHA', 'NGINX_MODE']);
+    assert.deepEqual(Object.keys(build.env), args);
+  }
+  assert.notEqual(execute('/api\nNGINX_MODE=direct', 'proxy').status, 0);
+  assert.notEqual(execute('/api', 'unknown').status, 0);
 });

@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next';
 import { useEffect, useMemo, useState, useRef, useLayoutEffect } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
@@ -666,6 +667,7 @@ export default function Calendar() {
     queryFn: () => getClosureDays(effectiveOrgId!, { from: range.from, to: range.to }),
     enabled: !!effectiveOrgId,
   });
+  const { t: activitiesText } = useTranslation('activities');
   const activitiesQ = useActivities({ from: range.from, to: range.to });
   const activities = activitiesQ.data;
   const latestActivityButton = (
@@ -1354,6 +1356,14 @@ export default function Calendar() {
 
   return (
     <div className="pb-20 md:pb-0">
+      {activitiesQ.isError && (
+        <div role="alert" className="mb-4 flex items-center justify-between gap-3 text-sm">
+          {activitiesText('table.loadError')}
+          <Button size="sm" disabled={activitiesQ.isFetching} onClick={() => void activitiesQ.refetch()}>
+            {activitiesText('actions.retry')}
+          </Button>
+        </div>
+      )}
       {/* Mobile: stacked layout; Desktop: row layout */}
       <div className="flex flex-col gap-2 mb-4 md:flex-row md:items-center md:justify-between">
         <div className="flex items-center justify-between md:block">

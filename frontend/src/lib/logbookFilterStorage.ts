@@ -1,3 +1,4 @@
+import { filterStorageKey } from './filterStorageKey';
 import type { LogbookFilters } from './logbook';
 
 export type LogbookAdvancedFilters = Pick<
@@ -18,7 +19,7 @@ const empty: StoredLogbookFilters = { search: '', advanced: {}, tableView: false
 export function loadLogbookFilters(): StoredLogbookFilters {
   try {
     const parsed = JSON.parse(
-      window.localStorage.getItem(STORAGE_KEY) || 'null',
+      window.localStorage.getItem(filterStorageKey(STORAGE_KEY)) || 'null',
     ) as Partial<StoredLogbookFilters> | null;
     if (!parsed || typeof parsed !== 'object') return empty;
     return {
@@ -33,7 +34,7 @@ export function loadLogbookFilters(): StoredLogbookFilters {
 
 export function saveLogbookFilters(value: StoredLogbookFilters) {
   try {
-    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(value));
+    window.localStorage.setItem(filterStorageKey(STORAGE_KEY), JSON.stringify(value));
   } catch {
     // Filtering must continue to work when browser storage is unavailable.
   }

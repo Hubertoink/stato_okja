@@ -48,6 +48,7 @@ import {
 } from '@/lib/activityExecutionStatus';
 import DemoHoverHint from '@/demo/DemoHoverHint';
 import {
+  activityListParams,
   clearActivitiesFilters,
   loadActivitiesFilters,
   saveActivitiesFilters,
@@ -168,30 +169,7 @@ export default function Activities() {
     saveActivitiesFilters({ advanced, order, search: searchTerm });
   }, [advanced, order, searchTerm]);
   const features = useVisitorFeatures(!!effectiveAdvanced.visitorFeatureIds?.length);
-  const filters = {
-    search: searchTerm.trim() || undefined,
-    from: effectiveAdvanced.from,
-    to: effectiveAdvanced.to,
-    weekdays: effectiveAdvanced.weekdays,
-    types: effectiveAdvanced.types,
-    locationIds: effectiveAdvanced.locationIds,
-    projectIds: effectiveAdvanced.projectIds,
-    categoryIds: effectiveAdvanced.categoryIds,
-    uncategorized: effectiveAdvanced.uncategorized,
-    tagIds: effectiveAdvanced.tagIds,
-    staffIds: effectiveAdvanced.staffIds,
-    contributorIds: effectiveAdvanced.contributorIds,
-    hasContributions: effectiveAdvanced.hasContributions,
-    cohortIds: effectiveAdvanced.cohortIds,
-    visitorFeatureIds: effectiveAdvanced.visitorFeatureIds,
-    executionStatuses: effectiveAdvanced.executionStatuses,
-    hasNotes: effectiveAdvanced.hasNotes,
-    participantsMin: effectiveAdvanced.participantsMin,
-    participantsMax: effectiveAdvanced.participantsMax,
-    durationMin: effectiveAdvanced.durationMin,
-    durationMax: effectiveAdvanced.durationMax,
-    order,
-  } as ActivitiesFilter;
+  const filters = activityListParams({ advanced: effectiveAdvanced, order, search: searchTerm });
 
   const previousPageFilters = useRef({ searchTerm, temporaryDateFilter });
   useEffect(() => {
@@ -252,7 +230,15 @@ export default function Activities() {
     staleTimeMs: publicConfig?.liveRefreshIntervalMs ?? 0,
   });
   const activitiesPending = activitiesLoading || activitiesPlaceholder;
-  // no quick location filter
+  const [showRefresh, setShowRefresh] = useState(false);
+  useEffect(() => {
+    if (!activitiesFetching || activitiesPending) {
+      setShowRefresh(false);
+      return;
+    }
+    const timer = window.setTimeout(() => setShowRefresh(true), 350);
+    return () => window.clearTimeout(timer);
+  }, [activitiesFetching, activitiesPending]);
   const activities = useMemo(() => paged?.data || [], [paged]);
   const activityDays = useMemo(() => {
     const groups: { date: string; items: typeof activities }[] = [];
@@ -264,13 +250,16 @@ export default function Activities() {
     }
     return groups;
   }, [activities]);
-  useRestoreActivityListPosition(returnPosition, !!paged && !activitiesLoading && !activitiesFetching);
+  useRestoreActivityListPosition(returnPosition, !!paged && !activitiesPending);
   const openMobileActivity = (activityId: string) => {
     saveActivityListPosition(listKey, page);
     navigate(`/activities/${activityId}`, { state: { from: `${location.pathname}${location.search}`, activityListKey: listKey } });
   };
   const total = paged?.total || 0;
   const pageCount = Math.max(Math.ceil(total / pageSize), 1);
+  useEffect(() => {
+    if (paged && !activitiesPending && page > pageCount) setPage(pageCount);
+  }, [paged, activitiesPending, page, pageCount]);
   const [editId, setEditId] = useState<string | null>(null);
   const { data: editing } = useActivity(editId || undefined);
   const openEditActivity = (activityId: string) => {
@@ -879,6 +868,7 @@ export default function Activities() {
             <Badge variant="count">
               {activitiesPending ? t('filters.resultsLoading') : t('filters.results', { count: exportCountLabel })}
             </Badge>
+            {showRefresh && <span role="status" className="self-center text-gray-500">{t('filters.refreshing')}</span>}
           {searchTerm.trim() ? (
             <span className="inline-flex min-w-0 max-w-[calc(100vw-6.5rem)] items-center gap-1 rounded-full bg-azure-web px-2 py-1 text-viridian md:max-w-[34rem]">
               <span className="min-w-0 truncate" title={t('search.label', { value: searchTerm.trim() })}>{t('search.label', { value: searchTerm.trim() })}</span>

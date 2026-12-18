@@ -29,9 +29,15 @@ describe('ActivitiesService audit diff', () => {
       andWhere: jest.fn().mockReturnThis(),
       orderBy: jest.fn().mockReturnThis(),
       addOrderBy: jest.fn().mockReturnThis(),
-      take: jest.fn().mockReturnThis(),
-      skip: jest.fn().mockReturnThis(),
-      getManyAndCount: jest.fn().mockResolvedValue([[], 0]),
+      clone: jest.fn().mockReturnThis(),
+      select: jest.fn().mockReturnThis(),
+      addSelect: jest.fn().mockReturnThis(),
+      limit: jest.fn().mockReturnThis(),
+      offset: jest.fn().mockReturnThis(),
+      getRawMany: jest.fn().mockResolvedValue([{ id: 'one' }]),
+      getCount: jest.fn().mockResolvedValue(1),
+      andWhereInIds: jest.fn().mockReturnThis(),
+      getMany: jest.fn().mockResolvedValue([{ id: 'one' }]),
     };
     const activityRepository = {
       createQueryBuilder: jest.fn().mockReturnValue(queryBuilder),
@@ -53,7 +59,9 @@ describe('ActivitiesService audit diff', () => {
       expect(queryBuilder.andWhere).toHaveBeenCalledWith('filteredStaff.id IN (:...staffIds)', { staffIds });
     }
     expect(queryBuilder.andWhere).not.toHaveBeenCalledWith('staff.id IN (:...staffIds)', expect.anything());
-    expect(queryBuilder.getManyAndCount).toHaveBeenCalled();
+    expect(queryBuilder.andWhereInIds).toHaveBeenCalledWith(['one']);
+    expect(queryBuilder.getCount).toHaveBeenCalled();
+    expect(queryBuilder.getMany).toHaveBeenCalled();
   });
 
   it('logs a curated diff for activity updates', async () => {

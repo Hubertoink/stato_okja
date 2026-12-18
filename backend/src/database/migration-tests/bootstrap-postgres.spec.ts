@@ -183,6 +183,36 @@ describePostgres('PostgreSQL-First-Run und Migrationen', () => {
     }
   }, 60_000);
 
+  it('pages distinct activities before loading complete relations for the selected organization', async () => {
+    const db = await openRuntimeDataSource();
+    try {
+      const [own, other] = await db.getRepository(Organization).save([{ name: 'Page A' }, { name: 'Page B' }]);
+      const staff = await db.getRepository(Staff).save(['A', 'B'].map(name => ({ name, orgId: own.id })));
+      const tags = await db.getRepository(Tag).save(['A', 'B'].map(name => ({ name, orgId: own.id })));
+      const activities = db.getRepository(Activity);
+      const rows = await activities.save([own, own, own, other].map(org => activities.create({
+        orgId: org.id, date: new Date(2026, 2, 1), type: ActivityType.EVENT, title: 'Same day',
+        ...(org === own ? { tags, staff } : {}),
+      })));
+      const list = new ActivityListQuery(activities, { getClosedDatesForOrganizations: async () => [] });
+      const filters = {
+        orgId: own.id, search: 'same', limit: 2, staffIds: staff.map(s => s.id), tagIds: [tags[0].id],
+      };
+      const first = await list.findPaged({ ...filters, page: 1 });
+      const second = await list.findPaged({ ...filters, page: 2 });
+      expect([first.total, second.total, first.data.length, second.data.length]).toEqual([3, 3, 2, 1]);
+      const all = [...first.data, ...second.data];
+      expect(all.map(row => row.id)).toEqual(rows.slice(0, 3).map(row => row.id).sort());
+      for (const row of all) {
+        expect(row.staff).toHaveLength(2);
+        expect(row.tags).toHaveLength(2);
+      }
+      expect(await list.findPaged({ orgId: own.id, limit: 2, page: 3 })).toMatchObject({ data: [], total: 3 });
+    } finally {
+      await db.destroy();
+    }
+  }, 60_000);
+
   it('filtert erhobene Merkmale vor der Seiteneinteilung und summiert Tageswerte je Organisation', async () => {
     const db = await openRuntimeDataSource();
     try {

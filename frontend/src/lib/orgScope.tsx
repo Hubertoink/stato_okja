@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
+import { activateOrgFilters } from './orgFilters';
 import { api } from './api';
 import { useAuth } from './auth';
 import { getStoredAuthToken } from './authStorage';
@@ -16,19 +17,7 @@ interface OrgScopeState {
 const OrgScopeCtx = createContext<OrgScopeState | undefined>(undefined);
 
 const LEGACY_KEY = 'x_org_scope';
-const ORG_NAME_CACHE_KEY = 'org_name_cache';
 const storageKeyFor = (userId?: string | null) => userId ? `x_org_scope:${userId}` : LEGACY_KEY;
-
-function removeCachedOrgName(orgId: string) {
-  try {
-    const cached = JSON.parse(localStorage.getItem(ORG_NAME_CACHE_KEY) || '{}') as Record<string, string>;
-    if (!(orgId in cached)) return;
-    delete cached[orgId];
-    localStorage.setItem(ORG_NAME_CACHE_KEY, JSON.stringify(cached));
-  } catch {
-    /* ignore unavailable or malformed storage */
-  }
-}
 
 function applyOrgScopeHeader(nextScope: OrgScopeValue) {
   if (typeof nextScope === 'undefined') {
@@ -95,9 +84,32 @@ export function OrgScopeProvider({ children }: { children: React.ReactNode }) {
   const [initializedUserId, setInitializedUserId] = useState<string | null>(null);
   const [switching, setSwitching] = useState(false);
   const qc = useQueryClient();
-  const scopeChangeSourceRef = useRef<'init' | 'user'>('init');
+  const current = useRef<{ userId: string; scope: OrgScopeValue } | null>(null);
   const switchRunIdRef = useRef(0);
   const previousUserRef = useRef<{ id: string; orgId: string | null; role: string } | null>(null);
+
+  const activate = useCallback((userId: string, next: OrgScopeValue) => {
+    const previous = current.current;
+    if (previous?.userId === userId && previous.scope === next) return;
+    const changing = !!previous && previous.userId === userId;
+    if (changing) {
+      const oldKey = orgKey(previous.scope);
+      const nextKey = orgKey(next);
+      void qc.cancelQueries({ predicate: q => q.queryKey[1] === oldKey });
+      // Let the new outlet fetch only the queries it actually uses.
+      void qc.invalidateQueries({ predicate: q => q.queryKey[1] === nextKey, refetchType: 'none' });
+      setSwitching(true);
+      const run = ++switchRunIdRef.current;
+      requestAnimationFrame(() => {
+        if (switchRunIdRef.current === run) setSwitching(false);
+      });
+    }
+    activateOrgFilters(userId, orgKey(next), changing);
+    current.current = { userId, scope: next };
+    applyOrgScopeHeader(next);
+    setScopeState(next);
+    setInitializedUserId(userId);
+  }, [qc]);
 
   // Load persisted scope on mount and whenever user changes
   useEffect(() => {
@@ -105,7 +117,8 @@ export function OrgScopeProvider({ children }: { children: React.ReactNode }) {
     // Do NOT clear scope in that case; otherwise early queries (e.g. Calendar) will run as GLOBAL.
     if (!user) {
       if (loading) return;
-      scopeChangeSourceRef.current = 'init';
+      current.current = null;
+      setSwitching(false);
       applyOrgScopeHeader(undefined);
       setInitializedUserId(null);
       setScopeState(undefined);
@@ -114,13 +127,6 @@ export function OrgScopeProvider({ children }: { children: React.ReactNode }) {
       return;
     }
 
-    // Do not overwrite an explicit scope switch. `setScope` also updates the
-    // session user (active role/org), which reruns this effect before the
-    // scope effect can start its refresh. Resetting the marker here stranded
-    // the transition overlay in its loading state.
-    if (scopeChangeSourceRef.current !== 'user') {
-      scopeChangeSourceRef.current = 'init';
-    }
     const previousUser = previousUserRef.current;
     const key = storageKeyFor(user.id);
     // Migrate legacy key -> user-specific key if needed
@@ -140,13 +146,14 @@ export function OrgScopeProvider({ children }: { children: React.ReactNode }) {
       if (raw === null) parsed = undefined; else if (raw === 'null') parsed = null; else parsed = raw;
     } catch { parsed = undefined; }
 
+    // A profile refresh in one tab must not pick up a second tab's selection.
+    if (current.current?.userId === user.id) parsed = current.current.scope;
+
     if (user.role === 'superadmin') {
       // Superadmin: do NOT allow implicit "global" scope.
       // If nothing is stored, default to null (superadmin area without tenant data).
       const next = (typeof parsed === 'undefined') ? null : parsed;
-      applyOrgScopeHeader(next);
-      setScopeState(next);
-      setInitializedUserId(user.id);
+      activate(user.id, next);
       try { localStorage.setItem(key, next === null ? 'null' : String(next)); } catch { /* ignore */ }
       previousUserRef.current = { id: user.id, orgId: user.orgId ?? null, role: user.role };
       return;
@@ -168,50 +175,23 @@ export function OrgScopeProvider({ children }: { children: React.ReactNode }) {
       ? requestedScope
       : ownScope;
     const selectedMembership = memberships.find(membership => membership.orgId === selectedScope);
-    applyOrgScopeHeader(selectedScope);
-    setScopeState(selectedScope);
-    setInitializedUserId(user.id);
+    activate(user.id, selectedScope);
     previousUserRef.current = { id: user.id, orgId: selectedScope, role: selectedMembership?.role ?? user.role };
     if (selectedMembership && (user.orgId !== selectedScope || user.role !== selectedMembership.role)) {
       updateSessionUser({ ...user, orgId: selectedScope, orgName: selectedMembership.orgName, role: selectedMembership.role });
     }
 
-    if (requestedScope && selectedScope !== requestedScope) removeCachedOrgName(requestedScope);
     try { localStorage.setItem(key, selectedScope === null ? 'null' : selectedScope); } catch { /* ignore */ }
-  }, [user?.id, user?.role, user?.orgId, user?.memberships, loading]);
+  }, [user?.id, user?.role, user?.orgId, user?.memberships, loading, activate]);
 
   // Apply the org scope header before regular query effects run.
   useLayoutEffect(() => {
     applyOrgScopeHeader(scope);
   }, [scope]);
 
-  useEffect(() => {
-    // Only reinitialize data when the user explicitly changes the org scope.
-    // On initial load we must NOT clear/remove queries, otherwise PostLoginPrefetch can hang.
-    if (scopeChangeSourceRef.current !== 'user') return;
-    scopeChangeSourceRef.current = 'init';
-
-    const runId = ++switchRunIdRef.current;
-    setSwitching(true);
-    // Queries use the scope as part of their key, so changing the scope starts
-    // fresh requests. Refreshing background queries must not keep the whole UI
-    // blocked: an unrelated request can retry indefinitely. Fire it in the
-    // background and end the transition after React applied the new scope.
-    void qc.invalidateQueries({ predicate: () => true, refetchType: 'active' });
-    requestAnimationFrame(() => {
-      if (switchRunIdRef.current === runId) setSwitching(false);
-    });
-  }, [scope, qc]);
-
   const setScope = useCallback((v: OrgScopeValue) => {
-    // Prevent switching to the same scope (causes infinite loading)
-    if (v === scope) return;
-
-    scopeChangeSourceRef.current = 'user';
-    // Make UI react immediately on confirm (e.g. show initializer overlay).
-    setSwitching(true);
-    applyOrgScopeHeader(v);
-    setScopeState(v);
+    if (!user || v === current.current?.scope) return;
+    activate(user.id, v);
     if (user && typeof v === 'string' && user.role !== 'superadmin') {
       const membership = user.memberships?.find((item) => item.orgId === v);
       if (membership) {
@@ -229,7 +209,7 @@ export function OrgScopeProvider({ children }: { children: React.ReactNode }) {
       else if (v === null) localStorage.setItem(key, 'null');
       else localStorage.setItem(key, v);
     } catch { /* ignore */ }
-  }, [user, scope, updateSessionUser]);
+  }, [user, activate, updateSessionUser]);
 
   const value = useMemo<OrgScopeState>(() => ({
     scope,
@@ -253,7 +233,10 @@ export function useOrgScope() {
  * This ensures each org scope has its own cache entries.
  */
 export function useOrgScopeKey(): string {
-  const { scope } = useOrgScope();
+  return orgKey(useOrgScope().scope);
+}
+
+function orgKey(scope: OrgScopeValue) {
   return typeof scope === 'undefined' ? '__GLOBAL__' : scope === null ? '__NULL__' : scope;
 }
 

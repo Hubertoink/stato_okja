@@ -9,6 +9,24 @@ und dieses Projekt hält sich an [Semantic Versioning](https://semver.org/lang/d
 
 ## [Unreleased]
 
+## [1.27.2] - 2026-12-18
+
+### Aktivitäten und Organisationswechsel
+
+- Nach dem Speichern zeigt StatO bestätigte Änderungen direkt in der passenden Aktivitätenliste und im Kalender an. Die Daten werden im Hintergrund abgeglichen. Große Listen laden schneller.
+- Beim Organisationswechsel werden Suche und Filter für Aktivitäten, Angebote und Projekte, Logbuch und Statistik zurückgesetzt. Der Kalender springt auf das aktuelle Datum. Innerhalb derselben Organisation bleiben Filter und Listenposition beim Bearbeiten erhalten.
+- Eine verspätete Profilantwort kann die zuvor ausgewählte Organisation und Rolle nicht mehr wiederherstellen. Der Wechsel wartet nicht mehr auf die Dashboard-Statistik.
+
+### Besuchermerkmale
+
+- Die Statistik zeigt Kennzahlen, Verteilung und Zeitverlauf in eigenen Kacheln. Der Verlauf lässt sich nach Tag, Woche oder Monat anzeigen. Die Diagramme können als PNG heruntergeladen werden.
+- Die gefilterte Aktivitätenliste ersetzt die Monatswerttabelle. Auch auf der Aktivitätenseite lassen sich Besuchermerkmale auswählen. Eine ausdrücklich erfasste Null zählt als Erhebung.
+
+### Hinweise zum Update
+
+- Vor dem Update Datenbank und Uploads sichern. Für das Update von 1.27.1 auf 1.27.2 ist keine neue Datenbankmigration erforderlich.
+- Bisher gemeinsam gespeicherte Filter für Aktivitäten, Projekte und Logbuch müssen einmal neu gesetzt werden. Die neuen Funktionen stehen auch über die Windows-App zur Verfügung, sobald der verbundene Server aktualisiert ist.
+
 ## [1.27.1] - 2026-12-18
 
 ### Neu

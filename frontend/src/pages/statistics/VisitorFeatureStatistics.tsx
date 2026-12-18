@@ -1,4 +1,4 @@
-import { forwardRef, useEffect, useImperativeHandle, useState } from 'react';
+import { forwardRef, useImperativeHandle, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
 import { FileDown } from 'lucide-react';
@@ -6,7 +6,9 @@ import { api } from '@/lib/api';
 import { useOrgScopedQueryState } from '@/lib/orgScope';
 import { featureLabels, useVisitorFeatures } from '@/lib/visitorFeatures';
 import { Button } from '@/components/ui/Button';
-import { FieldError, FieldLabel, Select } from '@/components/ui/Field';
+import Modal from '@/components/Modal';
+import { StatisticsFilterChips } from './StatisticsFilterChips';
+import { FieldError } from '@/components/ui/Field';
 import type { StatisticsOverviewParams } from './types';
 import {
   exportFeatureMatrix,
@@ -16,29 +18,59 @@ import {
   type FeatureRows,
 } from './export/visitorFeatureExport';
 
-const palette = ['#40826d', '#5270c4', '#b86b25', '#9865b6', '#198292', '#bd526e'];
+const palette = ['var(--viridian)', '#5270c4', '#b86b25', '#9865b6', '#198292', '#bd526e'];
 const number = (value: number) => value.toLocaleString('de-DE');
 export type VisitorFeatureHandle = { export: () => void };
 
-export const VisitorFeatureStatistics = forwardRef<
-  VisitorFeatureHandle,
-  { params: StatisticsOverviewParams; onFeatureChange?: (id: string) => void }
->(function VisitorFeatureStatistics({ params, onFeatureChange }, ref) {
-  const { scopeKey, ready } = useOrgScopedQueryState();
-  const definitions = useVisitorFeatures();
-  const [selectedId, setSelectedId] = useState('');
-  const [answer, setAnswer] = useState('');
-  const [error, setError] = useState('');
-  const [saving, setSaving] = useState(false);
-  const options = definitions.data || [];
+export function useVisitorFeatureFilter(enabled: boolean, scopeKey: string) {
+  const definitions = useVisitorFeatures(enabled);
+  const [selected, setSelected] = useState<{ scopeKey: string; id: string; answer: string }>();
+  const options = definitions.data ?? [];
+  const current = selected?.scopeKey === scopeKey ? selected : undefined;
   const feature =
-    options.find((item) => item.id === selectedId) ??
+    options.find((item) => item.id === current?.id) ??
     options.find((item) => item.active) ??
     options[0];
-  useEffect(() => {
-    onFeatureChange?.(feature?.id ?? '');
-  }, [feature?.id, onFeatureChange]);
-  const filter = feature?.id === selectedId ? answer : '';
+  const filter = current && feature?.id === current.id ? current.answer : '';
+  const chips = feature && (
+    <>
+      <StatisticsFilterChips
+        label="Besuchermerkmale"
+        options={options.map((item) => [
+          item.id,
+          item.name +
+            (item.isInherited && item.sourceOrgName ? ' · ' + item.sourceOrgName : '') +
+            (item.active ? '' : ' (archiviert)'),
+        ])}
+        selectedId={feature.id}
+        onChange={(id) => {
+          if (id !== feature.id) setSelected({ scopeKey, id, answer: '' });
+        }}
+      />
+      {feature.kind !== 'count' && (
+        <StatisticsFilterChips
+          key={feature.id}
+          label="Antworten"
+          allLabel="Alle Antworten"
+          options={featureLabels(feature).map((label, index) => [String(index), label])}
+          selectedId={filter}
+          onChange={(answer) => setSelected({ scopeKey, id: feature.id, answer })}
+        />
+      )}
+    </>
+  );
+  return { feature, filter, definitions, chips };
+}
+
+export const VisitorFeatureStatistics = forwardRef<
+  VisitorFeatureHandle,
+  { params: StatisticsOverviewParams; selection: ReturnType<typeof useVisitorFeatureFilter> }
+>(function VisitorFeatureStatistics({ params, selection }, ref) {
+  const { scopeKey, ready } = useOrgScopedQueryState();
+  const { definitions, feature, filter } = selection;
+  const [error, setError] = useState('');
+  const [saving, setSaving] = useState(false);
+  const [exportOpen, setExportOpen] = useState(false);
   const queryParams = {
     featureId: feature?.id,
     from: params.from,
@@ -67,13 +99,19 @@ export const VisitorFeatureStatistics = forwardRef<
     setError('');
     try {
       await exportFeatureMatrix(featureExportMatrix(feature, rows, params.from, params.to), format);
+      setExportOpen(false);
     } catch {
       setError('Export fehlgeschlagen. Bitte erneut versuchen.');
     } finally {
       setSaving(false);
     }
   }
-  useImperativeHandle(ref, () => ({ export: () => void download('xlsx') }));
+  useImperativeHandle(ref, () => ({
+    export: () => {
+      setError('');
+      setExportOpen(true);
+    },
+  }));
   if (definitions.isPending) return <p role="status">Besuchermerkmale werden geladen …</p>;
   if (definitions.isError)
     return (
@@ -99,8 +137,21 @@ export const VisitorFeatureStatistics = forwardRef<
     );
   return (
     <section className="modern-card space-y-5 p-4 md:p-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h3 className="text-xl font-semibold text-viridian">Besuchermerkmale</h3>
+      <h3 className="text-xl font-semibold text-viridian break-words">{feature.name}</h3>
+      <Modal
+        open={exportOpen}
+        title="Besuchermerkmale exportieren"
+        maxWidth="sm"
+        onClose={() => setExportOpen(false)}
+      >
+        <p className="mb-4 break-words">
+          {feature.name}
+          {filter && ' · ' + featureLabels(feature)[Number(filter)]}
+        </p>
+        {stats.isPending && <p role="status">Auswertung wird geladen …</p>}
+        {stats.isError && <FieldError>Auswertung konnte nicht geladen werden.</FieldError>}
+        {total && !total.activities && <p>Keine passenden Aktivitäten für diese Auswahl.</p>}
+        {error && <FieldError>{error}</FieldError>}
         <div className="flex gap-2">
           {(['csv', 'xlsx'] as const).map((format) => (
             <Button
@@ -115,53 +166,12 @@ export const VisitorFeatureStatistics = forwardRef<
             </Button>
           ))}
         </div>
-      </div>
-      <div className="flex flex-wrap gap-3">
-        <FieldLabel className="min-w-0 flex-1">
-          Merkmal
-          <Select
-            value={feature.id}
-            onChange={(event) => {
-              setSelectedId(event.target.value);
-              setAnswer('');
-              setError('');
-            }}
-          >
-            {options.map((item) => (
-              <option key={item.id} value={item.id}>
-                {item.name}
-                {item.isInherited ? ' · ' + item.sourceOrgName : ''}
-                {item.active ? '' : ' (archiviert)'}
-              </option>
-            ))}
-          </Select>
-        </FieldLabel>
-        {feature.kind !== 'count' && (
-          <FieldLabel className="min-w-36 flex-1">
-            Antwort
-            <Select
-              value={filter}
-              onChange={(event) => {
-                setSelectedId(feature.id);
-                setAnswer(event.target.value);
-              }}
-            >
-              <option value="">Alle Antworten</option>
-              {featureLabels(feature).map((label, i) => (
-                <option key={i} value={i}>
-                  {label}
-                </option>
-              ))}
-            </Select>
-          </FieldLabel>
-        )}
-      </div>
+      </Modal>
       <p className="text-sm text-[var(--text-secondary)]">
         Nur durchgeführte Aktivitäten im gewählten Zeitraum. Anteile beziehen sich auf Teilnahmen
         bei Aktivitäten, für die das Merkmal erhoben wurde. Prüfe vor dem Teilen, ob kleine Gruppen
         erkennbar sind.
       </p>
-      {error && <FieldError>{error}</FieldError>}
       {stats.isPending && <p role="status">Auswertung wird geladen …</p>}
       {stats.isError && (
         <FieldError>
@@ -202,6 +212,62 @@ export const VisitorFeatureStatistics = forwardRef<
   );
 });
 
+function FeatureDistribution({ total }: { total: FeatureRows[number] }) {
+  const { items, recorded } = total;
+  if (!recorded) return <p>Keine erfassten Teilnahmen im gewählten Zeitraum.</p>;
+  const single = items.length === 1;
+  const segments = items.map((item) => ({ ...item, color: palette[item.index % palette.length] }));
+  if (single) {
+    const rest = recorded - items[0].value;
+    segments.push({
+      index: -1,
+      label: 'Übrige erfasste Teilnahmen',
+      value: rest,
+      percent: Math.round((rest * 1000) / recorded) / 10,
+      color: 'var(--surface-3)',
+    });
+  }
+  let end = 0;
+  const stops = segments.map(({ value, color }) => {
+    const start = end;
+    end += (value * 100) / recorded;
+    return color + ' ' + start + '% ' + end + '%';
+  });
+  return (
+    <div className="flex flex-col items-center gap-6 sm:flex-row sm:gap-10">
+      <div
+        aria-hidden="true"
+        className="grid h-40 w-40 shrink-0 place-items-center rounded-full"
+        style={{ background: 'conic-gradient(' + stops.join(', ') + ')' }}
+      >
+        <div className="grid h-28 w-28 place-content-center rounded-full bg-[var(--surface-1)] text-center">
+          <strong className="text-xl tabular-nums">
+            {single ? number(items[0].percent!) + ' %' : number(recorded)}
+          </strong>
+          <span className="text-xs text-[var(--text-secondary)]">
+            {single ? number(items[0].value) + ' von ' + number(recorded) : 'erfasst'}
+          </span>
+        </div>
+      </div>
+      <ul aria-label="Anteile an erfassten Teilnahmen" className="w-full max-w-lg space-y-3">
+        {segments.map((item) => (
+          <li key={item.index} className="flex items-center gap-2 text-sm">
+            <span
+              aria-hidden="true"
+              className="h-3 w-3 shrink-0 rounded-full"
+              style={{ backgroundColor: item.color }}
+            />
+            <span className="min-w-0 flex-1 break-words">{item.label}</span>
+            <strong className="whitespace-nowrap tabular-nums">
+              {number(item.value)} · {number(item.percent!)} %
+            </strong>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
 function FeatureCharts({ rows }: { rows: FeatureRows }) {
   const [total, ...months] = rows;
   const max = Math.max(
@@ -211,27 +277,31 @@ function FeatureCharts({ rows }: { rows: FeatureRows }) {
   return (
     <>
       <h4 className="font-semibold">Verteilung im Zeitraum</h4>
-      <div className="space-y-4">
-        {total.items.map((item) => (
-          <div key={item.index}>
-            <div className="mb-1 flex justify-between gap-3 text-sm">
-              <span className="break-words">{item.label}</span>
-              <strong className="whitespace-nowrap tabular-nums">
-                {number(item.value)} · {item.percent === null ? '–' : number(item.percent) + ' %'}
-              </strong>
+      {total.items.length <= palette.length ? (
+        <FeatureDistribution total={total} />
+      ) : (
+        <div className="space-y-4">
+          {total.items.map((item) => (
+            <div key={item.index}>
+              <div className="mb-1 flex justify-between gap-3 text-sm">
+                <span className="break-words">{item.label}</span>
+                <strong className="whitespace-nowrap tabular-nums">
+                  {number(item.value)} · {item.percent === null ? '–' : number(item.percent) + ' %'}
+                </strong>
+              </div>
+              <div className="h-3 overflow-hidden rounded-full bg-[var(--surface-3)]">
+                <div
+                  className="h-full rounded-full"
+                  style={{
+                    backgroundColor: palette[item.index % palette.length],
+                    width: (item.percent ?? 0) + '%',
+                  }}
+                />
+              </div>
             </div>
-            <div className="h-3 overflow-hidden rounded-full bg-[var(--surface-3)]">
-              <div
-                className="h-full rounded-full"
-                style={{
-                  backgroundColor: palette[item.index % palette.length],
-                  width: (item.percent ?? 0) + '%',
-                }}
-              />
-            </div>
-          </div>
-        ))}
-      </div>
+          ))}
+        </div>
+      )}
       {months.length > 1 && (
         <>
           <h4 className="font-semibold">Teilnahmen nach Monat</h4>

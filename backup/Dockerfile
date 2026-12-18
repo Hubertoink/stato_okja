@@ -1,16 +1,12 @@
-FROM postgres:16-alpine3.25 AS postgres-client
+FROM postgres:16-trixie AS postgres-client
 
-# Backups need PostgreSQL clients, not the database server and its extensions.
-# Keep both stages on the same Alpine release for musl/library compatibility.
-FROM alpine:3.25 AS runner
-
-# Refresh security fixes independently of the upstream PostgreSQL image rebuild.
-RUN apk upgrade --no-cache
-
-RUN apk add --no-cache ca-certificates krb5-libs libldap libedit flock \
-  zstd-libs lz4-libs libssl3 libcrypto3 zlib
-COPY --from=postgres-client /usr/local/bin/pg_dump /usr/local/bin/pg_restore /usr/local/bin/pg_isready /usr/local/bin/psql /usr/local/bin/
-COPY --from=postgres-client /usr/local/lib/libpq.so.5* /usr/local/lib/
+# Ship only the PostgreSQL 16 clients. Match the distribution of their shared libraries.
+FROM debian:trixie-slim AS runner
+RUN apt-get update -o APT::Update::Error-Mode=any \
+  && apt-get upgrade -y --no-install-recommends \
+  && apt-get install -y --no-install-recommends ca-certificates libpq5 libreadline8t64 liblz4-1 libzstd1 zlib1g util-linux \
+  && rm -rf /var/lib/apt/lists/*
+COPY --from=postgres-client /usr/lib/postgresql/16/bin/pg_dump /usr/lib/postgresql/16/bin/pg_restore /usr/lib/postgresql/16/bin/pg_isready /usr/lib/postgresql/16/bin/psql /usr/local/bin/
 
 COPY backup/container-backup.sh /usr/local/bin/stato-container-backup
 COPY backup/scheduler.sh /usr/local/bin/stato-backup-scheduler

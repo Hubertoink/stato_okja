@@ -2,7 +2,13 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { expect, it, vi } from 'vitest';
 import { MemoryRouter } from 'react-router-dom';
-import { VisitorFeatureStatistics } from './VisitorFeatureStatistics';
+import { createRef } from 'react';
+import { Button } from '@/components/ui/Button';
+import {
+  useVisitorFeatureFilter,
+  type VisitorFeatureHandle,
+  VisitorFeatureStatistics,
+} from './VisitorFeatureStatistics';
 import {
   exportFeatureMatrix,
   featureExportMatrix,
@@ -68,6 +74,37 @@ it('uses recorded visits as denominator and distinguishes zero from a missing mo
   expect(featureExportMatrix(count, zeros)[1].slice(-2)).toEqual([0, 0]);
 });
 
+function Report() {
+  const selection = useVisitorFeatureFilter(true, 'org');
+  const ref = createRef<VisitorFeatureHandle>();
+  return (
+    <>
+      <Button onClick={() => ref.current?.export()}>Export</Button>
+      {selection.chips}
+      <VisitorFeatureStatistics ref={ref} params={params} selection={selection} />
+    </>
+  );
+}
+
+const params = {
+  from: '2026-01-01',
+  to: '2026-02-28',
+  weekdays: [1, 3],
+  projectId: 'p',
+  type: 'event',
+  closureState: 'open' as const,
+};
+
+function showReport() {
+  render(
+    <MemoryRouter>
+      <QueryClientProvider client={new QueryClient()}>
+        <Report />
+      </QueryClientProvider>
+    </MemoryRouter>,
+  );
+}
+
 it('passes all activity filters to statistics and exports only the selected response', async () => {
   vi.mocked(api.get).mockImplementation(
     async (path) =>
@@ -75,22 +112,7 @@ it('passes all activity filters to statistics and exports only the selected resp
         data: path === '/taxonomy/visitor-features' ? [feature] : series,
       }) as never,
   );
-  const client = new QueryClient();
-  const params = {
-    from: '2026-01-01',
-    to: '2026-02-28',
-    weekdays: [1, 3],
-    projectId: 'p',
-    type: 'event',
-    closureState: 'open' as const,
-  };
-  render(
-    <MemoryRouter>
-      <QueryClientProvider client={client}>
-        <VisitorFeatureStatistics params={params} />
-      </QueryClientProvider>
-    </MemoryRouter>,
-  );
+  showReport();
   expect(await screen.findByText('8 · 40 %')).toBeVisible();
   expect(api.get).toHaveBeenCalledWith(
     '/stats/visitor-features',
@@ -98,19 +120,82 @@ it('passes all activity filters to statistics and exports only the selected resp
       params: { ...params, weekdays: '1,3', featureId: 'a' },
     }),
   );
-  fireEvent.change(screen.getByRole('combobox', { name: 'Antwort' }), { target: { value: '2' } });
+  expect(screen.queryByRole('combobox')).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: 'Keine Angabe' }));
   expect(screen.queryByText('8 · 40 %')).toBeNull();
   expect(screen.getByText('2 · 10 %')).toBeVisible();
   for (const [label, format] of [
     ['CSV', 'csv'],
     ['Excel', 'xlsx'],
   ]) {
-    const button = screen.getByRole('button', { name: label });
+    expect(screen.queryByRole('button', { name: label })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Export' }));
+    const button = await screen.findByRole('button', { name: label });
     fireEvent.click(button);
-    await waitFor(() => expect(button).toBeEnabled());
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     expect(exportFeatureMatrix).toHaveBeenCalledWith(
       featureExportMatrix(feature, featureSeriesRows(feature, series, '2'), params.from, params.to),
       format,
     );
   }
+});
+
+it('switches feature chips and keeps unrecorded visits out of the ring and filtered export', async () => {
+  const count = {
+    ...feature,
+    id: 'b',
+    name: 'Erstbesuche',
+    kind: 'count' as const,
+    options: ['Anzahl'],
+    isInherited: true,
+    sourceOrgName: 'Verbund',
+  };
+  const counted = { total: { ...total, recorded: 25, counts: [8] }, months: [] };
+  vi.mocked(api.get).mockImplementation(
+    async (path, config) =>
+      ({
+        data:
+          path === '/taxonomy/visitor-features'
+            ? [feature, count]
+            : (config?.params as { featureId?: string })?.featureId === 'b'
+              ? counted
+              : series,
+      }) as never,
+  );
+  showReport();
+  fireEvent.click(await screen.findByRole('button', { name: 'Nein' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Erstbesuche · Verbund' }));
+  expect(await screen.findByText('8 · 32 %')).toBeVisible();
+  expect(screen.getByText('17 · 68 %')).toBeVisible();
+  expect(screen.queryByRole('button', { name: 'Alle Antworten' })).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: 'Export' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Excel' }));
+  await waitFor(() =>
+    expect(exportFeatureMatrix).toHaveBeenLastCalledWith(
+      featureExportMatrix(count, featureSeriesRows(count, counted, ''), params.from, params.to),
+      'xlsx',
+    ),
+  );
+  fireEvent.click(screen.getByRole('button', { name: 'Beispiel' }));
+  expect(screen.getByRole('button', { name: 'Alle Antworten' })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
+});
+
+it('does not draw a percentage for an empty denominator', async () => {
+  vi.mocked(api.get).mockImplementation(
+    async (path) =>
+      ({
+        data:
+          path === '/taxonomy/visitor-features'
+            ? [feature]
+            : { total: { ...total, recorded: 0, counts: [0, 0] }, months: [] },
+      }) as never,
+  );
+  showReport();
+  expect(
+    await screen.findByText('Keine erfassten Teilnahmen im gewählten Zeitraum.'),
+  ).toBeVisible();
+  expect(screen.queryByLabelText('Anteile an erfassten Teilnahmen')).toBeNull();
 });

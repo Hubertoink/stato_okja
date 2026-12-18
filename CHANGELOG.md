@@ -9,11 +9,11 @@ und dieses Projekt hält sich an [Semantic Versioning](https://semver.org/lang/d
 
 ## [Unreleased]
 
-## [1.27.0] - 2026-12-18
+## [1.27.1] - 2026-12-18
 
 ### Neu
 
-- Organisationen können eigene Besuchermerkmale anlegen und über die Vererbungsregeln weitergeben. Die Erfassung erfolgt freiwillig als Summe pro Aktivität, unabhängig von Alter und Geschlecht. Die Statistik bietet passende Diagramme, Filter und Exporte.
+- Organisationen können eigene Besuchermerkmale anlegen und über die Vererbungsregeln weitergeben. Die Erfassung erfolgt freiwillig als Summe pro Aktivität, unabhängig von Alter und Geschlecht. In der Statistik lassen sich Merkmale und Antworten oben auswählen. Ein Ringdiagramm zeigt die Anteile an den erfassten Teilnahmen. Der zentrale Export bietet CSV und Excel für die aktuelle Auswahl.
 - Die Zählfelder stehen direkt unter „Summe“. Ein Klick auf den Namen zeigt den hinterlegten Hinweis im gewählten Design. Im mobilen Zählmodus erhöht kurzes Tippen den Wert, Gedrückthalten verringert ihn.
 - Administratoren können E-Mail-Einladungen eine persönliche Nachricht hinzufügen. Unter „Meine Daten“ ist die eigene Rolle sichtbar.
 
@@ -26,11 +26,12 @@ und dieses Projekt hält sich an [Semantic Versioning](https://semver.org/lang/d
 ### Wartung
 
 - Vite, semver, Nodemailer und qs wurden aktualisiert. Die Windows-App verwendet Electron 45.7.0.
+- Die Laufzeitumgebungen der Server-Container basieren auf Debian. Damit ist der Server auch auf ARM64 unabhängig vom ausstehenden BusyBox-Update für Alpine.
 
 ### Hinweise zum Update
 
 - Vor dem Update Datenbank und Uploads sichern. Die neue Datenbankmigration legt die Besuchermerkmale an. Für bestehende Aktivitäten bleiben diese Angaben leer.
-- Die neuen Funktionen der Windows-App setzen die Aktualisierung des verbundenen StatO-Servers voraus.
+- Die Windows-App 1.27.0 erhält die neuen Funktionen über den verbundenen Server ab 1.27.1. Die Serverversion 1.27.0 wurde bei der Sicherheitsprüfung gestoppt.
 
 ## [1.26.5] - 2026-12-13
 

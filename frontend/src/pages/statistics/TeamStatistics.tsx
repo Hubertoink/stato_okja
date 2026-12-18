@@ -1,3 +1,4 @@
+import { StatisticsFilterChips } from './StatisticsFilterChips';
 import { formatActivityDateGerman } from '@/lib/activityDate';
 import { TeamStatisticsSkeleton } from './TeamStatisticsSkeleton';
 import { StatisticsEmptyState } from './StatisticsEmptyState';
@@ -289,36 +290,7 @@ export function TeamMemberChips({
   selectedId: string;
   onChange: (id: string) => void;
 }) {
-  const [expanded, setExpanded] = useState(false);
-  const visible = expanded
-    ? people
-    : people.filter(([id], index) => index < 8 || id === selectedId);
   return (
-    <section className="mt-5 space-y-2" aria-label="Team-Mitglieder auswählen">
-      <h3 className="text-sm font-medium text-[var(--text-secondary)]">Team-Mitglieder</h3>
-      <div className="flex flex-wrap gap-2">
-        {[['', 'Alle Team-Mitglieder'], ...visible].map(([id, name]) => (
-          <Button
-            key={id}
-            variant={id === selectedId ? 'primary' : 'secondary'}
-            className="rounded-full max-w-full text-left"
-            aria-pressed={id === selectedId}
-            onClick={() => onChange(id)}
-          >
-            <span className="break-words min-w-0">{name}</span>
-          </Button>
-        ))}
-        {people.length > 8 && (
-          <Button
-            variant="ghost"
-            className="rounded-full border-dashed"
-            aria-expanded={expanded}
-            onClick={() => setExpanded((value) => !value)}
-          >
-            {expanded ? 'Weniger anzeigen' : `${people.length - visible.length} weitere anzeigen`}
-          </Button>
-        )}
-      </div>
-    </section>
+    <StatisticsFilterChips label="Team-Mitglieder" allLabel="Alle Team-Mitglieder" options={people} selectedId={selectedId} onChange={onChange} />
   );
 }

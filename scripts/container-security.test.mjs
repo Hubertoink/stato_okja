@@ -92,10 +92,10 @@ test('missing image repositories produce an actionable error', () => {
   assert.deepEqual(result.lines, []);
 });
 
-test('backup uses the same Alpine release for PostgreSQL clients and runner', () => {
+test('backup uses the same Debian release for PostgreSQL clients and runner', () => {
   const dockerfile = readFileSync(new URL('../backup/Dockerfile', import.meta.url), 'utf8');
-  const client = /^FROM postgres:\d+-alpine(\d+\.\d+) AS postgres-client\s*$/m.exec(dockerfile);
-  const runner = /^FROM alpine:(\d+\.\d+) AS runner\s*$/m.exec(dockerfile);
-  assert.ok(client && runner, 'both backup stages must pin their Alpine release');
+  const client = /^FROM postgres:\d+-([a-z]+) AS postgres-client\s*$/m.exec(dockerfile);
+  const runner = /^FROM debian:([a-z]+)-slim AS runner\s*$/m.exec(dockerfile);
+  assert.ok(client && runner, 'both backup stages must pin their Debian release');
   assert.equal(client[1], runner[1]);
 });

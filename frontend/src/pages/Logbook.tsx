@@ -1,3 +1,5 @@
+import { toLogbookDateTimeInput } from '@/lib/logbookDate';
+import { formatExportTimestamp } from '@/lib/activityDate';
 import DemoHoverHint from '@/demo/DemoHoverHint';
 import { useEffect, useMemo, useState } from 'react';
 import { Archive, ArrowLeft, Download, MessageCircle, Plus, X } from 'lucide-react';
@@ -101,7 +103,7 @@ export default function Logbook() {
     entries
       .filter((entry) => new Date(entry.occurredAt) < cutoff)
       .forEach((entry) => {
-        const key = entry.occurredAt.slice(0, 7);
+        const key = toLogbookDateTimeInput(entry.occurredAt).slice(0, 7);
         grouped.set(key, (grouped.get(key) || 0) + 1);
       });
     return Array.from(grouped.entries()).sort(([left], [right]) => right.localeCompare(left));
@@ -149,7 +151,7 @@ export default function Logbook() {
       const rows = [
         [t('exportColumns.occurredAt'), t('exportColumns.type'), t('exportColumns.title'), t('exportColumns.status'), t('exportColumns.visibility'), t('exportColumns.project'), t('exportColumns.activity'), t('exportColumns.author'), t('exportColumns.body'), t('exportColumns.highlights'), t('exportColumns.challenges'), t('exportColumns.nextSteps'), t('exportColumns.comments')],
         ...exportEntries.map((entry) => [
-          formatDate(entry.occurredAt, { dateStyle: 'short', timeStyle: 'short' }),
+          formatExportTimestamp(entry.occurredAt),
           t(`types.${entry.type}`),
           entry.title,
           t(`common:logbookStatus.${entry.status}`),

@@ -1,15 +1,19 @@
+import { formatActivityDateGerman } from '@/lib/activityDate';
 import { LoadingTableRows } from '@/components/ui/DataTransition';
 import type { ReactNode } from 'react';
-import { ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight } from 'lucide-react';
+import { Link, useLocation } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
+import { ArrowUpRight, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight } from 'lucide-react';
 import type { Activity } from '@/lib/activities';
 import { isCancelledActivity } from '@/lib/activityExecutionStatus';
 import ActivityExecutionStatusBadge from '@/components/ActivityExecutionStatusBadge';
 import { Button, IconButton } from '@/components/ui/Button';
 import { autoT } from '@/i18n/auto';
 import {
-  formatActivityDateGerman,
   getActivityDurationMinutes,
   getActivityParticipantTotal,
+  teamActivityValue,
+  teamColumnHeaders,
 } from './export/activitiesExport';
 
 export function StatisticsActivitiesTable({
@@ -43,6 +47,10 @@ export function StatisticsActivitiesTable({
   getTypeLabel: (type?: string | null) => string;
   staffId?: string;
 }) {
+  const { t } = useTranslation('common');
+  const location = useLocation();
+  const teamHeaders = teamColumnHeaders(staffId);
+  const columns = 9 + teamHeaders.length;
   const pages: (number | 'ellipsis')[] = [];
   if (totalPages <= 7) for (let index = 1; index <= totalPages; index++) pages.push(index);
   else {
@@ -89,7 +97,7 @@ export function StatisticsActivitiesTable({
                 autoT('ui_aff024fe4ab0'),
                 autoT('ui_3c363836cf4e'),
                 autoT('ui_d62550d402f1'),
-                ...(staffId ? ['Einsatzzeit (min)', 'Status'] : []),
+                ...teamHeaders,
               ].map((label, index) => (
                 <th key={label} className={`px-3 py-2 ${index < 4 ? 'text-left' : 'text-right'}`}>
                   {label}
@@ -100,9 +108,21 @@ export function StatisticsActivitiesTable({
           <tbody className={`divide-y divide-gray-100 ${isLoading ? "pending-data-rows" : ""}`} aria-hidden={isLoading || undefined}>
             {!isError && activities.map((activity) => {
               const cancelled = isCancelledActivity(activity.executionStatus);
+              const date = formatActivityDateGerman(activity.date);
+              const openLabel = t('openStatisticsActivity', {
+                date, name: activity.title || activity.project?.title || getTypeLabel(activity.type),
+              });
               return (
                 <tr key={activity.id} data-pdf-row>
-                  <td className="px-3 py-1.5">{formatActivityDateGerman(activity.date)}</td>
+                  <td className="whitespace-nowrap px-3 py-1.5">
+                    <Link to={'/activities/' + activity.id}
+                      state={{ from: location.pathname + location.search }}
+                      className="inline-flex items-center gap-1.5 min-h-8 rounded text-viridian hover:underline focus-visible:ring-2"
+                      aria-label={openLabel} title={openLabel}>
+                      {date}
+                      <ArrowUpRight aria-hidden="true" className="h-4 w-4" data-chart-export-ignore="true" />
+                    </Link>
+                  </td>
                   <td className="px-3 py-1.5">{getTypeLabel(activity.type)}</td>
                   <td className="px-3 py-1.5">{activity.title || ''}</td>
                   <td className="px-3 py-1.5">{activity.project?.title || ''}</td>
@@ -127,16 +147,16 @@ export function StatisticsActivitiesTable({
                   <td className="px-3 py-1.5 text-right">
                     {getActivityDurationMinutes(activity) ?? ''}
                   </td>
-                  {staffId && <>
-                    <td className="px-3 py-1.5 text-right">{activity.staffTimes?.find(entry => entry.staffId === staffId)?.minutes ?? getActivityDurationMinutes(activity) ?? ''}</td>
+                  {staffId !== undefined && <>
+                    <td className="px-3 py-1.5 text-right">{teamActivityValue(activity, staffId)}</td>
                     <td className="px-3 py-1.5"><ActivityExecutionStatusBadge status={activity.executionStatus} compact /></td>
                   </>}
                 </tr>
               );
             })}
-            {isLoading && activities.length === 0 && <LoadingTableRows columns={staffId ? 11 : 9} />}
-            {isError && <tr><td colSpan={staffId ? 11 : 9} role="alert">Daten konnten nicht geladen werden. <Button type="button" onClick={onRetry}>Erneut versuchen</Button></td></tr>}
-            {!isLoading && !isError && activities.length === 0 && <EmptyRow label={autoT('ui_afc08a0675e3')} columns={staffId ? 11 : 9} />}
+            {isLoading && activities.length === 0 && <LoadingTableRows columns={columns} />}
+            {isError && <tr><td colSpan={columns} role="alert">Daten konnten nicht geladen werden. <Button type="button" onClick={onRetry}>Erneut versuchen</Button></td></tr>}
+            {!isLoading && !isError && activities.length === 0 && <EmptyRow label={autoT('ui_afc08a0675e3')} columns={columns} />}
           </tbody>
         </table>
       </div>

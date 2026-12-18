@@ -1,6 +1,19 @@
+import { OrgsService } from '../../orgs/orgs.service';
+import { Organization } from '../../orgs/entities/organization.entity';
+import { VisitorFeature } from '../../taxonomy/entities/visitor-feature.entity';
+import { Category } from '../../taxonomy/entities/category.entity';
+import { Tag } from '../../taxonomy/entities/tag.entity';
+import { Project } from '../../projects/entities/project.entity';
+import { Location } from '../../locations/entities/location.entity';
+import { User } from '../../users/entities/user.entity';
 import { readdir } from 'fs/promises';
 import { resolve } from 'path';
 import { DataSource, type DataSourceOptions } from 'typeorm';
+import { Activity } from '../../activities/entities/activity.entity';
+import { ActivityExecutionStatus, ActivityType } from '../../common/enums';
+import { Staff } from '../../staff/entities/staff.entity';
+import { StatsService } from '../../stats/stats.service';
+import { Cohort } from '../../taxonomy/entities/cohort.entity';
 import { LogbookEntry } from '../../logbook/entities/logbook-entry.entity';
 
 const enabled = process.env.MIGRATION_TEST_POSTGRES === 'true';
@@ -102,6 +115,89 @@ describePostgres('PostgreSQL-First-Run und Migrationen', () => {
       ]);
     } finally {
       await dataSource.destroy();
+    }
+  }, 60_000);
+
+  it('zählt gemeinsame Aktivitäten am Monatswechsel einmal und filtert nach Teammitglied', async () => {
+    const db = await openRuntimeDataSource();
+    try {
+      const [anna, ben] = await db.getRepository(Staff).save([{ name: 'Anna' }, { name: 'Ben' }]);
+      const activities = db.getRepository(Activity);
+      const stats = new StatsService(db, activities, db.getRepository(Cohort), {} as never);
+      await activities.save([
+        activities.create({ type: ActivityType.EVENT, date: new Date(2026, 0, 31), staff: [anna, ben] }),
+        activities.create({ type: ActivityType.EVENT, date: new Date(2026, 1, 1), staff: [ben] }),
+      ]);
+      const counts = async (staffId?: string, team = false) => {
+        const rows = await stats.getParticipantsTimeseries({
+          from: '2026-01-01', to: '2026-12-31', orgId: null, type: ActivityType.EVENT, staffId, team,
+        });
+        return rows.map(({ date, activityCount }) => [date, activityCount]);
+      };
+      expect(await counts()).toEqual([['2026-01-31', 1], ['2026-02-01', 1]]);
+      expect(await counts(anna.id)).toEqual([['2026-01-31', 1]]);
+      expect(await counts(ben.id)).toEqual([['2026-01-31', 1], ['2026-02-01', 1]]);
+      await activities.save([
+        activities.create({ type: ActivityType.EVENT, date: new Date(2026, 1, 1) }),
+        activities.create({ type: ActivityType.EVENT, date: new Date(2026, 1, 1), staff: [anna, ben], executionStatus: ActivityExecutionStatus.PLANNED }),
+        activities.create({ type: ActivityType.EVENT, date: new Date(2026, 1, 1), staff: [ben], executionStatus: ActivityExecutionStatus.CANCELLED }),
+      ]);
+      expect(await counts()).toEqual([['2026-01-31', 1], ['2026-02-01', 2]]);
+      expect(await counts(undefined, true)).toEqual([['2026-01-31', 1], ['2026-02-01', 3]]);
+      expect(await counts(anna.id, true)).toEqual([['2026-01-31', 1], ['2026-02-01', 1]]);
+    } finally {
+      await db.destroy();
+    }
+  }, 60_000);
+
+  it('vererbt Besuchermerkmale selektiv, sperrt eigene und hält Projektmerkmale lokal', async () => {
+    const db = await openRuntimeDataSource();
+    try {
+      const orgs = db.getRepository(Organization);
+      const service = new OrgsService(orgs, db.getRepository(Location), db.getRepository(Category),
+        db.getRepository(Tag), db.getRepository(Cohort), db.getRepository(VisitorFeature), db.getRepository(Activity), db.getRepository(Project), db.getRepository(User));
+      const root = await orgs.save({ name: 'Träger' });
+      const child = await orgs.save({ name: 'Treff', parentId: root.id });
+      const features = db.getRepository(VisitorFeature);
+      const [a, b] = await features.save(['A', 'B'].map(name => features.create({
+        name, orgId: root.id, kind: 'count', options: ['Anzahl'],
+      })));
+      await features.save({ name: 'Lokal', orgId: root.id, kind: 'count', options: ['Anzahl'], projectId: root.id });
+      const actor = { role: 'superadmin' };
+      const visible = async () => (await service.listVisibleVisitorFeaturesForOrg(child.id)).map(f => f.id);
+      expect(await visible()).toEqual([]);
+      await service.updateOrgTaxonomySettingsScoped(root.id, {
+        childDefaults: { visitorFeatures: { inheritedIds: [a.id], allowOwn: false } },
+      }, actor);
+      expect(await visible()).toEqual([a.id]);
+      expect(await service.canCreateOwnTaxonomy(child.id, 'visitorFeatures')).toBe(false);
+      await service.updateOrgTaxonomySettingsScoped(child.id, {
+        settings: { visitorFeatures: { inheritAll: true } },
+      }, actor);
+      expect(await visible()).toEqual([a.id, b.id]);
+      await service.updateOrgTaxonomySettingsScoped(child.id, { settings: null }, actor);
+      expect(await visible()).toEqual([a.id]);
+    } finally {
+      await db.destroy();
+    }
+  }, 60_000);
+
+  it('behält Logbuchzeiten am Monatswechsel beim Speichern und Bearbeiten bei', async () => {
+    const db = await openRuntimeDataSource();
+    try {
+      const entries = db.getRepository(LogbookEntry);
+      for (const month of [1, 6]) {
+        const occurredAt = new Date(2026, month, 1, 0, 15);
+        const entry = await entries.save(entries.create({
+          occurredAt, title: 'Monatswechsel', body: 'Test', createdByName: 'Test',
+        }));
+        const stored = await entries.findOneByOrFail({ id: entry.id });
+        expect(stored.occurredAt).toEqual(occurredAt);
+        await entries.save({ ...stored, title: 'Geändert' });
+        expect((await entries.findOneByOrFail({ id: entry.id })).occurredAt).toEqual(occurredAt);
+      }
+    } finally {
+      await db.destroy();
     }
   }, 60_000);
 

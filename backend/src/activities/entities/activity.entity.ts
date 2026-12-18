@@ -89,6 +89,9 @@ export class Activity {
   @Column({ type: 'simple-json', nullable: true })
   cohorts: Array<{ cohortId: string; m: number; w: number; d: number }>;
 
+  @Column({ type: 'simple-json', nullable: true })
+  visitorFeatures?: Array<{ featureId: string; counts: number[] }> | null;
+
   // Kategorien (Many-to-Many)
   @ManyToMany(() => Category, { eager: true })
   @JoinTable({

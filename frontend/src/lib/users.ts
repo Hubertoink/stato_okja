@@ -24,8 +24,8 @@ export async function fetchUsers(): Promise<UserDto[]> {
   return res.data;
 }
 
-export async function resendUserInvitation(userId: string): Promise<void> {
-  await api.post(`/auth/users/${userId}/resend-invite`);
+export async function resendUserInvitation(userId: string, message?: string): Promise<void> {
+  await api.post(`/auth/users/${userId}/resend-invite`, { message });
 }
 
 export async function fetchGlobalUsers(): Promise<UserDto[]> {

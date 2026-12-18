@@ -1,4 +1,5 @@
 import {
+  ChartNoAxesColumn,
   Calendar,
   Clock,
   Folder,
@@ -18,6 +19,7 @@ export type SettingsTab =
   | 'templates'
   | 'tags'
   | 'cohorts'
+  | 'visitorFeatures'
   | 'team'
   | 'contributors'
   | 'locations'
@@ -33,6 +35,7 @@ const TABS = [
   { id: 'categories', section: 'masterData', icon: Folder },
   { id: 'tags', section: 'masterData', icon: Tag },
   { id: 'cohorts', section: 'masterData', icon: Calendar },
+  { id: 'visitorFeatures', section: 'masterData', icon: ChartNoAxesColumn },
   { id: 'team', section: 'masterData', icon: Users },
   { id: 'contributors', section: 'masterData', icon: Users },
   { id: 'locations', section: 'masterData', icon: MapPin },

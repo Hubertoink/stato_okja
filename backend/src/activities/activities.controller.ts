@@ -79,6 +79,7 @@ export class ActivitiesController {
   @ApiQuery({ name: 'categoryIds', required: false, description: 'CSV Liste' })
   @ApiQuery({ name: 'uncategorized', required: false, description: 'Nur Aktivitäten ohne Kategorien' })
   @ApiQuery({ name: 'tagIds', required: false, description: 'CSV Liste' })
+  @ApiQuery({ name: 'hasStaff', required: false, type: Boolean })
   @ApiQuery({ name: 'staffIds', required: false, description: 'CSV Liste' })
   @ApiQuery({ name: 'cohortIds', required: false, description: 'CSV Liste' })
   @ApiQuery({ name: 'executionStatuses', required: false, description: 'CSV Liste (completed,cancelled,planned)' })
@@ -133,6 +134,7 @@ export class ActivitiesController {
     @Query('limit') limitStr?: string,
     @Query('contributorIds') contributorIdsCsv?: string,
     @Query('hasContributions') hasContributions?: string,
+    @Query('hasStaff') hasStaff?: string,
   ) {
     // Activities belong to exactly one organization. A selected parent must
     // not implicitly include activities of its child organizations.
@@ -161,6 +163,7 @@ export class ActivitiesController {
       uncategorized: typeof uncategorized !== 'undefined' ? uncategorized === 'true' || uncategorized === '1' : undefined, // Added filtering logic for uncategorized
       tagIds: csvToArray(tagIdsCsv),
       staffIds: csvToArray(staffIdsCsv),
+      hasStaff: hasStaff === 'true' || hasStaff === '1',
       contributorIds: csvToArray(contributorIdsCsv),
       hasContributions: hasContributions === 'true' || hasContributions === '1',
       cohortIds: csvToArray(cohortIdsCsv),

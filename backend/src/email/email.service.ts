@@ -3,6 +3,10 @@ import * as nodemailer from 'nodemailer';
 import type SMTPTransport from 'nodemailer/lib/smtp-transport';
 import { isStrictSecurityMode } from '../config/security.config';
 
+function escapeHtmlText(text: string): string {
+  return text.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
+}
+
 @Injectable()
 export class EmailService {
   private readonly logger = new Logger(EmailService.name);
@@ -109,6 +113,7 @@ export class EmailService {
   private getEmailTemplate(content: {
     greeting: string;
     mainText: string;
+    personalMessage?: string;
     buttonText: string;
     buttonLink: string;
     footerText: string;
@@ -151,12 +156,17 @@ export class EmailService {
           <tr>
             <td style="padding: 40px;">
               <h2 style="margin: 0 0 16px 0; font-size: 22px; font-weight: 600; color: ${darkText};">
-                ${content.greeting}
+                ${escapeHtmlText(content.greeting)}
               </h2>
               <p style="margin: 0 0 24px 0; font-size: 16px; line-height: 1.6; color: ${grayText};">
                 ${content.mainText}
               </p>
               
+              ${content.personalMessage ? `
+                <blockquote style="margin: 0 0 24px; padding: 12px 16px; border-left: 3px solid ${viridian}; color: ${darkText}; overflow-wrap: anywhere;">
+                  <strong>Persönliche Nachricht</strong><br>
+                  ${escapeHtmlText(content.personalMessage).replace(/\r\n?|\n/g, '<br>')}
+                </blockquote>` : ''}
               <!-- Button -->
               <table role="presentation" cellspacing="0" cellpadding="0" style="margin: 32px 0;">
                 <tr>
@@ -214,13 +224,15 @@ export class EmailService {
     await transport.sendMail({ from: process.env.SMTP_FROM || 'no-reply@stato.local', to: { name: '', address: to }, subject, text });
   }
 
-  async sendInviteEmail(to: string, name: string, link: string) {
+  async sendInviteEmail(to: string, name: string, link: string, message?: string) {
+    const personalMessage = message?.trim();
     const from = process.env.SMTP_FROM || 'no-reply@stato.local';
     const displayName = name || 'dort';
     const subject = '🎉 Einladung zu StatO – Dein Zugang wartet';
     
     const text = `Hallo ${displayName},\n\n` +
       `du wurdest zu StatO eingeladen – der Plattform für OKJA Statistik & Dokumentation.\n\n` +
+      (personalMessage ? `Persönliche Nachricht\n${personalMessage}\n\n` : '') +
       `Klicke auf den folgenden Link, um dein Passwort zu setzen und loszulegen:\n\n${link}\n\n` +
       `Dieser Link ist aus Sicherheitsgründen nur 24 Stunden gültig.\n\n` +
       `Bei Fragen wende dich an deinen Administrator.\n\n` +
@@ -229,6 +241,7 @@ export class EmailService {
     const html = this.getEmailTemplate({
       greeting: `Willkommen bei StatO, ${displayName}!`,
       mainText: 'Du wurdest zu StatO eingeladen – der Plattform für OKJA Statistik & Dokumentation. Klicke auf den Button unten, um dein Passwort zu setzen und direkt loszulegen.',
+      personalMessage,
       buttonText: 'Passwort setzen & loslegen',
       buttonLink: link,
       footerText: 'Dieser Link ist aus Sicherheitsgründen nur 24 Stunden gültig. Bei Fragen wende dich an deinen Administrator.',

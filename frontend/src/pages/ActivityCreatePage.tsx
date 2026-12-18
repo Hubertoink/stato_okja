@@ -1,3 +1,6 @@
+import { VisitorFeatureFields } from '@/components/VisitorFeatureFields';
+import { invalidVisitorCounts } from '@/lib/visitorFeatures';
+import { CategoryChips } from '@/components/CategoryChips';
 import { TimeRangeFields, useTimeRangeFields } from '@/components/TimeRangeFields';
 import { contributionError } from '@/lib/contributors';
 import { StaffTimesButton, StaffTimeIndicator } from '@/components/StaffTimesButton';
@@ -47,6 +50,7 @@ import {
   type ActivityFormState,
   buildActivitySavePayload,
   applyActivityProjectDefaults,
+  changeActivityDate,
   getActivityEditorValidation,
   createActivityDraft,
   useNewActivityDefaults,
@@ -163,6 +167,10 @@ export default function ActivityCreatePage() {
   const handleSave = () => {
     if (mustClearCounts) {
       setErrorOpen(t('common:executionStatus.clearCountsHint'));
+      return;
+    }
+    if (form.executionStatus === 'completed' && invalidVisitorCounts(form.visitorFeatures, cohortTotal)) {
+      showToast('Bitte die Besuchermerkmale unter „Summe“ prüfen.', { type: 'error' });
       return;
     }
     if (tooManyCategories) {
@@ -285,7 +293,7 @@ export default function ActivityCreatePage() {
                   type="date"
                   value={(form.date || '').slice(0, 10)}
                   onChange={(e) => {
-                    setForm({ ...form, date: e.target.value, executionStatus: activityStatusForDate(form.executionStatus, e.target.value) });
+                    setForm(changeActivityDate(form, e.target.value));
                     setValidationErrors((errors) => ({ ...errors, date: undefined }));
                   }}
                   aria-invalid={Boolean(validationErrors.date)}
@@ -401,7 +409,7 @@ export default function ActivityCreatePage() {
 
             {/* Cohort breakdown per gender */}
             <ActivityPlanningNotice status={form.executionStatus} date={form.date} hasCounts={cohortTotal > 0}
-                onClearCounts={() => setForm((current) => ({ ...current, cohortCounts: {} }))}
+                onClearCounts={() => setForm((current) => ({ ...current, cohortCounts: {}, visitorFeatures: [] }))}
                 onDocument={() => setForm((current) => ({ ...current, executionStatus: 'completed' }))} />
             <fieldset disabled={countsLocked} className="min-w-0">
               <div className="mb-1 flex items-center justify-between gap-3">
@@ -548,6 +556,14 @@ export default function ActivityCreatePage() {
                 />
               </div>
             </fieldset>
+            {!countsLocked && form.executionStatus === 'completed' && (
+              <VisitorFeatureFields tapMode={tapModeEnabled} total={cohortTotal} value={form.visitorFeatures}
+                projectId={form.projectId} type={selectedProject?.type}
+                onChange={visitorFeatures => setForm(current => ({ ...current, visitorFeatures }))} />
+             )}
+            {form.executionStatus !== 'completed' && !!form.visitorFeatures?.length && (
+              <p className="text-sm text-amber-700">Beim Speichern werden die Besuchermerkmale entfernt.</p>
+            )}
 
             <details className="rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-1)] p-3 md:p-4">
               <summary className="flex cursor-pointer list-none items-center justify-between gap-3 font-medium text-[var(--text-primary)]">
@@ -582,22 +598,9 @@ export default function ActivityCreatePage() {
                           {(form.categoryIds?.length ?? 0) > 1 ? SINGLE_CATEGORY_MESSAGE : 'Eine Kategorie pro Aktivität auswählbar.'}
                         </p>
                       )}
-                      {(categories || []).map((c) => {
-                        const active = (form.categoryIds || []).includes(c.id);
-                        return (
-                          <button
-                            key={c.id}
-                            type="button"
-                            onClick={() => {
-                              setForm({ ...form, categoryIds: selectActivityCategory(form.categoryIds, c.id, categoryMode) });
-                            }}
-                            className="px-2 py-1 rounded-full text-xs border"
-                            style={getSelectableTaxonomyChipStyle(active, c.color)}
-                          >
-                            {c.name}
-                          </button>
-                        );
-                      })}
+                      <CategoryChips categories={categories} selectedIds={form.categoryIds}
+                        onToggle={id => setForm({ ...form, categoryIds: selectActivityCategory(form.categoryIds, id, categoryMode) })}
+                      />
                       {(categories || []).length === 0 && (
                         <span className="text-xs text-gray-400">{t('quickAdd.noCategories')}</span>
                       )}

@@ -4,6 +4,8 @@ import RoleInfo from './RoleInfo';
 
 it('opens role permissions and restores focus on Escape', () => {
   render(<RoleInfo role="org_admin" />);
+  expect(screen.getByText('Meine Rolle')).toBeVisible();
+  expect(screen.getByText('Org-Admin')).toBeVisible();
   const trigger = screen.getByRole('button', { name: 'Berechtigungen: Org-Admin' });
   fireEvent.click(trigger);
   const dialog = screen.getByRole('dialog', { name: 'Org-Admin' });

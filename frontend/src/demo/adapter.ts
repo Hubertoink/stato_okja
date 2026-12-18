@@ -124,6 +124,11 @@ function handleTaxonomy(method: string, segments: string[], params: Record<strin
     if (method === 'patch') return ok(demo.updateDemoTag(id, body));
     if (method === 'delete') { demo.deleteDemoTag(id); return noContent(); }
   }
+  if (type === 'visitor-features') {
+    if (method === 'get') return ok(demo.demoVisitorFeatures());
+    if (method === 'post') return ok(demo.demoVisitorFeatures(undefined, body), 201);
+    if (method === 'patch') return ok(demo.demoVisitorFeatures(id, body));
+  }
   if (type === 'cohorts') {
     if (method === 'get') return ok(demo.listDemoCohorts(params));
     if (method === 'post') return ok(demo.createDemoCohort(body), 201);
@@ -155,7 +160,7 @@ function handleOrgs(method: string, segments: string[], params: Record<string, u
   if (method === 'get' && segments[2] === 'closure-days') return ok(demo.listDemoClosureDays(params));
   if (method === 'patch' && segments[2] === 'closure-days' && segments[3]) return ok(demo.upsertDemoClosureDay(decodeURIComponent(segments[3]), body));
   if (method === 'delete' && segments[2] === 'closure-days' && segments[3]) return ok(demo.deleteDemoClosureDay(decodeURIComponent(segments[3])));
-  if (method === 'post' && segments[2] === 'move-preview') return ok({ currentParentId: null, newParentId: body.parentId ?? null, affectedOrgs: 0, requiresConfirmation: false, resetNotice: '', lost: { categories: [], tags: [], cohorts: [] }, gained: { categories: [], tags: [], cohorts: [] }, activityConflicts: { categories: { activities: 0, items: [] }, tags: { activities: 0, items: [] }, cohorts: { activities: 0, items: [] } }, projectConflicts: { categories: { projects: 0, items: [] } } });
+  if (method === 'post' && segments[2] === 'move-preview') return ok({ currentParentId: null, newParentId: body.parentId ?? null, affectedOrgs: 0, requiresConfirmation: false, resetNotice: '', lost: { categories: [], tags: [], cohorts: [], visitorFeatures: [] }, gained: { categories: [], tags: [], cohorts: [], visitorFeatures: [] }, activityConflicts: { categories: { activities: 0, items: [] }, tags: { activities: 0, items: [] }, cohorts: { activities: 0, items: [] }, visitorFeatures: { activities: 0, items: [] } }, projectConflicts: { categories: { projects: 0, items: [] } } });
   if (method === 'patch' && segments[2] === 'move') return ok({ id: orgId, name: 'Demo Jugendhaus', parentId: null, path: orgId });
   return undefined;
 }
@@ -327,10 +332,11 @@ function handleRequest(method: string, path: string, params: Record<string, unkn
 
   if (method === 'get' && path === '/stats/years') return ok(demo.getDemoStatisticsYears());
   if (method === 'get' && path === '/stats/team') return ok(demo.getDemoTeamStats(params));
+  if (method === 'get' && path === '/stats/visitor-features') return ok(demo.demoVisitorStatistics(params));
   if (method === 'get' && path === '/stats/summary') return ok(demo.getDemoStatsSummary(params));
   if (method === 'get' && path === '/stats/overview') return ok(demo.getDemoStatsOverview(params));
   if (method === 'get' && path === '/stats/participants-timeseries') {
-    return ok(demo.getDemoStatsOverview(params).participantsTimeseries);
+    return ok(demo.getDemoStatsOverview({ ...params, staffIds: params.staffId, hasStaff: params.team }).participantsTimeseries);
   }
   if (method === 'get' && path === '/stats/by-cohort') return ok(demo.getDemoStatsByCohort());
 

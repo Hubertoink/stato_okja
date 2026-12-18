@@ -44,6 +44,7 @@ export function useModalHistory(onClose: () => void, open = true): ModalHistoryC
   useEffect(() => {
     if (!open || typeof window === 'undefined') return;
 
+    const ownerDocument = window.document;
     const getStack = (state: ModalHistoryState | null | undefined) => state?.__statoModalStack || [];
     const currentStack = getStack(window.history.state as ModalHistoryState);
     window.history.pushState(
@@ -83,6 +84,8 @@ export function useModalHistory(onClose: () => void, open = true): ModalHistoryC
       // update. Removing the old history entry synchronously would otherwise
       // deliver its pending popstate to the newly opened editor and close it.
       window.setTimeout(() => {
+        // A deferred cleanup belongs only to the document that opened the modal.
+        if (typeof window === 'undefined' || window.document !== ownerDocument) return;
         const state = window.history.state as ModalHistoryState;
         const stack = getStack(state);
         const index = stack.lastIndexOf(modalId);

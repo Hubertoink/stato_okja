@@ -1,3 +1,4 @@
+import type { VisitorSeries } from './export/visitorFeatureExport';
 import { useQuery } from '@tanstack/react-query';
 import { api } from '@/lib/api';
 import type {
@@ -64,13 +65,24 @@ export function useStatisticsYears(scopeKey: string, enabled: boolean, refreshIn
 }
 
 // One small daily aggregate for the year, independent of the selected month.
-export function useStatisticsMonthCounts(params: StatisticsOverviewParams, scopeKey: string, year: string, enabled: boolean) {
-  const annualParams = { ...params, from: `${year}-01-01`, to: `${year}-12-31` };
+export function useStatisticsMonthCounts(
+  params: StatisticsOverviewParams, scopeKey: string, year: string, enabled: boolean, team?: { staffId?: string }, featureId?: string,
+) {
+  const annualParams = { ...params, team: team ? true : undefined, staffId: team?.staffId, from: `${year}-01-01`, to: `${year}-12-31` };
   return useQuery({
-    queryKey: ['stats:month-counts', scopeKey, annualParams],
+    queryKey: ['stats:month-counts', scopeKey, annualParams, featureId],
     enabled: enabled && /^\d{4}$/.test(year),
     queryFn: async ({ signal }) => {
       const { executionStatuses, weekdays, ...rest } = annualParams;
+      if (featureId !== undefined) {
+        if (!featureId) return [];
+        const { data } = await api.get<VisitorSeries>('/stats/visitor-features', {
+          signal, params: { ...rest, featureId, weekdays: weekdays?.join(',') },
+        });
+        return data.months.map(row => ({
+          date: row.month + '-01', activityCount: row.recordedActivities, totalParticipants: row.recorded,
+        }));
+      }
       const res = await api.get('/stats/participants-timeseries', { signal, params: {
         ...rest, executionStatuses: executionStatuses?.join(','), weekdays: weekdays?.join(','),
       } });

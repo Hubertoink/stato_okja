@@ -1,3 +1,4 @@
+import { formatActivityDateGerman, formatExportDate } from '@/lib/activityDate';
 import { buildContributionExport } from '@/lib/contributionExport';
 import { createProjectSheetNamer } from '@/lib/projectSheetNames';
 import type { Contribution } from '@/lib/contributors';
@@ -309,14 +310,14 @@ export default function Activities() {
     if (!iso) return '';
     return formatActivityDate(iso) || iso;
   };
-  const rangeBadgeLabel = (() => {
-    const from = formatFilterDate(effectiveAdvanced.from);
-    const to = formatFilterDate(effectiveAdvanced.to);
+  const rangeLabel = (formatter: (iso?: string) => string) => {
+    const from = formatter(effectiveAdvanced.from);
+    const to = formatter(effectiveAdvanced.to);
     if (from && to) return from === to ? t('filters.rangeExact', { date: from }) : t('filters.rangeBetween', { from, to });
     if (from) return t('filters.rangeFrom', { date: from });
     if (to) return t('filters.rangeTo', { date: to });
     return t('filters.range');
-  })();
+  };
   const exportCount = total;
   const exportCountLabel = formatNumber(exportCount);
   const exportItemLabel = t('export.activity', { count: exportCount });
@@ -467,9 +468,7 @@ export default function Activities() {
     };
 
     for (const activity of list) {
-      const dateIso = (activity.date || '').slice(0, 10);
-      const [year, month, day] = dateIso.split('-');
-      const dateDE = `${day}.${month}.${year}`;
+      const dateDE = formatActivityDateGerman(activity.date);
       const total =
         (activity.countTotal ??
           (activity.countMale || 0) + (activity.countFemale || 0) + (activity.countDiverse || 0)) || 0;
@@ -707,7 +706,7 @@ export default function Activities() {
           const projectRows: Array<Array<string | number>> = [
             [autoT('ui_5347abc77ca3'), autoT('ui_9d3fb5bb5707')],
             [autoT('ui_20bda6d2e725'), project?.title || projectActivities[0]?.project?.title || autoT('ui_7ad11e328f86')],
-            [autoT('ui_fe359159c8ad'), rangeBadgeLabel],
+            [autoT('ui_fe359159c8ad'), rangeLabel(formatActivityDateGerman)],
             [autoT('ui_b6bf5f1a2033'), projectActivities.length],
             [autoT('ui_59c83f1c873f'), totalParticipants],
             ['Ø Besucher*innen', projectActivities.length ? Math.round((totalParticipants / projectActivities.length) * 10) / 10 : 0],
@@ -716,7 +715,7 @@ export default function Activities() {
             [],
             [autoT('ui_df5c3008c765'), autoT('ui_edcaf9aaa282'), autoT('ui_950701e758d1'), autoT('ui_a8a4d6b019af'), autoT('ui_6b0d31c0d563'), autoT('ui_aff024fe4ab0'), autoT('ui_3c363836cf4e'), autoT('ui_d62550d402f1')],
             ...projectActivities.map((activity) => [
-              (activity.date || '').slice(0, 10),
+              formatActivityDateGerman(activity.date),
               activityTypeLabels[activity.type] || activity.type,
               activity.title || '',
               (activity.countTotal ?? ((activity.countMale || 0) + (activity.countFemale || 0) + (activity.countDiverse || 0))) || 0,
@@ -746,7 +745,7 @@ export default function Activities() {
         const logbookRows: Array<Array<string | number>> = [
           [autoT('ui_df5c3008c765'), autoT('ui_edcaf9aaa282'), autoT('ui_950701e758d1'), autoT('ui_bae7d5be7082'), autoT('ui_20bda6d2e725'), autoT('ui_d28fd7140d15'), autoT('ui_1f9c9c4e9b69'), autoT('ui_24cb5c6fa8e6'), autoT('ui_76231e1d047c')],
           ...logbookEntries.map((entry: LogbookEntry) => [
-            (entry.occurredAt || '').slice(0, 10), entry.type, entry.title, entry.status,
+            formatExportDate(entry.occurredAt), entry.type, entry.title, entry.status,
             entry.project?.title || '', entry.body || '', entry.highlights || '', entry.challenges || '', entry.nextSteps || '',
           ]),
         ];
@@ -889,7 +888,7 @@ export default function Activities() {
               </button>
             </span>
           ) : null}
-          {effectiveAdvanced.from || effectiveAdvanced.to ? <ActiveFilterBadge label={rangeBadgeLabel} /> : null}
+          {effectiveAdvanced.from || effectiveAdvanced.to ? <ActiveFilterBadge label={rangeLabel(formatFilterDate)} /> : null}
           {weekdaysBadgeLabel ? <ActiveFilterBadge label={weekdaysBadgeLabel} /> : null}
           {typesBadgeLabel ? <ActiveFilterBadge label={typesBadgeLabel} /> : null}
           {locationsBadgeLabel ? <ActiveFilterBadge label={locationsBadgeLabel} /> : null}

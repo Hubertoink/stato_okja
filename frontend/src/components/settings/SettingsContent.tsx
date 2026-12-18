@@ -6,6 +6,7 @@ import NavigationSettings from './NavigationSettings';
 import ViewDensitySettings from './ViewDensitySettings';
 import SettingsCategories from '@/pages/SettingsCategories';
 import SettingsTags from '@/pages/SettingsTags';
+import SettingsVisitorFeatures from '@/pages/SettingsVisitorFeatures';
 import SettingsCohorts from '@/pages/SettingsCohorts';
 import SettingsTeam from '@/pages/SettingsTeam';
 import SettingsContributors from '@/pages/SettingsContributors';
@@ -37,6 +38,8 @@ export default function SettingsContent({ tab }: { tab: SettingsTab }) {
       return <SettingsCategories />;
     case 'tags':
       return <SettingsTags />;
+    case 'visitorFeatures':
+      return <SettingsVisitorFeatures />;
     case 'cohorts':
       return <SettingsCohorts />;
     case 'team':

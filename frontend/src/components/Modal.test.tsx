@@ -1,12 +1,27 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, renderHook, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
-import Modal, { ModalBackdrop } from './Modal';
+import Modal, { ModalBackdrop, useModalHistory } from './Modal';
 
 describe('Modal', () => {
   it.each([true, false])('passes the blur=%s preference to the shared backdrop styles', (blur) => {
     render(<Modal open onClose={vi.fn()} title="Form" blur={blur}>Inhalt</Modal>);
 
     expect(document.querySelector('.modal-overlay')).toHaveAttribute('data-blur', String(blur));
+  });
+
+  it('ignores a pending history cleanup when the original window is gone', () => {
+    vi.useFakeTimers();
+    const state = window.history.state;
+    try {
+      const { unmount } = renderHook(() => useModalHistory(vi.fn()));
+      unmount();
+      vi.stubGlobal('window', undefined);
+      expect(() => vi.runOnlyPendingTimers()).not.toThrow();
+    } finally {
+      vi.unstubAllGlobals();
+      vi.useRealTimers();
+      window.history.replaceState(state, '');
+    }
   });
 
   it('lets custom dialogs attach a backdrop-close action', () => {

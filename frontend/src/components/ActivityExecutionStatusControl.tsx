@@ -33,7 +33,7 @@ export default function ActivityExecutionStatusControl({
   const buttonClasses = `activity-status-control activity-status-control--${status}`;
   const future = isFutureActivityDate(date);
   const options = ACTIVITY_EXECUTION_STATUS_OPTIONS.filter((option) =>
-    option === 'planned' ? future || status === 'planned' : option !== 'completed' || !future,
+    option !== 'completed' || !future,
   );
 
   useEffect(() => {

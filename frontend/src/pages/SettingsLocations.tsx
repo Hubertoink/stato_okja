@@ -1,11 +1,11 @@
 import { useState } from 'react';
 import { useLocations, Location } from '@/lib/locations';
 import { api } from '@/lib/api';
-import { Pencil, Save as SaveIcon } from 'lucide-react';
+import { Save as SaveIcon } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { canManageSettingsDestructiveActions, useAuth } from '@/lib/auth';
 import Modal from '@/components/Modal';
-import { CloseButton, DeleteIconButton, IconButton } from '@/components/ui/Button';
+import { CloseButton, DeleteIconButton, IconButton, EditIconButton } from '@/components/ui/Button';
 import ConfirmModal from '@/components/ConfirmModal';
 import { Input } from '@/components/ui/Field';
 import { Tooltip } from '@/components/ui/Tooltip';
@@ -134,7 +134,7 @@ export default function SettingsLocations() {
               {(l.address || l.roomType) && <div className="text-sm text-gray-600">{[l.address, l.roomType].filter(Boolean).join(' · ')}</div>}
             </div>
             <div className="flex shrink-0 gap-2">
-              {canManageLocations && <button className="opacity-90 hover:opacity-100 inline-flex items-center justify-center rounded-full bg-viridian/10 hover:bg-viridian/20 p-1.5" onClick={()=> setModal({ mode: 'edit', loc: l })} aria-label={t('common:actions.edit')}><Pencil className="w-4 h-4 text-viridian"/></button>}
+              {canManageLocations && <EditIconButton onClick={() => setModal({ mode: 'edit', loc: l })} aria-label={t('common:actions.edit')} />}
               {canManageLocations && <DeleteIconButton size="icon-compact" onClick={() => { setDeleteError(''); setDeleteLocation(l); }} aria-label={t('common:actions.delete')} />}
             </div>
           </div>

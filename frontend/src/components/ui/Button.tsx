@@ -1,5 +1,5 @@
 import type { ButtonHTMLAttributes, ReactNode } from 'react';
-import { Archive, ArchiveRestore, Plus, Trash2, X } from 'lucide-react';
+import { Archive, ArchiveRestore, Pencil, Plus, Trash2, X } from 'lucide-react';
 
 export type ButtonVariant =
   | 'primary'
@@ -91,6 +91,24 @@ export function CloseButton({
       {...props}
     >
       <X aria-hidden="true" />
+    </IconButton>
+  );
+}
+
+/** Keep the edit action circular even when a neighbouring button stretches the row. */
+export function EditIconButton(
+  props: Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'children' | 'className'> & {
+    'aria-label': string;
+  },
+) {
+  return (
+    <IconButton
+      {...props}
+      size="icon-compact"
+      variant="ghost"
+      className="shrink-0 self-center !rounded-full bg-viridian/10 text-viridian hover:bg-viridian/20"
+    >
+      <Pencil aria-hidden="true" />
     </IconButton>
   );
 }

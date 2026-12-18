@@ -1,3 +1,4 @@
+import { VisitorFeature } from '../taxonomy/entities/visitor-feature.entity';
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { Organization } from './entities/organization.entity';
@@ -23,6 +24,7 @@ import { OrgScopeGuard } from '../auth/org-scope.guard';
       Category,
       Tag,
       Cohort,
+      VisitorFeature,
       Activity,
       Project,
       User,

@@ -1,3 +1,4 @@
+import { InvitationMessageField } from '@/components/InvitationMessageField';
 import { invitationFeedback } from '@/lib/invitationFeedback';
 import OrganizationModulesMenu from '@/components/OrganizationModulesMenu';
 import { updateOrganizationModule, type OrganizationModule } from '@/lib/organizationModules';
@@ -594,6 +595,13 @@ function OrgTaxonomySettingsModal({
       renderItem: (item: OrgTaxonomySettingsSnapshot['parentOptions']['tags'][number]) => item.name,
     },
     {
+      key: 'visitorFeatures' as const,
+      title: 'Besuchermerkmale',
+      inheritAllLabel: 'Alle Besuchermerkmale übernehmen',
+      allowLabel: 'Eigene Besuchermerkmale erlauben',
+      renderItem: (item: OrgTaxonomySettingsSnapshot['parentOptions']['visitorFeatures'][number]) => item.name,
+    },
+    {
       key: 'cohorts' as const,
       title: autoT('ui_5ee833a989b0'),
       inheritAllLabel: autoT('ui_eb378040c8fa'),
@@ -666,10 +674,11 @@ function OrgTaxonomySettingsModal({
       categories: FolderOpen,
       tags: Tag,
       cohorts: UsersRound,
+      visitorFeatures: UsersRound,
     } as const;
 
     return (
-      <div className="grid gap-4 lg:grid-cols-3">
+      <div className="grid gap-4 lg:grid-cols-2">
         {sections.map((section) => {
           const Icon = sectionIcons[section.key];
           const entry = draft[section.key];
@@ -876,12 +885,13 @@ function OrgTaxonomySettingsModal({
         categories: FolderOpen,
         tags: Tag,
         cohorts: UsersRound,
+        visitorFeatures: UsersRound,
       } as const;
 
       return (
         <div className="space-y-5">
           {intro}
-          <div className="grid gap-4 lg:grid-cols-3">
+          <div className="grid gap-4 lg:grid-cols-2">
             {sections.map((section) => {
               const Icon = sectionIcons[section.key];
               const hasOverride = baseline
@@ -1210,6 +1220,7 @@ function OrgTaxonomySettingsModal({
                           {snapshot.fallbackSource.categories.sourceOrgName ||
                             snapshot.fallbackSource.tags.sourceOrgName ||
                             snapshot.fallbackSource.cohorts.sourceOrgName ||
+                            snapshot.fallbackSource.visitorFeatures.sourceOrgName ||
                             (snapshot.parentId
                               ? autoT('ui_3d072e66015a')
                               : 'systemweite Standardregel')}
@@ -1449,6 +1460,7 @@ export default function AdminOrgSetup() {
   const [orgName, setOrgName] = useState('');
   const [parentId, setParentId] = useState<string | 'root' | ''>('root');
   const [withAdmin, setWithAdmin] = useState(false);
+  const [adminMessage, setAdminMessage] = useState('');
   const [adminEmail, setAdminEmail] = useState('');
   const [adminName, setAdminName] = useState('');
   const [adminTemporaryPassword, setAdminTemporaryPassword] = useState('');
@@ -1570,6 +1582,8 @@ export default function AdminOrgSetup() {
         qc.invalidateQueries({ queryKey: ['categories', scopeKey] }),
         qc.invalidateQueries({ queryKey: ['tags', scopeKey] }),
         qc.invalidateQueries({ queryKey: ['cohorts', scopeKey] }),
+        qc.invalidateQueries({ queryKey: ['visitor-features', scopeKey] }),
+        qc.invalidateQueries({ queryKey: ['stats:visitor-features', scopeKey] }),
         qc.invalidateQueries({ queryKey: ['taxonomy-access', scopeKey] }),
       ]),
     );
@@ -1630,6 +1644,7 @@ export default function AdminOrgSetup() {
     setParentId(isSuperadmin ? 'root' : (user?.orgId ?? 'root'));
     setWithAdmin(false);
     setAdminEmail('');
+    setAdminMessage('');
     setAdminName('');
     setAdminTemporaryPassword('');
   };
@@ -1669,6 +1684,7 @@ export default function AdminOrgSetup() {
         } else {
           const invitation = await inviteUserApi({
             email: adminEmail.trim(),
+            message: adminMessage,
             name: adminName.trim() || adminEmail.split('@')[0],
             role: 'org_admin',
             orgId: org.id,
@@ -1941,6 +1957,9 @@ export default function AdminOrgSetup() {
                 />
                 <p className="text-xs text-gray-500 mt-1">{autoT('ui_14c8987e027b')}</p>
               </div>
+              {publicConfig.userProvisioningMode !== 'local' && (
+                <InvitationMessageField value={adminMessage} onChange={setAdminMessage} />
+              )}
               {publicConfig.userProvisioningMode === 'local' && (
                 <div className="rounded-lg border border-[var(--status-warning-border)] bg-[var(--status-warning-bg)] p-3">
                   <label className="mb-1 block text-sm font-medium text-[var(--text-primary)]">
@@ -2175,6 +2194,7 @@ function OrgRow({
     name: string;
     role: string;
   }> | null>(null);
+  const [inviteMessage, setInviteMessage] = useState('');
   const [inviteEmail, setInviteEmail] = useState('');
   const [deleteModalOpen, setDeleteModalOpen] = useState(false);
   const [inviteBusy, setInviteBusy] = useState(false);
@@ -2267,6 +2287,8 @@ function OrgRow({
     : 'Obere Ebene';
 
   const openMembers = async () => {
+    setInviteEmail('');
+    setInviteMessage('');
     setMembers(null);
     setOpen(true);
     try {
@@ -2552,7 +2574,8 @@ function OrgRow({
           </ul>
         )}
         <div className="mt-4 pt-4 border-t border-gray-200">
-          <label className="text-sm font-medium text-gray-700 mb-2 block">
+          <InvitationMessageField value={inviteMessage} onChange={setInviteMessage} />
+          <label className="text-sm font-medium text-gray-700 mt-3 mb-2 block">
             {autoT('ui_be454fe3dbfd')}
           </label>
           <div className="flex gap-2">
@@ -2572,10 +2595,13 @@ function OrgRow({
                   setInviteBusy(true);
                   const invitation = await inviteUserApi({
                     email: inviteEmail.trim(),
+                    message: inviteMessage,
                     role: 'user',
                     orgId: org.id,
                   });
                   const message = invitationFeedback(invitation);
+                  setInviteEmail('');
+                  setInviteMessage('');
                   setCopyMsg(message);
                   setTimeout(() => setCopyMsg(null), 1500);
                   showToast(message, { type: 'success' });
@@ -2705,6 +2731,8 @@ function OrgRow({
                 title={autoT('ui_34e44512beaa')}
                 items={moveDialog.preview.gained.cohorts}
               />
+              <MoveImpactList title="Wegfallende Besuchermerkmale" items={moveDialog.preview.lost.visitorFeatures} />
+              <MoveImpactList title="Neue Besuchermerkmale" items={moveDialog.preview.gained.visitorFeatures} />
             </div>
 
             <div className="rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
@@ -2725,6 +2753,9 @@ function OrgRow({
                 <strong>{moveDialog.preview.activityConflicts.cohorts.activities}</strong>
               </div>
               <div>
+                Aktivitäten mit nicht mehr verfügbaren Besuchermerkmalen <strong>{moveDialog.preview.activityConflicts.visitorFeatures.activities}</strong>
+              </div>
+              <div>
                 {autoT('ui_9bec8c0d2012')}{' '}
                 <strong>{moveDialog.preview.projectConflicts.categories.projects}</strong>
               </div>
@@ -2743,6 +2774,7 @@ function OrgRow({
                 title={autoT('ui_d18f4a6126e7')}
                 items={moveDialog.preview.activityConflicts.cohorts.items}
               />
+              <MoveImpactList title="Betroffene Besuchermerkmale" items={moveDialog.preview.activityConflicts.visitorFeatures.items} />
               <MoveImpactList
                 title={autoT('ui_ea80ef79974c')}
                 items={moveDialog.preview.projectConflicts.categories.items}

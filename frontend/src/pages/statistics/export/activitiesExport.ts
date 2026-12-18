@@ -1,3 +1,4 @@
+import { formatActivityDateGerman } from '@/lib/activityDate';
 import type { Activity } from '@/lib/activities';
 import { colorForActivityType } from '@/lib/colors';
 import { autoT } from '@/i18n/auto';
@@ -30,13 +31,6 @@ export function getActivityDurationMinutes(activity: Activity): number | undefin
   return start !== undefined && end !== undefined && end >= start ? end - start : undefined;
 }
 
-export function formatActivityDateGerman(date?: string | null) {
-  const safeDate = String(date || '').slice(0, 10);
-  const [year, month, day] = safeDate.split('-');
-  if (!year || !month || !day) return safeDate;
-  return `${day}.${month}.${year}`;
-}
-
 export function toActivityExportRows(
   activities: Activity[],
   getTypeLabel: ActivityTypeLabel,
@@ -54,10 +48,20 @@ export function toActivityExportRows(
   }));
 }
 
+// Undefined is the visitor table. An empty selection means the entire team.
+export function teamColumnHeaders(staffId?: string) {
+  return staffId === undefined ? [] : [staffId ? 'Einsatzzeit (min)' : 'Team-Mitglieder', 'Status'];
+}
+
+export function teamActivityValue(activity: Activity, staffId: string) {
+  if (!staffId) return activity.staff?.map(member => member.name).join(', ') || '';
+  return activity.staffTimes?.find(entry => entry.staffId === staffId)?.minutes ?? getActivityDurationMinutes(activity) ?? '';
+}
+
 function teamColumns(activity: Activity, staffId?: string): Array<string | number> {
-  if (!staffId) return [];
+  if (staffId === undefined) return [];
   return [
-    activity.staffTimes?.find((entry) => entry.staffId === staffId)?.minutes ?? getActivityDurationMinutes(activity) ?? '',
+    teamActivityValue(activity, staffId),
     activity.executionStatus === 'cancelled' ? 'Ausgefallen' : activity.executionStatus === 'planned' ? 'Geplant' : 'Durchgeführt',
   ];
 }
@@ -82,7 +86,7 @@ export function serializeActivitiesAsCsv(activities: Activity[], getTypeLabel: A
       autoT('ui_aff024fe4ab0'),
       autoT('ui_3c363836cf4e'),
       autoT('ui_d62550d402f1'),
-      ...(staffId ? ['Einsatzzeit (min)', 'Status'] : []),
+      ...teamColumnHeaders(staffId),
     ],
     ...rows.map((row, index) => [
       row.date,
@@ -158,7 +162,7 @@ export async function exportActivitiesAsExcel({
       autoT('ui_aff024fe4ab0'),
       autoT('ui_3c363836cf4e'),
       autoT('ui_d62550d402f1'),
-      ...(staffId ? ['Einsatzzeit (min)', 'Status'] : []),
+      ...teamColumnHeaders(staffId),
     ],
     ...rows.map((row, index) => [
       row.date,
@@ -190,7 +194,7 @@ export async function exportActivitiesAsExcel({
     { wch: 8 },
     { wch: 8 },
     { wch: 12 },
-    ...(staffId ? [{ wch: 18 }, { wch: 16 }] : []),
+    ...(staffId !== undefined ? [{ wch: staffId ? 18 : 40 }, { wch: 16 }] : []),
   ];
   for (let column = 0; column < (sheetRows[0]?.length || 0); column++) {
     const cell = worksheet[utils.encode_cell({ r: 0, c: column })] as unknown as

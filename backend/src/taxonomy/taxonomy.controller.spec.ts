@@ -29,6 +29,7 @@ describe('TaxonomyController org scoping', () => {
       categories: { canCreateOwn: true },
       tags: { canCreateOwn: true },
       cohorts: { canCreateOwn: true },
+      visitorFeatures: { canCreateOwn: true },
     })),
   };
 

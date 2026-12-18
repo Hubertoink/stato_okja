@@ -33,6 +33,7 @@ export default function RoleInfo({ role }: { role: Role }) {
   }, [open]);
   return (
     <div ref={anchor} className="profile-role">
+      <span className="text-sm font-medium">{t('roleInfo.heading')}</span>
       <Button
         variant="ghost"
         className="profile-role-trigger"

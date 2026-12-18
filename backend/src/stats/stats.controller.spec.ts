@@ -73,11 +73,12 @@ describe('StatsController org scoping', () => {
   it('monthly indicators: forwards all filters and preserves organization scope', async () => {
     await controller.getParticipantsTimeseries(
       { user: { role: 'superadmin', orgId: null }, effectiveOrgId: 'org-1' },
-      '2026-01-01', '2026-12-31', 'project-1', undefined, '1,3', 'project_open', 'completed,cancelled', 'open',
+      '2026-01-01', '2026-12-31', 'project-1', undefined, '1,3', 'project_open', 'completed,cancelled', 'open', 'staff-1', 'true',
     );
-    expect(service.getParticipantsTimeseries).toHaveBeenCalledWith(
-      '2026-01-01', '2026-12-31', 'org-1', undefined, 'project-1', 'project_open', [1, 3], ['completed', 'cancelled'], 'open',
-    );
+    expect(service.getParticipantsTimeseries).toHaveBeenCalledWith({
+      from: '2026-01-01', to: '2026-12-31', orgId: 'org-1', orgIds: undefined, projectId: 'project-1',
+      type: 'project_open', weekdays: [1, 3], executionStatuses: ['completed', 'cancelled'], closureState: 'open', staffId: 'staff-1', team: true,
+    });
   });
 
   it('summary: superadmin without scope uses null orgId', async () => {

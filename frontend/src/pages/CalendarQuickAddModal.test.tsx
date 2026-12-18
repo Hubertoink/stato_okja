@@ -1,3 +1,4 @@
+import { activityToday } from '@/lib/activityExecutionStatus';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Activity } from '@/lib/activities';
@@ -9,6 +10,10 @@ import ActivityCreatePage from './ActivityCreatePage';
 import { MemoryRouter } from 'react-router-dom';
 
 const state = vi.hoisted(() => ({ activity: undefined as Activity | undefined, mutate: vi.fn(), empty: [], projects: [] as Project[], tags: [{ id: 'tag-1', name: 'Projekt-Tag' }], categoryMode: 'multiple', categories: [{ id: 'c1', name: 'Sport' }, { id: 'c2', name: 'Musik' }], staff: [] as StaffMember[] }));
+vi.mock('@/lib/visitorFeatures', async original => ({
+  ...await original<typeof import('@/lib/visitorFeatures')>(),
+  useVisitorFeatures: () => ({ isSuccess: true, data: [{ id: 'first', name: 'Erstbesuche', active: true, kind: 'count', options: ['Anzahl'] }] }),
+}));
 vi.mock('@/lib/activities', () => ({
   useActivity: () => ({ data: state.activity }),
   useCreateActivity: () => ({ mutate: state.mutate }),
@@ -232,6 +237,22 @@ describe('planned activity workflow', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Speichern' }));
     expect(state.mutate).toHaveBeenCalledWith(expect.objectContaining({ executionStatus: 'planned', countTotal: 0, cohorts: [] }), expect.anything());
   });
+  it.each([activityToday(), '2020-11-01'])('documents a plan moved to %s by default', (date) => {
+    render(<ActivityQuickAdd dateISO={future} activity={plan()} onClose={vi.fn()} />);
+    fireEvent.change(document.querySelector('input[type="date"]')!, { target: { value: date } });
+    expect(screen.getByRole('button', { name: 'Stattgefunden' })).toBeInTheDocument();
+    expect(screen.getByLabelText('6-9 Jahre W')).toBeEnabled();
+    fireEvent.click(screen.getByRole('button', { name: 'Speichern' }));
+    expect(state.mutate.mock.calls[0][0].data).toMatchObject({ date, executionStatus: 'completed' });
+  });
+  it('allows explicitly planning a new activity after moving it to today', () => {
+    render(<ActivityQuickAdd dateISO={future} project={{ id: 'project-1', title: 'Sport', type: 'event', defaultStartTime: '15:00', defaultEndTime: '17:00' } as never} onClose={vi.fn()} />);
+    fireEvent.change(document.querySelector('input[type="date"]')!, { target: { value: activityToday() } });
+    fireEvent.click(screen.getByRole('button', { name: 'Stattgefunden' }));
+    fireEvent.click(screen.getByRole('menuitemradio', { name: 'Geplant' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Speichern' }));
+    expect(state.mutate).toHaveBeenCalledWith(expect.objectContaining({ executionStatus: 'planned' }), expect.anything());
+  });
   it('uses the same planning default on the standalone create page', () => {
     render(<MemoryRouter initialEntries={['/activities/new?date=' + future]}><ActivityCreatePage /></MemoryRouter>);
     expect(screen.getByRole('button', { name: 'Geplant' })).toBeInTheDocument();
@@ -330,4 +351,42 @@ it('requires times on the standalone activity create and edit pages', () => {
   fireEvent.click(screen.getByRole('button', { name: 'Speichern' }));
   expect(screen.getByLabelText('Start')).toHaveFocus();
   expect(state.mutate).not.toHaveBeenCalled();
+});
+
+it.each(['page', 'calendar'])('keeps visitor attributes separate from attendance and checks the total in the %s editor', editor => {
+  const initial = activity(1, 4);
+  state.activity = initial;
+  render(editor === 'page' ? <MemoryRouter><ActivityEditPage /></MemoryRouter> :
+    <ActivityQuickAdd dateISO={initial.date} activity={initial} onClose={vi.fn()} />);
+  const input = screen.getByLabelText('Erstbesuche – Anzahl');
+  expect(input).toHaveAttribute('max', '6');
+  expect(input).toHaveValue(null);
+  fireEvent.change(input, { target: { value: '7' } });
+  expect(input).toHaveValue(6);
+  fireEvent.change(input, { target: { value: '3' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Speichern' }));
+  const patch = state.mutate.mock.calls[0][0].data;
+  expect(patch.visitorFeatures).toEqual([{ featureId: 'first', counts: [3] }]);
+  expect(patch).not.toHaveProperty('countTotal');
+  expect(patch).not.toHaveProperty('cohorts');
+});
+
+it.each(['page', 'calendar'])('requires a correction when attendance drops below an existing visitor count in the %s editor', editor => {
+  const initial = { ...activity(1, 4), visitorFeatures: [{ featureId: 'first', counts: [6] }] };
+  state.activity = initial;
+  render(editor === 'page' ? <MemoryRouter><ActivityEditPage /></MemoryRouter> :
+    <ActivityQuickAdd dateISO={initial.date} activity={initial} onClose={vi.fn()} />);
+  const input = screen.getByLabelText('Erstbesuche – Anzahl');
+  const attendance = screen.getByLabelText('6-9 Jahre W');
+  fireEvent.change(attendance, { target: { value: '1' } });
+  expect(input).toHaveValue(6);
+  expect(input).toHaveAttribute('aria-invalid', 'true');
+  expect(screen.getByText(/zusammen höchstens 3/)).toBeVisible();
+  fireEvent.click(screen.getByRole('button', { name: 'Speichern' }));
+  expect(state.mutate).not.toHaveBeenCalled();
+  fireEvent.change(input, { target: { value: '2' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Speichern' }));
+  expect(state.mutate.mock.calls[0][0].data).toMatchObject({
+    countTotal: 3, visitorFeatures: [{ featureId: 'first', counts: [2] }],
+  });
 });

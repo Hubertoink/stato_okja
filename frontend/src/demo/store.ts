@@ -1,3 +1,5 @@
+import type { VisitorFeature } from '@/lib/visitorFeatures';
+import type { VisitorPeriod } from '@/pages/statistics/export/visitorFeatureExport';
 import { customStaffTimes } from '../lib/staffTimes';
 import { activityStatusForDate, isFutureActivityDate, isPlannedActivity } from '@/lib/activityExecutionStatus';
 import { DEMO_ORG_ID, DEMO_USER_ID, demoUser } from './config';
@@ -39,6 +41,7 @@ type DemoStore = {
   categories: Category[];
   tags: Tag[];
   cohorts: Cohort[];
+  visitorFeatures: VisitorFeature[];
   locations: Location[];
   staff: StaffMember[];
   contributors: Contributor[];
@@ -876,6 +879,7 @@ function createDemoStore(now = new Date()): DemoStore {
     categories,
     tags,
     cohorts,
+    visitorFeatures: [],
     locations,
     staff,
     contributors,
@@ -1237,6 +1241,7 @@ function filterActivityRecords(params: DemoQueryParams = {}): DemoActivityRecord
     if (projectIds.size > 0 && (!activity.projectId || !projectIds.has(activity.projectId))) return false;
     if (categoryIds.size > 0 && !activity.categoryIds.some((id) => categoryIds.has(id))) return false;
     if (tagIds.size > 0 && !activity.tagIds.some((id) => tagIds.has(id))) return false;
+    if (String(params.hasStaff) === 'true' && !activity.staffIds.length) return false;
     if (staffIds.size > 0 && !activity.staffIds.some((id) => staffIds.has(id))) return false;
     if (contributorIds.size > 0 && !activity.contributions?.some((entry) => contributorIds.has(entry.contributorId))) return false;
     if (hasContributions && !activity.contributions?.length) return false;
@@ -1324,24 +1329,26 @@ export function getDemoTaxonomySettings(): OrgTaxonomySettingsSnapshot {
     childCount: 0,
     directChildCount: 0,
     descendantCount: 0,
-    settings: { categories: typeSetting, tags: typeSetting, cohorts: typeSetting },
+    settings: { categories: typeSetting, tags: typeSetting, cohorts: typeSetting, visitorFeatures: typeSetting },
     settingsSource: {
       categories: { mode: 'explicit', sourceOrgId: DEMO_ORG_ID, sourceOrgName: 'Demo Jugendhaus' },
       tags: { mode: 'explicit', sourceOrgId: DEMO_ORG_ID, sourceOrgName: 'Demo Jugendhaus' },
       cohorts: { mode: 'explicit', sourceOrgId: DEMO_ORG_ID, sourceOrgName: 'Demo Jugendhaus' },
+      visitorFeatures: { mode: 'explicit', sourceOrgId: DEMO_ORG_ID, sourceOrgName: 'Demo Jugendhaus' },
     },
-    fallbackSettings: { categories: typeSetting, tags: typeSetting, cohorts: typeSetting },
+    fallbackSettings: { categories: typeSetting, tags: typeSetting, cohorts: typeSetting, visitorFeatures: typeSetting },
     fallbackSource: {
       categories: { mode: 'default', sourceOrgId: null, sourceOrgName: null },
       tags: { mode: 'default', sourceOrgId: null, sourceOrgName: null },
       cohorts: { mode: 'default', sourceOrgId: null, sourceOrgName: null },
+      visitorFeatures: { mode: 'default', sourceOrgId: null, sourceOrgName: null },
     },
-    childDefaults: { categories: typeSetting, tags: typeSetting, cohorts: typeSetting, allowChildAdminOverrides: true },
+    childDefaults: { categories: typeSetting, tags: typeSetting, cohorts: typeSetting, visitorFeatures: typeSetting, allowChildAdminOverrides: true },
     ownAdminPolicy: { allowChildAdminOverrides: true, sourceOrgId: DEMO_ORG_ID, sourceOrgName: 'Demo Jugendhaus' },
     permissions: { canEditSelf: true, canEditChildDefaults: true },
-    access: { categories: access, tags: access, cohorts: access },
-    parentOptions: { categories: [], tags: [], cohorts: [] },
-    childDefaultOptions: { categories: [], tags: [], cohorts: [] },
+    access: { categories: access, tags: access, cohorts: access, visitorFeatures: access },
+    parentOptions: { categories: [], tags: [], cohorts: [], visitorFeatures: [] },
+    childDefaultOptions: { categories: [], tags: [], cohorts: [], visitorFeatures: [] },
   };
 }
 
@@ -1456,7 +1463,7 @@ export function deleteDemoCohort(id: string) {
 }
 
 export function getDemoTaxonomyAccess() {
-  return { categories: { canCreateOwn: true }, tags: { canCreateOwn: true }, cohorts: { canCreateOwn: true } };
+  return { categories: { canCreateOwn: true }, tags: { canCreateOwn: true }, cohorts: { canCreateOwn: true }, visitorFeatures: { canCreateOwn: true } };
 }
 
 export function listDemoLocations(params: DemoQueryParams = {}): Location[] {
@@ -1729,9 +1736,6 @@ function normalizeActivityPayload(data: Partial<Activity> & Record<string, unkno
   const counts = { countMale, countFemale, countDiverse, countTotal };
   const date = String(data.date || fallback?.date || localIsoDate(new Date())).slice(0, 10);
   const executionStatus = activityStatusForDate(status(data.executionStatus ?? fallback?.executionStatus), date);
-  if (executionStatus === 'planned' && !isFutureActivityDate(date) && fallback?.executionStatus !== 'planned') {
-    throw new Error('Neue Planungen benötigen ein zukünftiges Datum.');
-  }
   if ((isPlannedActivity(executionStatus) || isFutureActivityDate(date)) && countTotal > 0) {
     throw new Error('Besucherzahlen können erst nach der Durchführung erfasst werden.');
   }
@@ -1760,6 +1764,7 @@ function normalizeActivityPayload(data: Partial<Activity> & Record<string, unkno
     staffTimes: customStaffTimes(data.staffTimes ?? fallback?.staffTimes ?? [], staffIds, duration),
     contributions,
     ...counts,
+    visitorFeatures: data.visitorFeatures ?? fallback?.visitorFeatures ?? [],
     cohorts: Array.isArray(data.cohorts) ? data.cohorts : fallback?.cohorts ?? cohortBreakdown(counts, `${fallback?.id || 'new'}:${Date.now()}`),
   };
 }
@@ -1802,6 +1807,54 @@ function participantValue(activity: Activity, field: 'countMale' | 'countFemale'
   return Number(activity[field] || 0);
 }
 
+export function demoVisitorFeatures(id?: string, data?: Partial<VisitorFeature>) {
+  if (!data) return clone(store.visitorFeatures);
+  if (id) {
+    const feature = store.visitorFeatures.find(item => item.id === id);
+    if (!feature) throw new Error('Unbekanntes Besuchermerkmal');
+    feature.active = data.active ?? feature.active;
+    feature.description = data.description ?? feature.description;
+    return clone(feature);
+  }
+  const options = data.kind === 'count' ? ['Anzahl'] : data.kind === 'binary' ? ['Ja', 'Nein'] : data.options || [];
+  if (!data.name?.trim() || !data.kind || (data.kind === 'distribution' && options.length < 2)) {
+    throw new Error('Ungültiges Besuchermerkmal');
+  }
+  const feature: VisitorFeature = {
+    id: nextId('feature'), name: data.name, kind: data.kind, active: true, options,
+    projectId: data.projectId ?? null, activityType: data.activityType ?? null, description: data.description || '',
+  };
+  store.visitorFeatures.push(feature);
+  return clone(feature);
+}
+
+export function demoVisitorStatistics(params: DemoQueryParams) {
+  const feature = store.visitorFeatures.find(item => item.id === params.featureId);
+  if (!feature) throw new Error('Unbekanntes Besuchermerkmal');
+  const period = (month: string): VisitorPeriod => ({
+    month, recorded: 0, total: 0, recordedActivities: 0, activities: 0, counts: feature.options.map(() => 0),
+  });
+  const total = period('');
+  const months = new Map<string, VisitorPeriod>();
+  for (const activity of filterActivityRecords({ ...params, executionStatuses: 'completed' })) {
+    if (feature.projectId && feature.projectId !== activity.projectId) continue;
+    if (feature.activityType && feature.activityType !== activity.type) continue;
+    const key = activity.date.slice(0, 7);
+    const current = months.get(key) ?? period(key);
+    months.set(key, current);
+    const entry = activity.visitorFeatures?.find(item => item.featureId === feature.id);
+    for (const row of [total, current]) {
+      row.activities++;
+      row.total += activity.countTotal ?? 0;
+      if (!entry) continue;
+      row.recordedActivities++;
+      row.recorded += activity.countTotal ?? 0;
+      entry.counts.forEach((value, i) => { row.counts[i] += value; });
+    }
+  }
+  return { total, months: [...months.values()].sort((a, b) => a.month.localeCompare(b.month)) };
+}
+
 export function getDemoTeamStats(params: DemoQueryParams = {}) {
   const rows = new Map<string, { date: string; staffId: string; name: string; type: string; status: string; minutes: number; assignments: number }>();
   for (const activity of filterActivityRecords(params).map(hydrateActivity)) {
@@ -1819,7 +1872,7 @@ export function getDemoTeamStats(params: DemoQueryParams = {}) {
 }
 
 export function getDemoStatsSummary(params: DemoQueryParams = {}) {
-  const activities = filterActivityRecords(params).filter((activity) => activity.executionStatus !== 'planned').map(hydrateActivity);
+  const activities = filterActivityRecords(params).filter((activity) => String(params.team) === 'true' || activity.executionStatus !== 'planned').map(hydrateActivity);
   const totalActivities = activities.length;
   const totalParticipants = activities.reduce((sum, activity) => sum + participantValue(activity, 'countTotal'), 0);
   const totalDurationMinutes = activities.reduce(
@@ -1972,7 +2025,7 @@ export function getDemoStatisticsYears() {
 }
 
 export function getDemoStatsOverview(params: DemoQueryParams = {}): StatsOverviewResponse {
-  const activities = filterActivityRecords(params).filter((activity) => activity.executionStatus !== 'planned').map(hydrateActivity);
+  const activities = filterActivityRecords(params).filter((activity) => String(params.team) === 'true' || activity.executionStatus !== 'planned').map(hydrateActivity);
   const summaryBase = getDemoStatsSummary(params);
   const byType = new Map<string, { count: number; totalParticipants: number }>();
   const byCohort = new Map<string, { male: number; female: number; diverse: number }>();

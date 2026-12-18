@@ -14,3 +14,19 @@
   pointer-events: none;
   overflow-wrap: anywhere;
 }
+
+.app-action-tooltip.app-tooltip-note {
+  padding: 0.5rem 0.75rem;
+  background: var(--surface-elevated);
+  color: var(--text-primary);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-surface);
+  box-shadow: var(--card-shadow), 0 0.25rem 1rem color-mix(in srgb, var(--text-primary) 10%, transparent);
+  font-size: 0.875rem;
+  font-weight: 400;
+  line-height: 1.5;
+  white-space: pre-line;
+  pointer-events: auto;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}

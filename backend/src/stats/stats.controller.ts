@@ -1,4 +1,4 @@
-import { applyDecorators, Controller, Get, Query, UseGuards, Req } from '@nestjs/common';
+import { applyDecorators, Controller, Get, ParseUUIDPipe, Query, UseGuards, Req } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiQuery } from '@nestjs/swagger';
 import { StatsService } from './stats.service';
 import { JwtAuthGuard } from '../auth/jwt.guard';
@@ -109,6 +109,25 @@ export class StatsController {
     return this.statsService.getAvailableYears(orgId, orgIds);
   }
 
+  @Get('visitor-features')
+  @ApiBaseStatsQueries()
+  async getVisitorFeatures(
+    @Req() req: ReqWithScope,
+    @Query('featureId', ParseUUIDPipe) featureId: string,
+    @Query('from') from?: string,
+    @Query('to') to?: string,
+    @Query('projectId') projectId?: string,
+    @Query('type') type?: string,
+    @Query('orgId') orgIdQuery?: string,
+    @Query('weekdays') weekdaysCsv?: string,
+    @Query('closureState') closureState?: string,
+  ) {
+    const { orgId } = await this.resolveOrgFilter(req, orgIdQuery);
+    return this.statsService.getVisitorFeatureStatistics({
+      orgId, from, to, projectId, type, weekdays: parseWeekdays(weekdaysCsv), closureState: parseClosureState(closureState),
+    }, featureId);
+  }
+
   @Get('team')
   async getTeamStatistics(
     @Req() req: ReqWithScope,
@@ -207,6 +226,8 @@ export class StatsController {
   @Get('participants-timeseries')
   @ApiOperation({ summary: 'Zeitverlauf der Teilnehmenden (pro Tag)' })
   @ApiBaseStatsQueries()
+  @ApiQuery({ name: 'team', required: false, type: Boolean })
+  @ApiQuery({ name: 'staffId', required: false, format: 'uuid' })
   async getParticipantsTimeseries(
     @Req() req: ReqWithScope,
     @Query('from') from?: string,
@@ -217,10 +238,15 @@ export class StatsController {
     @Query('type') type?: string,
     @Query('executionStatuses') executionStatusesCsv?: string,
     @Query('closureState') closureState?: string,
+    @Query('staffId', new ParseUUIDPipe({ optional: true })) staffId?: string,
+    @Query('team') team?: string,
   ) {
     const [, , orgId, orgIds, , , weekdays] = await this.resolveBaseStatsArgs(req, from, to, projectId, orgIdQuery, weekdaysCsv);
-    return this.statsService.getParticipantsTimeseries(from, to, orgId, orgIds, projectId, type, weekdays,
-      parseExecutionStatuses(executionStatusesCsv), parseClosureState(closureState));
+    return this.statsService.getParticipantsTimeseries({
+      from, to, orgId, orgIds, projectId, type, weekdays, staffId, team: team === 'true',
+      executionStatuses: parseExecutionStatuses(executionStatusesCsv),
+      closureState: parseClosureState(closureState),
+    });
   }
 
   @Get('by-category')

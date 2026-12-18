@@ -10,9 +10,9 @@ import { StatisticsTabs } from '@/components/AnnualTargetCards';
 import { formatStatisticsReportPeriod } from './statistics/reportPeriod';
 import { useTranslation } from 'react-i18next';
 import { useActiveOrganizationName } from '@/lib/useActiveOrganizationName';
-import { VisitorFeatureStatistics, type VisitorFeatureHandle } from './statistics/VisitorFeatureStatistics';
+import { useVisitorFeatureFilter, VisitorFeatureStatistics, type VisitorFeatureHandle } from './statistics/VisitorFeatureStatistics';
 import { TeamStatistics, TeamMemberChips, type TeamStatisticsHandle } from './statistics/TeamStatistics';
-import { useState, useMemo, useRef, useEffect, useCallback } from 'react';
+import { useState, useMemo, useRef, useEffect } from 'react';
 import {
   ResponsiveContainer,
   Tooltip,
@@ -150,7 +150,6 @@ function getActivityTypeLabel(type?: string | null) {
 }
 
 export default function Statistics() {
-  const [currentFeature, setCurrentFeature] = useState<{ scopeKey: string; id: string }>();
   const featureRef = useRef<VisitorFeatureHandle>(null);
   const teamStatisticsRef = useRef<TeamStatisticsHandle>(null);
   const [selectedTeamMember, setSelectedTeamMember] = useState('');
@@ -302,15 +301,14 @@ export default function Statistics() {
     [teamMembers, teamQuery.data],
   );
   useEffect(() => { setSelectedTeamMember(''); }, [scopeKey]);
-  const setFeatureId = useCallback((id: string) => setCurrentFeature({ scopeKey, id }), [scopeKey]);
-  const featureId = currentFeature?.scopeKey === scopeKey ? currentFeature.id : '';
-  const teamMemberFilter = audience === 'team' ? (
+  const featureFilter = useVisitorFeatureFilter(audience === 'features', scopeKey);
+  const audienceFilter = audience === 'features' ? featureFilter.chips : audience === 'team' ? (
     <TeamMemberChips people={teamPeople} selectedId={selectedTeamMember} onChange={setSelectedTeamMember} />
   ) : null;
   const monthCountsQ = useStatisticsMonthCounts(
     statsParams, scopeKey, selectedYear, ready && filterMode === 'month' && !isCustomRange,
     audience === 'team' ? { staffId: selectedTeamMember || undefined } : undefined,
-    audience === 'features' ? featureId : undefined,
+    audience === 'features' ? featureFilter.feature?.id ?? '' : undefined,
   );
   const monthCounts = monthlyActivityCounts(monthCountsQ.data ?? [], selectedYear);
   const monthMaximum = Math.max(0, ...monthCounts);
@@ -1336,7 +1334,7 @@ export default function Statistics() {
                       {autoT('ui_dc3decbb9384')}
                     </Button>
                     <Button
-                      disabled={isExportInProgress}
+                      disabled={isExportInProgress || (audience === 'features' && !featureFilter.feature)}
                       onClick={() => audience === 'features' ? featureRef.current?.export() : audience === 'team' ? teamStatisticsRef.current?.export() : setReportExportOpen(true)}
                       title={autoT('ui_8dbb5c1c7f40')}
                     >
@@ -1461,7 +1459,7 @@ export default function Statistics() {
                       )}
                     </section>
 
-                    {teamMemberFilter}
+                    {audienceFilter}
                   </div>
                 )}
               </div>
@@ -1551,7 +1549,7 @@ export default function Statistics() {
 
                 <div ref={reportExportTriggerRef} className="flex items-center gap-2 sm:ml-0">
                   <Button
-                    disabled={isExportInProgress}
+                    disabled={isExportInProgress || (audience === 'features' && !featureFilter.feature)}
                     onClick={() => audience === 'features' ? featureRef.current?.export() : audience === 'team' ? teamStatisticsRef.current?.export() : setReportExportOpen(true)}
                     title={autoT('ui_4e4a0d7117ee')}
                   >
@@ -1632,7 +1630,7 @@ export default function Statistics() {
                 </div>
               </div>
 
-              {teamMemberFilter}
+              {audienceFilter}
 
               {projectsAll.length > 0 && (
                 <div className="mt-5">
@@ -1751,7 +1749,7 @@ export default function Statistics() {
         })()}
       </SurfaceCard>
 
-      {audience === 'features' ? <VisitorFeatureStatistics key={scopeKey} ref={featureRef} params={statsParams} onFeatureChange={setFeatureId} />
+      {audience === 'features' ? <VisitorFeatureStatistics key={scopeKey} ref={featureRef} params={statsParams} selection={featureFilter} />
         : audience === 'team' ? <TeamStatistics ref={teamStatisticsRef} params={statsParams} query={teamQuery} staffId={selectedTeamMember}
         firstActivity={firstActivity} /> : <DataTransition variant="statistics" showStatus={false} pending={overviewQ.isPending || overviewQ.isPlaceholderData}
         refreshing={overviewQ.isFetching} error={overviewQ.isError}

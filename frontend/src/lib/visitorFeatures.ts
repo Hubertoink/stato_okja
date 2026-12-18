@@ -18,11 +18,11 @@ export type VisitorCounts = { featureId: string; counts: number[] };
 export type FeatureInput = Omit<VisitorFeature, 'id' | 'isInherited' | 'sourceOrgName' | 'active'>;
 const path = '/taxonomy/visitor-features';
 
-export function useVisitorFeatures() {
+export function useVisitorFeatures(enabled = true) {
   const { scopeKey, ready } = useOrgScopedQueryState();
   return useQuery({
     queryKey: ['visitor-features', scopeKey],
-    enabled: ready,
+    enabled: ready && enabled,
     queryFn: async () => (await api.get<VisitorFeature[]>(path)).data,
     staleTime: 30_000,
   });

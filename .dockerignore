@@ -1,4 +1,7 @@
 .git
+.temp/
+.agents/
+.scratch/
 .github
 .vscode
 node_modules

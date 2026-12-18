@@ -1,10 +1,9 @@
 StatO Desktop für Windows verbindet sich mit einer bestehenden StatO-Installation und öffnet die Weboberfläche in einem eigenen Electron-App-Fenster.
 
-### Neu in __VERSION__
+### Version __VERSION__
 
-- Mit StatO-Server 1.27.2 erscheinen gespeicherte Aktivitäten schneller in der Liste und im Kalender. Beim Wechsel der Organisation werden die Filter zurückgesetzt.
-- Ebenfalls ab Serverversion 1.27.2 lassen sich Aktivitäten nach Besuchermerkmalen filtern und deren Diagramme als PNG herunterladen.
-- Die Windows-App verwendet weiterhin Electron 45.7.0. Das Desktop-Update aktualisiert den verbundenen Server nicht.
+- Diese Ausgabe bringt den Windows-Installer und die Update-Dateien auf den Versionsstand des StatO-Servers __VERSION__. Die Bedienung der Windows-App und die Electron-Version 45.7.0 bleiben unverändert.
+- StatO-Server __VERSION__ korrigiert die API-Weiterleitung im allgemeinen Frontend-Image und entfernt URLs aus den Nginx-Zugriffsprotokollen. Dafür muss die Serverinstallation separat aktualisiert werden.
 
 ### Installation und einmaliger Umstieg
 

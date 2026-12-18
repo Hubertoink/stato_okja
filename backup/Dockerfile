@@ -1,18 +1,23 @@
-FROM postgres:16-trixie AS postgres-client
+FROM postgres:16-alpine3.25 AS postgres-client
 
-# Ship only the PostgreSQL 16 clients. Match the distribution of their shared libraries.
-FROM debian:trixie-slim AS runner
-RUN apt-get update -o APT::Update::Error-Mode=any \
-  && apt-get upgrade -y --no-install-recommends \
-  && apt-get install -y --no-install-recommends ca-certificates libpq5 libreadline8t64 liblz4-1 libzstd1 zlib1g util-linux \
-  && rm -rf /var/lib/apt/lists/*
-COPY --from=postgres-client /usr/lib/postgresql/16/bin/pg_dump /usr/lib/postgresql/16/bin/pg_restore /usr/lib/postgresql/16/bin/pg_isready /usr/lib/postgresql/16/bin/psql /usr/local/bin/
+# Use GNU tools and a POSIX-compatible shell, without BusyBox applets.
+FROM alpine:3.25 AS runner
+RUN --mount=type=tmpfs,target=/var/cache/apk \
+    apk update && apk upgrade \
+    && apk add oils-for-unix-binsh coreutils tar gzip findutils diffutils flock \
+        ca-certificates-bundle libpq libedit zstd-libs lz4-libs zlib \
+    && apk del busybox \
+    && test ! -e /bin/busybox
 
-COPY backup/container-backup.sh /usr/local/bin/stato-container-backup
-COPY backup/scheduler.sh /usr/local/bin/stato-backup-scheduler
-RUN chmod 0555 /usr/local/bin/stato-backup-scheduler
-RUN chmod 0555 /usr/local/bin/stato-container-backup \
-  && pg_dump --version && pg_restore --version && pg_isready --version && psql --version
+# Keep the complete APK inventory and omit the original BusyBox layer.
+FROM scratch
+COPY --from=runner / /
+COPY --from=postgres-client /usr/local/bin/pg_dump /usr/local/bin/pg_restore /usr/local/bin/pg_isready /usr/local/bin/psql /usr/local/bin/
+
+COPY --chmod=0555 backup/container-backup.sh /usr/local/bin/stato-container-backup
+COPY --chmod=0555 backup/scheduler.sh /usr/local/bin/stato-backup-scheduler
+RUN flock --version \
+    && pg_dump --version && pg_restore --version && pg_isready --version && psql --version
 
 ENTRYPOINT ["/bin/sh", "-lc"]
 CMD ["/usr/local/bin/stato-backup-scheduler"]

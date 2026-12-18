@@ -20,7 +20,7 @@ test('workflows and composite builds use pinned external actions', () => {
   assert.equal(docker.jobs['pr-images'].permissions, undefined);
   const sbom = docker.jobs['security-scan'].steps.find(step => step.uses?.startsWith('anchore/sbom-action@'));
   assert.equal(sbom.with['upload-release-assets'], false);
-  assert.equal(docker.jobs['security-scan'].permissions['security-events'], 'write');
+  assert.equal(docker.jobs['image-security'].permissions['security-events'], 'write');
   assert.equal(docker.jobs['github-release'].permissions.contents, 'write');
 });
 
@@ -52,4 +52,49 @@ test('local design tools distinguish ignored files and literal variant markers',
   const page = parseSvelteComponentFile('<script>let n = 1;</script\t\n data-end><p>{n}</p><style>p{}</style >');
   assert.equal(page.markup, '<p>{n}</p>');
   assert.deepEqual(page.cssLines, ['p{}']);
+});
+
+test('both native scans block publication and preserve unfiltered reports', () => {
+  const { jobs } = config('workflows/docker-images.yml');
+  const scan = jobs['image-security'];
+  assert.deepEqual(scan.strategy.matrix.include, [
+    { arch: 'amd64', runner: 'ubuntu-latest' },
+    { arch: 'arm64', runner: 'ubuntu-24.04-arm' },
+  ]);
+  assert.equal(scan['runs-on'], '${{ matrix.runner }}');
+  assert.equal(scan.strategy['fail-fast'], false);
+  const builds = scan.steps.filter(step => step.with?.load);
+  assert.equal(builds.length, 3);
+  for (const { with: options } of builds) {
+    assert.equal(options.platforms, 'linux/${{ matrix.arch }}');
+    assert.equal(options.pull, true);
+    assert.equal(options['no-cache-filters'], 'runner');
+    const report = scan.steps.find(step => step.with?.['image-ref'] === options.tags);
+    assert.equal(report.with['ignore-unfixed'], false);
+    assert.equal(report.with.severity, 'UNKNOWN,LOW,MEDIUM,HIGH,CRITICAL');
+  }
+  assert.ok(scan.steps.some(step => step.with?.path === 'trivy-*.sarif'));
+  assert.ok(scan.steps.some(step => step.run?.includes('scripts/scan-runtime-image.sh docker')));
+  const check = jobs['security-scan'];
+  assert.deepEqual(check.needs, ['image-security']);
+  assert.equal(check.if, 'always()');
+  assert.equal(check.steps[0].env.RESULT, '${{ needs.image-security.result }}');
+  assert.match(check.steps[0].run, /= success/);
+  for (const job of Object.values(jobs)) {
+    if (job.steps.some(step => step.uses === './.github/actions/publish-scanned-image')) {
+      assert.ok(job.needs.includes('security-scan'));
+    }
+  }
+});
+
+test('only the promotion jobs may assign latest', () => {
+  const { jobs } = config('workflows/docker-images.yml');
+  for (const name of ['frontend', 'frontend-stack', 'frontend-onprem', 'backend', 'backup']) {
+    const meta = jobs[name].steps.find(step => step.uses?.startsWith('docker/metadata-action@'));
+    assert.equal(meta.with.flavor, 'latest=false');
+    assert.doesNotMatch(meta.with.tags, /value=latest/);
+  }
+  for (const name of ['promote-latest', 'manual-promote-latest']) {
+    assert.ok(jobs[name].steps.some(step => step.run?.includes('scripts/promote-scanned-release.sh')));
+  }
 });

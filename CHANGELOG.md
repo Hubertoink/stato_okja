@@ -9,6 +9,20 @@ und dieses Projekt hält sich an [Semantic Versioning](https://semver.org/lang/d
 
 ## [Unreleased]
 
+## [1.27.3] - 2026-12-18
+
+### Server und Installation
+
+- Die Container für Backend, Frontend und Datensicherung sind deutlich kleiner. StatO verwendet für alle drei Dienste Alpine Linux und prüft die installierten Pakete auf AMD64 und ARM64.
+- Das allgemeine Frontend-Image leitet API-Anfragen wieder an das lokale Backend weiter. Damit entfällt der Fehler HTTP 502, der bei Version 1.27.2 auftreten konnte. Das vom Installer verwendete On-Prem-Image war davon bereits ausgenommen.
+- Die Nginx-Zugriffsprotokolle enthalten keine URLs oder Referrer mehr. Damit bleiben auch die Tokens in Einladungslinks, Passwortlinks und Umfragelinks aus diesen Protokollen heraus.
+- Vor der Freigabe prüft StatO die Proxy-Konfiguration und die Paketerkennung beider Plattformen. Der Docker-Tag `latest` wird erst nach der gemeinsamen Prüfung gesetzt.
+
+### Hinweise zum Update
+
+- Vor dem Update Datenbank und Uploads sichern. Für das Update von 1.27.2 auf 1.27.3 ist keine neue Datenbankmigration erforderlich.
+- Für die Änderungen an den Containern den Server aktualisieren und die Container neu erstellen. Die Windows-App wird separat verteilt.
+
 ## [1.27.2] - 2026-12-18
 
 ### Aktivitäten und Organisationswechsel

@@ -10,12 +10,11 @@ import {
   useStaff,
   useUpdateStaff,
 } from '@/lib/staff';
-import { Pencil } from 'lucide-react';
 import { api } from '@/lib/api';
 import { STAFF_ROLE_LABEL, StaffFormModal } from '@/components/settings/EntityFormModals';
 import { autoT } from '@/i18n/auto';
 import { canManageSettingsDestructiveActions, useAuth } from '@/lib/auth';
-import { ArchiveIconButton, DeleteIconButton, IconButton } from '@/components/ui/Button';
+import { ArchiveIconButton, DeleteIconButton, EditIconButton } from '@/components/ui/Button';
 
 export default function SettingsTeam() {
   const { user } = useAuth();
@@ -106,15 +105,11 @@ export default function SettingsTeam() {
                   }
                 />
               )}
-              {canManageTeam && <IconButton
-                size="icon-compact" variant="ghost"
-                className="!rounded-full bg-viridian/10 hover:bg-viridian/20 text-viridian"
+              {canManageTeam && <EditIconButton
                 title={autoT('ui_104f3bfdc340')}
                 aria-label={autoT('ui_3829918a22c4', { value0: m.name })}
                 onClick={() => setModal({ mode: 'edit', member: m })}
-              >
-                <Pencil className="w-4 h-4 text-viridian" />
-              </IconButton>}
+              />}
               {canManageTeam && <DeleteIconButton
                 size="icon-compact"
                 title={autoT('ui_ffa5a8a7e21d')}

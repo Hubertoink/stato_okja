@@ -14,3 +14,12 @@
   pointer-events: none;
   overflow-wrap: anywhere;
 }
+
+.app-action-tooltip.app-tooltip-note {
+  padding: 0.5rem 0.75rem;
+  line-height: 1.5;
+  white-space: pre-line;
+  pointer-events: auto;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}

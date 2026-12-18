@@ -1,10 +1,9 @@
 import { ContributorFormModal } from '@/components/settings/ContributorFormModal';
 import { useCallback, useState } from 'react';
-import { Pencil } from 'lucide-react';
 import SettingsEntityHeader from '@/components/settings/SettingsEntityHeader';
 import EntityRemovalDialog from '@/components/settings/EntityRemovalDialog';
 import { Tooltip } from '@/components/ui/Tooltip';
-import { ArchiveIconButton, DeleteIconButton, IconButton } from '@/components/ui/Button';
+import { ArchiveIconButton, DeleteIconButton, EditIconButton } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Field';
 import { canManageSettingsDestructiveActions, useAuth } from '@/lib/auth';
 import { contributionError, contributorUsage, useDeleteContributor, useContributors, useSaveContributor, type Contributor } from '@/lib/contributors';
@@ -37,7 +36,7 @@ export default function SettingsContributors() {
         {!person.active && <Tooltip text="Reaktivieren"><ArchiveIconButton size="icon-compact" restore disabled={save.isPending} aria-label={`${person.name} reaktivieren`} onClick={async () => {
           setError(''); try { await save.mutateAsync({ id: person.id, active: true }); } catch (err) { setError(contributionError(err)); }
         }} /></Tooltip>}
-        <Tooltip text="Bearbeiten"><IconButton size="icon-compact" variant="ghost" className="!rounded-full bg-viridian/10 hover:bg-viridian/20 text-viridian" aria-label={`${person.name} bearbeiten`} onClick={() => setEditing(person)}><Pencil /></IconButton></Tooltip>
+        <Tooltip text="Bearbeiten"><EditIconButton aria-label={`${person.name} bearbeiten`} onClick={() => setEditing(person)} /></Tooltip>
         <Tooltip text="Löschen"><DeleteIconButton size="icon-compact" aria-label={`${person.name} löschen`} onClick={() => setRemoving(person)} /></Tooltip>
       </div>}
     </div>)}</div>

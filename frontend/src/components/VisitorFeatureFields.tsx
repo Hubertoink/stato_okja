@@ -1,8 +1,9 @@
-import { useId, useState } from 'react';
+import { useId } from 'react';
 import { Info } from 'lucide-react';
 import ActivityCohortCountField from './ActivityCohortCountField';
 import { Button, CloseButton } from './ui/Button';
 import { FieldError } from './ui/Field';
+import { Tooltip } from './ui/Tooltip';
 import {
   featureLabels,
   featureValues,
@@ -109,7 +110,6 @@ function FeatureRow({
   tapMode?: boolean;
   onChange?: (counts?: number[]) => void;
 }) {
-  const [hintOpen, setHintOpen] = useState(false);
   const id = useId();
   const editable = onChange && feature.active && matches;
   const single = feature.kind === 'count';
@@ -142,17 +142,16 @@ function FeatureRow({
         <div className={editable && single ? 'col-span-3 min-w-0' : 'col-span-4 min-w-0'}>
           <div className="flex flex-wrap items-center gap-x-2">
             {feature.description ? (
-              <Button
-                variant="ghost"
-                size="sm"
-                className="min-w-0 !justify-start !gap-1 !px-0 !py-0 text-left !text-sm !font-normal !text-viridian max-[359px]:!text-xs"
-                aria-expanded={hintOpen}
-                aria-controls={id + '-hint'}
-                onClick={() => setHintOpen(!hintOpen)}
-              >
-                <span className="min-w-0 hyphens-auto break-words">{feature.name}</span>
-                <Info aria-hidden className="shrink-0" />
-              </Button>
+              <Tooltip text={feature.description} trigger="click">
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  className="min-w-0 !justify-start !gap-1 !px-0 !py-0 text-left !text-sm !font-normal !text-viridian max-[359px]:!text-xs"
+                >
+                  <span className="min-w-0 hyphens-auto break-words">{feature.name}</span>
+                  <Info aria-hidden className="shrink-0" />
+                </Button>
+              </Tooltip>
             ) : (
               <span className="min-w-0 hyphens-auto break-words">{feature.name}</span>
             )}
@@ -175,15 +174,6 @@ function FeatureRow({
           />
         )}
       </div>
-      {feature.description && (
-        <p
-          id={id + '-hint'}
-          hidden={!hintOpen}
-          className="my-1 whitespace-pre-line break-words text-xs text-[var(--text-secondary)]"
-        >
-          {feature.description}
-        </p>
-      )}
       {editable && !single && (
         <div className="mt-1 flex flex-wrap items-end gap-x-4 gap-y-2">
           {feature.options.map((label, index) => (

@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react';
-import { Pencil, Plus, Save } from 'lucide-react';
+import { Plus, Save } from 'lucide-react';
 import { useAuth, canManageSettingsDestructiveActions } from '@/lib/auth';
 import { useTaxonomyAccess } from '@/lib/taxonomy';
 import { useProjects } from '@/lib/projects';
@@ -13,7 +13,7 @@ import {
 import Modal from '@/components/Modal';
 import { useEditorShortcuts } from '@/lib/useEditorShortcuts';
 import { Tooltip } from '@/components/ui/Tooltip';
-import { ArchiveIconButton, CloseButton, IconButton } from '@/components/ui/Button';
+import { ArchiveIconButton, CloseButton, IconButton, EditIconButton } from '@/components/ui/Button';
 import { Input, Select, Textarea, FieldLabel, FieldHint, FieldError } from '@/components/ui/Field';
 import Toggle from '@/components/Toggle';
 
@@ -166,17 +166,12 @@ function FeatureList() {
             </div>
             {canManage && !item.isInherited && (
               <div className="flex shrink-0 items-center gap-2">
-                <IconButton
-                  variant="ghost"
-                  size="icon-compact"
-                  className="!h-7 !w-7 !rounded-full !bg-viridian/10 !text-viridian hover:!bg-viridian/20"
+                <EditIconButton
                   title="Bearbeiten"
                   aria-label={item.name + ' bearbeiten'}
                   disabled={save.isPending}
                   onClick={() => open(item)}
-                >
-                  <Pencil aria-hidden />
-                </IconButton>
+                />
                 <ArchiveIconButton
                   size="icon-compact"
                   restore={!item.active}

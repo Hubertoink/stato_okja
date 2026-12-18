@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import Toggle from '@/components/Toggle';
 import { Cohort, useCohorts, useCreateCohort, useDeleteCohort, useTaxonomyAccess, useUpdateCohort } from '@/lib/taxonomy';
-import { Pencil, Save as SaveIcon } from 'lucide-react';
+import { Save as SaveIcon } from 'lucide-react';
 import ConfirmModal from '@/components/ConfirmModal';
 import { api } from '@/lib/api';
 import { useEditorShortcuts } from '@/lib/useEditorShortcuts';
@@ -9,7 +9,7 @@ import { autoT } from '@/i18n/auto';
 import { canManageSettingsDestructiveActions, useAuth } from '@/lib/auth';
 import Modal from '@/components/Modal';
 import { Tooltip } from '@/components/ui/Tooltip';
-import { ArchiveIconButton, CloseButton, DeleteIconButton, IconButton } from '@/components/ui/Button';
+import { ArchiveIconButton, CloseButton, DeleteIconButton, IconButton, EditIconButton } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Field';
 
 function CohortForm({ initial, onSubmit, onCancel }: { initial?: Partial<Cohort>; onSubmit: (d: Partial<Cohort>) => void; onCancel: () => void }) {
@@ -147,14 +147,11 @@ export default function SettingsCohorts() {
               )}
               {canManage && (
                 <>
-                  <button
-                    className="opacity-90 hover:opacity-100 inline-flex items-center justify-center rounded-full bg-viridian/10 hover:bg-viridian/20 p-1.5"
+                  <EditIconButton
                     title={autoT('ui_104f3bfdc340')}
                     aria-label={autoT('ui_ac69c01dd306', { value0: c.name })}
                     onClick={() => setModal({ mode: 'edit', cohort: c })}
-                  >
-                    <Pencil className="w-4 h-4 text-viridian" />
-                  </button>
+                  />
                   {canDeleteTaxonomy && <DeleteIconButton
                     size="icon-compact"
                     aria-label={autoT('ui_ffa5a8a7e21d')}

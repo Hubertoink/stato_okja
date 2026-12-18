@@ -55,12 +55,14 @@ afterEach(() => {
 it('shows instructions on demand and distinguishes zero from an unrecorded value', () => {
   render(<Editor />);
   const toggle = screen.getByRole('button', { name: 'Erstbesuche' });
-  const hint = screen.getByText('Nur beim ersten Besuch zählen.');
-  expect(hint).not.toBeVisible();
+  expect(screen.queryByRole('tooltip')).toBeNull();
   fireEvent.click(toggle);
-  expect(hint).toBeVisible();
+  const hint = screen.getByRole('tooltip');
+  expect(hint).toHaveTextContent('Nur beim ersten Besuch zählen.');
+  expect(toggle).toHaveAccessibleDescription('Nur beim ersten Besuch zählen.');
+  expect(screen.getByRole('region')).not.toContainElement(hint);
   fireEvent.click(toggle);
-  expect(hint).not.toBeVisible();
+  expect(screen.queryByRole('tooltip')).toBeNull();
   const field = screen.getByLabelText('Erstbesuche – Anzahl');
   expect(field).toHaveAccessibleDescription('max. 3');
   expect(field).toHaveValue(null);

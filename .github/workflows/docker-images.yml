@@ -566,6 +566,12 @@ jobs:
           pull: true
           no-cache-filters: runner
 
+      - name: Verify unprivileged Nginx with a read-only filesystem
+        run: |
+          docker run --rm --network none --read-only --tmpfs /tmp --cap-drop ALL \
+            --security-opt no-new-privileges:true --add-host backend:127.0.0.1 \
+            --add-host openholidaysapi.org:127.0.0.1 stato-frontend:security-scan nginx -t
+
       - name: Test backup and restore with the built image
         run: bash scripts/test-backup-image.sh stato-backup:security-scan
 
@@ -636,14 +642,31 @@ jobs:
           path: trivy-*.sarif
           if-no-files-found: error
 
-      - name: Block fixable high and critical vulnerabilities
+      - name: Verify package detection and block fixable high and critical vulnerabilities
         shell: bash
+        env:
+          ARCH: ${{ matrix.arch }}
         run: |
           set -euo pipefail
           status=0
           for image in stato-backend stato-frontend stato-backup; do
+            report="$RUNNER_TEMP/$image.json"
             trivy image --image-src docker --scanners vuln --severity HIGH,CRITICAL \
-              --ignore-unfixed --exit-code 1 --timeout 10m "$image:security-scan" || status=1
+              --ignore-unfixed --exit-code 1 --timeout 10m --list-all-pkgs \
+              --format json --output "$report" "$image:security-scan" || status=1
+
+            # A zero count is meaningful only if the expected inventory was scanned.
+            if ! jq -e --arg arch "$ARCH" --arg image "$image" '
+              .Metadata.ImageConfig.architecture == $arch and
+              any(.Results[]; .Type == "alpine" and any(.Packages[]; .Name == "musl")) and
+              ($image != "stato-backend" or
+                any(.Results[]; .Type == "node-pkg" and any(.Packages[]; .Name == "sharp")))
+            ' "$report" >/dev/null; then
+              echo "::error::Missing or unexpected $ARCH package inventory for $image"
+              status=1
+            fi
+            jq -r '.Results[] | .Vulnerabilities[]? |
+              [.PkgName, .VulnerabilityID, .Severity, .InstalledVersion, .FixedVersion] | @tsv' "$report"
           done
           exit "$status"
 

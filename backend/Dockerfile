@@ -17,7 +17,7 @@ WORKDIR /app/backend
 # so Nest always emits the complete runtime bundle inside the image.
 RUN rm -f tsconfig.tsbuildinfo && npm run build
 
-FROM node:24-bookworm-slim AS production-deps
+FROM node:24-alpine3.25 AS production-deps
 COPY scripts/check-runtime-security.cjs /tmp/check-runtime-security.cjs
 RUN node /tmp/check-runtime-security.cjs
 WORKDIR /app
@@ -26,16 +26,21 @@ COPY backend/package.json ./backend/package.json
 COPY frontend/package.json ./frontend/package.json
 RUN npm ci --workspace backend --include-workspace-root=false --omit=dev --no-audit --no-fund --loglevel=error
 
-# Start with a clean runtime. Keep shell, tar and the node user for existing
-# installers and restores. Node uses its bundled CA roots as in node:24-slim.
-FROM debian:bookworm-slim AS runner
-RUN apt-get update -o APT::Update::Error-Mode=any \
-    && apt-get upgrade -y --no-install-recommends \
-    && apt-get install -y --no-install-recommends libstdc++6 \
-    && rm -rf /var/lib/apt/lists/* \
-    && groupadd --gid 1000 node && useradd --uid 1000 --gid node --create-home node
+# Preserve UID 1000 and the tools required by existing installers and restores.
+FROM alpine:3.25 AS runner
+RUN --mount=type=tmpfs,target=/var/cache/apk \
+    apk update && apk upgrade \
+    && addgroup -g 1000 node && adduser -D -u 1000 -G node node \
+    && apk add oils-for-unix-binsh coreutils tar gzip findutils libstdc++ libatomic ca-certificates-bundle \
+    && apk del busybox \
+    && test ! -e /bin/busybox
+
+# Keep the complete APK inventory and omit the original BusyBox layer.
+FROM scratch
+COPY --from=runner / /
 COPY --from=production-deps /usr/local/bin/node /usr/local/bin/node
-COPY --from=production-deps /usr/local/LICENSE /usr/local/LICENSE
+# Source-built ARM64 Node images may omit the distribution license.
+COPY --from=builder /usr/local/LICENSE /usr/local/LICENSE
 WORKDIR /app
 ENV NODE_ENV=production NODE_PATH=/app/backend/node_modules
 COPY --from=production-deps /app/node_modules ./node_modules

@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { test } from 'node:test';
 import { parse } from 'yaml';
+import { communityDaysLeft, runtimeBranch } from './check-alpine-support.mjs';
 
 const bash = process.platform === 'win32' && existsSync('C:/Program Files/Git/bin/bash.exe')
   ? 'C:/Program Files/Git/bin/bash.exe' : 'bash';
@@ -107,12 +108,20 @@ test('missing image repositories produce an actionable error', () => {
   assert.deepEqual(result.lines, []);
 });
 
-test('backup uses the same Debian release for PostgreSQL clients and runner', () => {
-  const dockerfile = readFileSync(new URL('../backup/Dockerfile', import.meta.url), 'utf8');
-  const client = /^FROM postgres:\d+-([a-z]+) AS postgres-client\s*$/m.exec(dockerfile);
-  const runner = /^FROM debian:([a-z]+)-slim AS runner\s*$/m.exec(dockerfile);
-  assert.ok(client && runner, 'both backup stages must pin their Debian release');
-  assert.equal(client[1], runner[1]);
+test('target Node modules and PostgreSQL clients match their Alpine runtime', () => {
+  for (const [service, prefix] of [['backend', 'node:24-alpine'], ['backup', 'postgres:16-alpine']]) {
+    const file = readFileSync(new URL('../' + service + '/Dockerfile', import.meta.url), 'utf8');
+    assert.ok(file.includes('FROM ' + prefix + runtimeBranch(file) + ' AS '), service);
+  }
+});
+
+test('community support expires separately from Alpine main', () => {
+  const branch = { rel_branch: 'v3.25', eol_date: '2028-11-01', repos: [{ name: 'community', eol_date: '2027-05-01' }] };
+  const data = { release_branches: [branch] };
+  assert.equal(communityDaysLeft(data, '3.25', Date.parse('2027-04-01')), 30);
+  assert.equal(communityDaysLeft(data, '3.25', Date.parse('2027-05-01')), 0);
+  assert.throws(() => communityDaysLeft(data, '3.26'), /community/);
+  assert.throws(() => runtimeBranch('FROM alpine:latest'), /Alpine/);
 });
 
 test('empty or malformed platform lists cannot skip a scan', () => {

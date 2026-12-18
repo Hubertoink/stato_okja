@@ -30,29 +30,34 @@ RUN set -eu; for flag in "$VITE_ENABLE_DEV_TOOLS" "$VITE_ENABLE_ORG_MOVE" "$VITE
       case "$flag" in true|false) ;; *) echo "Invalid frontend build flag" >&2; exit 1 ;; esac; \
     done; npm run build
 
-FROM nginxinc/nginx-unprivileged:1.31-trixie AS runner
-USER root
+FROM alpine:3.25 AS runner
+# Keep the deployment UID, POSIX /bin/sh and wget for existing Compose probes.
+RUN --mount=type=tmpfs,target=/var/cache/apk \
+    apk update && apk upgrade \
+    && addgroup -S nginx \
+    && adduser -S -D -H -u 101 -G nginx nginx \
+    && apk add nginx oils-for-unix-binsh wget tzdata \
+    && ln -sf /dev/stderr /var/log/nginx/error.log \
+    && ln -sf /dev/stdout /var/log/nginx/access.log \
+    && apk del busybox \
+    && test ! -e /bin/busybox
+
+# Keep the complete APK inventory and omit the original BusyBox layer.
+FROM scratch
+COPY --from=runner / /
+COPY frontend/nginx.conf /etc/nginx/nginx.conf
+
 WORKDIR /usr/share/nginx/html
-
-# Keep wget for the existing /healthz probe and remove unused Nginx modules.
-RUN apt-get update -o APT::Update::Error-Mode=any \
-    && apt-get purge -y --auto-remove curl nginx-module-image-filter nginx-module-geoip nginx-module-xslt nginx-module-njs \
-    && apt-get upgrade -y --no-install-recommends \
-    && apt-get install -y --no-install-recommends wget \
-    && rm -rf /var/lib/apt/lists/*
-
-# Remove default content and config
-RUN rm -rf ./* /etc/nginx/conf.d/* /etc/nginx/templates/*
-
 # Copy build
-COPY --from=builder --chown=101:101 /app/frontend/dist .
-COPY --from=builder --chown=101:101 /app/docs/env-generator ./env-generator
-COPY --chown=101:101 docs/start ./start
+COPY --from=builder /app/frontend/dist .
+COPY --from=builder /app/docs/env-generator ./env-generator
+COPY docs/start ./start
 
 # Copy only the requested mode. A missing configuration fails the build.
 ARG NGINX_MODE=direct
 COPY frontend/nginx.${NGINX_MODE}.conf /etc/nginx/conf.d/default.conf
 
 USER 101
+STOPSIGNAL SIGQUIT
 EXPOSE 8080
 CMD ["nginx", "-g", "daemon off;"]

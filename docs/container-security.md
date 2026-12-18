@@ -25,29 +25,70 @@
 
 ## Runtime images
 
-Release builds and scans invalidate the runner stage to refresh available Debian
-security updates. A failed package index refresh fails the build.
+All three runtimes use Alpine 3.25. Docker runs the package update in the
+runner stage, which is rebuilt for scans and publication. The final stage copies
+the complete resulting filesystem, including the APK database and release
+metadata. This leaves the original BusyBox layer out of the shipped image.
+The native scan jobs require an Alpine package inventory for their architecture
+and a Node package inventory containing sharp for the backend. A missing
+inventory fails the job even when Trivy reports zero vulnerabilities.
 
-- Backend compiles TypeScript on the build host and installs production modules
-  from the workspace lockfile on the target architecture. Node 24, native
-  modules and the final Debian slim image use the same Bookworm ABI. Keep the
-  shell, tar, node UID 1000 and writable uploads for existing installations.
-  The final non-root build step checks dependency resolution and encodes a PNG
-  with sharp. The runtime has no npm, Yarn or extra npm overrides.
-- Frontend uses unprivileged Nginx on Trixie. The runtime keeps wget for
-  health checks and removes unused dynamic modules and their dependencies.
-  Release and On-Prem builds use the relative /api endpoint with the proxy
-  configuration. Branch builds retain their configured modes. The workflow
-  passes individual arguments by name and compares the candidate's actual
-  Nginx configuration on each platform with the checked-in source before
-  assigning tags. The general frontend 1.27.2 used the direct configuration
-  because a trailing CRLF in the API URL folded multiple build arguments.
-  The installer uses the working onprem-1.27.2 variant.
-- Backup takes the four PostgreSQL 16 clients from the official Trixie image
-  and installs their runtime libraries and locking tools on Trixie slim.
-  Changing distributions requires testing both dumps and real restores.
+- Backend compiles TypeScript on the build host. Node 24 and the production
+  modules come from the target architecture's Alpine image so native libraries
+  use musl throughout. The non-root build step checks dependency resolution
+  and encodes a PNG. Keep the node user at UID 1000, writable uploads, tar,
+  gzip and find for existing installers and restores.
+- Frontend uses Alpine's stable Nginx package as UID 101. The main config puts
+  runtime files under /tmp for read-only deployments. Keep wget for the health
+  and installer probes. Release and On-Prem builds use /api with the local
+  proxy. Branch builds retain their configured modes. The workflow compares
+  each platform's actual Nginx configuration with the checked-in source.
+- Backup takes the four PostgreSQL 16 clients and libpq from the matching
+  official Alpine image. Keep the locking and archive tools. Test real dumps,
+  restores, permission handling and retention when updating this image.
 
-### Decision record for 2026-12-18
+### Support and upgrades
+
+The original ARM64 BusyBox packages lagged the AMD64 fixes. The runtimes use
+the signed oils-for-unix-binsh package as /bin/sh and install the command-line
+utilities required by each service. The [Alpine release feed](https://alpinelinux.org/releases.json)
+lists 2027-05-01 as the community support deadline for 3.25. The main
+repository has a longer support period. Trivy 0.70.0 did not know this
+branch's end-of-life date during testing. The daily Dependency health workflow
+checks the community date separately, warns during the last 45 days and fails
+at expiry or when support data is missing.
+
+Before expiry, evaluate the next supported release or a return to the default
+shell once both platforms have patched packages. Keep the Alpine versions of
+Node production dependencies and PostgreSQL clients aligned with their runners.
+Repeat both platform scans, installation, proxy and restore tests. The exact
+Node and PostgreSQL versions still need upstream maintenance because the APK
+inventory does not track binaries copied from the official images.
+
+### Alpine comparison on 2026-12-18
+
+Local Trivy 0.70.0 with the same database as the Debian comparison below.
+AMD64 and emulated ARM64 reported the same results. Counts apply to rebuilt
+images. Deployed installations and previously published tags are unchanged.
+
+| Runtime | Debian findings | Alpine findings | Alpine packages | AMD64 size before / after (MB) |
+| --- | ---: | ---: | ---: | ---: |
+| Backend | 213 | 0 | 33 | 132.8 / 103.3 |
+| Frontend | 214 | 0 | 26 | 79.9 / 12.6 |
+| Backup | 253 | 0 | 45 | 43.1 / 9.2 |
+
+The standalone AMD64 installation took 23.5 seconds to become ready. Median
+/api/health latency was 2.24 ms for 50 warm requests. Memory after the first
+backup was 74.78 MiB for the backend, 12.89 MiB for Nginx and 2.31 MiB for the
+backup service. Both platforms passed the installation and restore tests on
+Docker Desktop with ARM64 under emulation.
+
+The backend scan additionally identified 298 Node packages. The old ARM64
+BusyBox images failed the same gate as a negative control. A zero result is
+specific to the database snapshot and [Alpine advisory coverage](https://trivy.dev/docs/latest/coverage/os/alpine/).
+It is not proof of the absence of vulnerabilities.
+
+### Earlier Debian comparison on 2026-12-18
 
 Local Trivy 0.70.0 results per architecture with one frozen vulnerability DB.
 Both architectures had the same counts for the release and selected builds.
@@ -75,7 +116,7 @@ the installation, image processing, proxy and restore tests pass. Compare
 [vendor coverage](https://trivy.dev/docs/latest/coverage/os/alpine/) before
 drawing conclusions from differences in counts across distributions.
 
-### AMD64 smoke measurements
+### Earlier Debian AMD64 smoke measurements
 
 Local Docker Desktop, using onprem-1.27.2 for the reference installation.
 Image sizes are decimal MB reported by Docker. Memory is a docker stats sample

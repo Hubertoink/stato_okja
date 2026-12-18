@@ -1,6 +1,5 @@
-# Official Alpine images now include the required Node security release.
-# Fail closed if any architecture is below the baseline; never mix glibc and musl binaries.
-FROM node:24-alpine AS node-security-base
+# Keep build and runtime on the same libc for native modules such as sharp.
+FROM node:24-bookworm-slim AS node-security-base
 RUN node -e "const a=process.versions.node.split('.').map(Number),b='24.22.3'.split('.').map(Number);if(a[0]!==b[0]||a[1]<b[1]||(a[1]===b[1]&&a[2]<b[2]))process.exit(1)"
 
 # Backend production Dockerfile (NestJS)
@@ -23,7 +22,9 @@ RUN rm -f tsconfig.tsbuildinfo && npm run build
 
 FROM node-security-base AS runner
 # Refresh security fixes even when the upstream Node image has not been rebuilt.
-RUN apk upgrade --no-cache
+RUN apt-get update -o APT::Update::Error-Mode=any \
+    && apt-get upgrade -y --no-install-recommends \
+    && rm -rf /var/lib/apt/lists/*
 WORKDIR /app
 ENV NODE_ENV=production
 # npm installs workspace dependencies below /app/backend/node_modules. The

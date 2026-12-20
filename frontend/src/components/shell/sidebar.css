@@ -126,12 +126,68 @@
   .app-sidebar .sidebar-toggle-wide {
     display: none;
   }
+  /* One scroll surface extends through the toggle/settings rows and into
+     the organisation/profile rows. Keep the controls above both blur layers. */
+  .app-sidebar {
+    --sidebar-overlap: 108px;
+  }
+  .sidebar-organization-section,
+  .shell-user-sidebar {
+    position: relative;
+    z-index: 2;
+  }
+  .sidebar-toggle-row,
+  .sidebar-scroll + nav {
+    position: relative;
+    z-index: 1;
+    flex-shrink: 0;
+  }
+  :is(.sidebar-toggle-row, .sidebar-scroll + nav)::before,
+  :is(.sidebar-toggle-row, .sidebar-scroll + nav)::after {
+    content: '';
+    /* Shield the links under the gaps between fixed controls from clicks. */
+    position: absolute;
+    z-index: -1;
+    inset-inline: 0;
+    height: var(--sidebar-overlap);
+  }
+  .sidebar-toggle-row::before,
+  .sidebar-toggle-row::after {
+    bottom: -8px;
+  }
+  .sidebar-scroll + nav::before,
+  .sidebar-scroll + nav::after {
+    top: -8px;
+    transform: scaleY(-1);
+  }
+  :is(.sidebar-toggle-row, .sidebar-scroll + nav)::before {
+    backdrop-filter: blur(1.6px);
+    background: color-mix(in srgb, var(--surface-1) 30%, transparent);
+    mask-image: linear-gradient(to top, transparent, black 16px);
+  }
+  :is(.sidebar-toggle-row, .sidebar-scroll + nav)::after {
+    backdrop-filter: blur(4px);
+    background: color-mix(in srgb, var(--surface-1) 48%, transparent);
+    mask-image: linear-gradient(to top, transparent, black 62px);
+  }
   .sidebar-scroll {
+    margin-block: calc(-1 * var(--sidebar-overlap));
+    padding-block: var(--sidebar-overlap);
+    scroll-padding-block: var(--sidebar-overlap);
     flex: 1;
     min-height: 0;
     overflow-y: auto;
     overflow-x: hidden;
+    mask-image: linear-gradient(to bottom, transparent, black 32px, black calc(100% - 32px), transparent);
     scrollbar-width: thin;
+  }
+  @media (forced-colors: active), (prefers-reduced-transparency: reduce) {
+    .app-sidebar {
+      --sidebar-overlap: 0px;
+    }
+    .sidebar-scroll {
+      mask-image: none;
+    }
   }
   .sidebar-links {
     display: flex;

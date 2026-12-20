@@ -300,16 +300,14 @@ export default function Statistics() {
     refreshInterval: publicConfig?.liveRefreshIntervalMs,
   });
   const { data: teamMembers = [] } = useStaff(undefined, audience === 'team');
-  const teamPeople = useMemo(
-    () => [...new Map([
-      ...teamMembers.map(member => [member.id, member.name] as [string, string]),
-      ...(teamQuery.data || []).map(row => [row.staffId, row.name] as [string, string]),
-    ]).entries()].sort((a, b) => a[1].localeCompare(b[1])),
-    [teamMembers, teamQuery.data],
-  );
   useEffect(() => { setSelectedTeamMember(''); }, [scopeKey]);
   const audienceFilter = audience === 'features' ? featureFilter.chips : audience === 'team' ? (
-    <TeamMemberChips people={teamPeople} selectedId={selectedTeamMember} onChange={setSelectedTeamMember} />
+    <TeamMemberChips
+      people={teamMembers}
+      rows={teamQuery.data}
+      selectedId={selectedTeamMember}
+      onChange={setSelectedTeamMember}
+    />
   ) : null;
   const monthCountsQ = useStatisticsMonthCounts(
     statsParams, scopeKey, selectedYear, ready && filterMode === 'month' && !isCustomRange,
@@ -1255,7 +1253,7 @@ export default function Statistics() {
       <StatisticsTabs />
 
       {/* Time Range Selector */}
-      <SurfaceCard className="mb-6">
+      <SurfaceCard className="statistics-filters mb-6">
         <div className="mb-4"><SegmentedControl ariaLabel="Statistikansicht" value={audience} onChange={setAudience} options={[{ value: 'visitors', label: 'Besucher*innen' }, { value: 'team', label: 'Team' }, { value: 'features', label: 'Merkmale' }]} /></div>
         {(() => {
           const openAdvancedFilters = () => {

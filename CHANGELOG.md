@@ -9,6 +9,24 @@ und dieses Projekt hält sich an [Semantic Versioning](https://semver.org/lang/d
 
 ## [Unreleased]
 
+## [1.27.4] - 2026-12-20
+
+### Navigation und Statistik
+
+- In der Seitenleiste bleiben weitere Menüpunkte beim Scrollen hinter der Organisationsauswahl, den Einstellungen und dem Profil leicht sichtbar. Sie werden zum Rand hin unschärfer.
+- In der Teamstatistik sind Mitarbeitende und Leitung sowie Ehrenamtliche und Helfer jeweils alphabetisch gruppiert. Weitere Teammitglieder bleiben auch bei älteren Einsätzen auswählbar.
+- Das Exportmenü über „Stunden je Einsatztag“ öffnet sich ohne Verschieben. Im PNG bleiben die Wortabstände der Überschrift erhalten.
+- Die Statistikfilter und ausgewählte Kennzahlen auf dem Dashboard und in der Statistik greifen die Farbverläufe der Anmeldung auf.
+
+### Technische Änderungen
+
+- Der Prozesseditor und die Datenbankansicht verwenden React Flow 13.1.0. Die Frontend-Tests laufen mit Vitest 5.1.2 und jest-dom 8.0.0.
+
+### Hinweise zum Update
+
+- Vor dem Update Datenbank und Uploads sichern. Für den Wechsel von 1.27.3 auf 1.27.4 ist keine neue Datenbankmigration erforderlich.
+- Die Windows-App zeigt die überarbeitete Oberfläche nach dem Update des verbundenen Servers.
+
 ## [1.27.3] - 2026-12-18
 
 ### Server und Installation

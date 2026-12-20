@@ -144,6 +144,11 @@ function prepareSafeExportClone(sourceRoot: HTMLElement, cloneRoot: HTMLElement,
     }
     copyExportLayout(source, target as HTMLElement | SVGElement, resolveColor);
   });
+  // The clone no longer has @font-face rules. Use the same font for heading
+  // measurement and canvas painting so individual words don't run together.
+  cloneRoot.querySelectorAll<HTMLElement>('h1, h2, h3').forEach((heading) => {
+    heading.style.setProperty('font-family', 'Arial, sans-serif', 'important');
+  });
   normalizeSvgPaint(cloneRoot);
   cloneRoot.querySelectorAll<HTMLElement>('[data-export-chart="replace"]').forEach((element) => {
     element.style.setProperty('display', 'none', 'important');

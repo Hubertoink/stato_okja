@@ -106,6 +106,7 @@ describe('captureExportNode', () => {
   it('exports static values and readable SVG text without mutating the interactive chart', async () => {
     const node = document.createElement('div');
     node.innerHTML = `
+      <h2 style="font-family: Inter">Stunden je Einsatztag</h2>
       <div data-export-chart="replace"><svg><text fill="#ffffff" stroke="#111111">46</text></svg></div>
       <div data-export-only="true" style="display:none"><table><tbody><tr><td>Vollstaendiger Projektname</td><td>46</td></tr></tbody></table></div>
       <div data-export-chart="pie"><svg><path fill="#7c3aed" /><g class="recharts-pie-labels"><text>1 %</text></g></svg><div class="recharts-legend-wrapper">Kategorie</div></div>
@@ -117,6 +118,8 @@ describe('captureExportNode', () => {
       const clone = node.cloneNode(true) as HTMLElement;
       clonedDocument.body.appendChild(clone);
       options.onclone(clonedDocument);
+      expect(clone.querySelector('h2')?.style.fontFamily).toBe('Arial, sans-serif');
+      expect(node.querySelector('h2')?.style.fontFamily).toBe('Inter');
       expect(clone.querySelector<HTMLElement>('[data-export-chart]')?.style.display).toBe('none');
       expect(clone.querySelector<HTMLElement>('[data-export-only]')?.style.display).toBe('block');
       expect(clone.style.height).toBe('auto');

@@ -126,12 +126,54 @@
   .app-sidebar .sidebar-toggle-wide {
     display: none;
   }
+  /* Let the menu run beneath the edges without obscuring the first or last link. */
+  .app-sidebar {
+    --sidebar-overlap: 30px;
+  }
+  .sidebar-toggle-row,
+  .sidebar-scroll + nav {
+    position: relative;
+    z-index: 1;
+    flex-shrink: 0;
+  }
+  .sidebar-toggle-row::before,
+  .sidebar-scroll + nav::before {
+    content: '';
+    pointer-events: none;
+    position: absolute;
+    inset-inline: 0;
+    height: var(--sidebar-overlap);
+    background: color-mix(in srgb, var(--surface-1) 76%, transparent);
+    backdrop-filter: blur(3px);
+    mask-image: linear-gradient(to bottom, #000 20%, #000b 62%, transparent);
+  }
+  .sidebar-toggle-row::before {
+    bottom: -8px;
+  }
+  .sidebar-scroll + nav::before {
+    top: -8px;
+    transform: scaleY(-1);
+  }
+  .sidebar-toggle-row > button,
+  .sidebar-scroll + nav > ul {
+    position: relative;
+  }
   .sidebar-scroll {
+    margin-block: calc(-1 * var(--sidebar-overlap));
+    padding-block: var(--sidebar-overlap);
+    scroll-padding-block: var(--sidebar-overlap);
     flex: 1;
     min-height: 0;
     overflow-y: auto;
     overflow-x: hidden;
+    mask-image: linear-gradient(to bottom, transparent, #000 var(--sidebar-overlap),
+      #000 calc(100% - var(--sidebar-overlap)), transparent);
     scrollbar-width: thin;
+  }
+  @media (forced-colors: active), (prefers-reduced-transparency: reduce) {
+    .app-sidebar {
+      --sidebar-overlap: 0px;
+    }
   }
   .sidebar-links {
     display: flex;

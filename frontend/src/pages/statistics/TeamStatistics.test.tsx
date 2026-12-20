@@ -95,11 +95,36 @@ describe('team statistics view', () => {
     expect(screen.queryByRole('table', { name: 'Durchgeführte Einsätze und Anteil je Teammitglied' })).not.toBeInTheDocument();
   });
 
+  it('groups staff and helpers alphabetically and keeps historical members selectable once', () => {
+    const onChange = vi.fn();
+    render(
+      <TeamMemberChips
+        people={[
+          { id: 'tom', name: 'Tom', role: 'helper' },
+          { id: 'zoe', name: 'Zoe', roles: ['lead'] },
+          { id: 'anna', name: 'Anna', role: 'employee' },
+          { id: 'lea', name: 'Lea', roles: 'volunteer' },
+        ]}
+        rows={[{ staffId: 'tom', name: 'Tom' }, { staffId: 'mia', name: 'Mia' }]}
+        selectedId="tom"
+        onChange={onChange}
+      />,
+    );
+    expect(screen.getAllByRole('group').map((group) => group.textContent)).toEqual([
+      'MitarbeitendeAnnaZoe', 'Ehrenamtliche & HelferLeaTom', 'Weitere Team-MitgliederMia',
+    ]);
+    expect(screen.getByRole('button', { name: 'Tom', pressed: true })).toBeVisible();
+    fireEvent.click(screen.getByRole('button', { name: 'Mia' }));
+    expect(onChange).toHaveBeenCalledWith('mia');
+    fireEvent.click(screen.getByRole('button', { name: 'Alle Team-Mitglieder' }));
+    expect(onChange).toHaveBeenLastCalledWith('');
+  });
+
   it('keeps the selected member visible in a collapsed chip list', () => {
     const onChange = vi.fn();
     render(
       <TeamMemberChips
-        people={Array.from({ length: 12 }, (_, index) => [String(index), `Person ${index}`])}
+        people={Array.from({ length: 12 }, (_, index) => ({ id: String(index), name: `Person ${index}` }))}
         selectedId="11"
         onChange={onChange}
       />,
@@ -122,8 +147,8 @@ describe('team statistics view', () => {
         <>
           <TeamMemberChips
             people={[
-              ['anna', 'Anna'],
-              ['max', 'Max'],
+              { id: 'anna', name: 'Anna', role: 'employee' },
+              { id: 'max', name: 'Max', role: 'helper' },
             ]}
             selectedId={staffId}
             onChange={setStaffId}

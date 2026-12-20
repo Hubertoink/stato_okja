@@ -474,7 +474,7 @@ export default function DatabaseRelationshipFlowModal({
           onPaneClick={() => setSelectedTableKey(null)}
           minZoom={0.15}
           maxZoom={1.25}
-          colorMode={isDarkTheme ? 'dark' : 'light'}
+          forceColorMode={isDarkTheme ? 'dark' : 'light'}
           proOptions={{ hideAttribution: true }}
         >
           <Background gap={18} size={1} color="var(--process-canvas-grid)" />

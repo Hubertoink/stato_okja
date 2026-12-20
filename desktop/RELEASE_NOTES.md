@@ -2,8 +2,8 @@ StatO Desktop für Windows verbindet sich mit einer bestehenden StatO-Installati
 
 ### Version __VERSION__
 
-- Diese Ausgabe bringt den Windows-Installer und die Update-Dateien auf den Versionsstand des StatO-Servers __VERSION__. Die Bedienung der Windows-App und die Electron-Version 45.7.0 bleiben unverändert.
-- StatO-Server __VERSION__ korrigiert die API-Weiterleitung im allgemeinen Frontend-Image und entfernt URLs aus den Nginx-Zugriffsprotokollen. Dafür muss die Serverinstallation separat aktualisiert werden.
+- Der Windows-Installer und die Update-Dateien tragen die Versionsnummer __VERSION__. Die App verwendet weiterhin Electron 45.7.0.
+- Nach dem Update des verbundenen StatO-Servers werden beim Scrollen weitere Menüpunkte hinter den festen Bereichen der Seitenleiste sichtbar. Die Teamstatistik gruppiert Personen nach ihrer Rolle und das PNG-Exportmenü öffnet sich ohne Verschieben.
 
 ### Installation und einmaliger Umstieg
 

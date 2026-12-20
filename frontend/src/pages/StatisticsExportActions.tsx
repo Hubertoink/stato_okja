@@ -33,28 +33,30 @@ export function StatisticsExportActions({
       </IconButton>
 
       <div
-        className="invisible pointer-events-none absolute right-0 top-full z-20 mt-2 w-44 translate-y-1 rounded-xl border border-gray-200 bg-white p-2 opacity-0 shadow-xl transition-all group-hover/chart-export:visible group-hover/chart-export:pointer-events-auto group-hover/chart-export:translate-y-0 group-hover/chart-export:opacity-100 group-focus-within/chart-export:visible group-focus-within/chart-export:pointer-events-auto group-focus-within/chart-export:translate-y-0 group-focus-within/chart-export:opacity-100"
+        className="invisible pointer-events-none absolute right-0 top-full z-20 w-44 pt-2 opacity-0 motion-safe:transition-opacity group-hover/chart-export:visible group-hover/chart-export:pointer-events-auto group-hover/chart-export:opacity-100 group-focus-within/chart-export:visible group-focus-within/chart-export:pointer-events-auto group-focus-within/chart-export:opacity-100"
         data-chart-export-ignore="true"
       >
-        <div className="px-2 pb-2 text-[11px] font-semibold uppercase tracking-[0.16em] text-gray-400">
-          {menuTitle}
+        <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-1)] p-2 shadow-xl">
+          <div className="px-2 pb-2 text-[11px] font-semibold uppercase tracking-[0.16em] text-[var(--text-secondary)]">
+            {menuTitle}
+          </div>
+          {options.map((option, index) => (
+            <Button
+              key={`${option.label}-${option.meta}`}
+              className={`w-full justify-between ${index > 0 ? "mt-1" : ''}`}
+              onClick={option.onClick}
+              disabled={isExporting}
+              size="sm"
+              variant="ghost"
+            >
+              <span>{option.label}</span>
+              <span className="text-xs text-[var(--text-muted)]">{option.meta}</span>
+            </Button>
+          ))}
+          {isExporting && (
+            <div className="px-3 pt-2 text-xs text-[var(--text-secondary)]">{autoT('ui_bfbe8402858e')}</div>
+          )}
         </div>
-        {options.map((option, index) => (
-          <Button
-            key={`${option.label}-${option.meta}`}
-            className={`w-full justify-between ${index > 0 ? "mt-1" : ''}`}
-            onClick={option.onClick}
-            disabled={isExporting}
-            size="sm"
-            variant="ghost"
-          >
-            <span>{option.label}</span>
-            <span className="text-xs text-[var(--text-muted)]">{option.meta}</span>
-          </Button>
-        ))}
-        {isExporting && (
-          <div className="px-3 pt-2 text-xs text-gray-500">{autoT('ui_bfbe8402858e')}</div>
-        )}
       </div>
     </div>
   );

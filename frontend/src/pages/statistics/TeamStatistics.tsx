@@ -1,4 +1,6 @@
-import { StatisticsFilterChips } from './StatisticsFilterChips';
+import { StatisticsChipList } from './StatisticsFilterChips';
+import type { StaffMember } from '@/lib/staff';
+import { getCurrentIntlLocale } from '@/i18n/formatters';
 import { formatActivityDateGerman } from '@/lib/activityDate';
 import { TeamStatisticsSkeleton } from './TeamStatisticsSkeleton';
 import { StatisticsEmptyState } from './StatisticsEmptyState';
@@ -283,14 +285,52 @@ function TeamTypeChart({ rows }: { rows: TeamRow[] }) {
 
 export function TeamMemberChips({
   people,
+  rows = [],
   selectedId,
   onChange,
 }: {
-  people: Array<[string, string]>;
+  people: StaffMember[];
+  rows?: Pick<TeamRow, 'staffId' | 'name'>[];
   selectedId: string;
   onChange: (id: string) => void;
 }) {
+  // Keep historical assignments selectable even when the directory omits the person.
+  const members = new Map(people.map((person) => [person.id, person]));
+  for (const { staffId, name } of rows) {
+    if (!members.has(staffId)) members.set(staffId, { id: staffId, name });
+  }
+
+  const staff: [string, string][] = [];
+  const helpers: [string, string][] = [];
+  const others: [string, string][] = [];
+  const names = new Intl.Collator(getCurrentIntlLocale(), { numeric: true });
+  for (const person of [...members.values()].sort((a, b) => names.compare(a.name, b.name))) {
+    const roles = Array.isArray(person.roles) ? person.roles : [person.roles ?? person.role];
+    const option: [string, string] = [person.id, person.name];
+    if (roles.includes('lead') || roles.includes('employee')) staff.push(option);
+    else if (roles.includes('volunteer') || roles.includes('helper')) helpers.push(option);
+    else others.push(option);
+  }
+  const groups = [
+    { label: autoT('ui_93d76ef57f64'), options: staff },
+    { label: autoT('ui_03c0ef3f0a42'), options: helpers },
+    { label: 'Weitere Team-Mitglieder', options: others },
+  ];
+
   return (
-    <StatisticsFilterChips label="Team-Mitglieder" allLabel="Alle Team-Mitglieder" options={people} selectedId={selectedId} onChange={onChange} />
+    <section className="mt-5" aria-label="Team-Mitglieder auswählen">
+      <div className="flex flex-wrap items-center gap-3">
+        <h3 className="text-sm font-medium text-[var(--text-secondary)]">Team-Mitglieder</h3>
+        <StatisticsChipList options={[]} allLabel="Alle Team-Mitglieder" selectedId={selectedId} onChange={onChange} />
+      </div>
+      <div className="mt-2 flex flex-wrap gap-x-6 gap-y-3">
+        {groups.map(({ label, options }) => options.length > 0 && (
+          <div key={label} role="group" aria-label={label} className="min-w-0 space-y-1.5">
+            <p className="text-xs font-medium text-[var(--text-secondary)]">{label}</p>
+            <StatisticsChipList options={options} selectedId={selectedId} onChange={onChange} />
+          </div>
+        ))}
+      </div>
+    </section>
   );
 }

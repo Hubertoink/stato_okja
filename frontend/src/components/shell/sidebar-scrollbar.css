@@ -27,7 +27,7 @@
   .app-sidebar .sidebar-scroll::-webkit-scrollbar-track {
     background: transparent;
     border-radius: 999px;
-    margin-block: 6px;
+    margin-block: calc(var(--sidebar-overlap, 0px) + 6px);
   }
   .app-sidebar .sidebar-scroll::-webkit-scrollbar-thumb {
     min-height: 36px;

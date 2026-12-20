@@ -1286,7 +1286,7 @@ export default function Processes() {
 
   const handleNodesChange = useCallback(
     (changes: Parameters<typeof onNodesChange>[0]) => {
-      if (canEdit && changes.some((change) => change.type === 'remove')) captureWorkflowHistory();
+      if (canEdit && changes.getByType('remove').length > 0) captureWorkflowHistory();
       onNodesChange(changes);
     },
     [canEdit, captureWorkflowHistory, onNodesChange],
@@ -1294,7 +1294,7 @@ export default function Processes() {
 
   const handleEdgesChange = useCallback(
     (changes: Parameters<typeof onEdgesChange>[0]) => {
-      if (canEdit && changes.some((change) => change.type === 'remove')) captureWorkflowHistory();
+      if (canEdit && changes.getByType('remove').length > 0) captureWorkflowHistory();
       onEdgesChange(changes);
     },
     [canEdit, captureWorkflowHistory, onEdgesChange],
@@ -2651,7 +2651,7 @@ export default function Processes() {
                   nodesConnectable={canEdit}
                   fitView
                   minZoom={0.2}
-                  colorMode={isDarkTheme ? 'dark' : 'light'}
+                  forceColorMode={isDarkTheme ? 'dark' : 'light'}
                   defaultEdgeOptions={{ type: 'process-edge', style: workflowEdgeStyle }}
                 >
                   <Background gap={16} size={1} color="var(--process-canvas-grid)" />

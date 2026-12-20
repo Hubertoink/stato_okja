@@ -126,9 +126,15 @@
   .app-sidebar .sidebar-toggle-wide {
     display: none;
   }
-  /* Let the menu run beneath the edges without obscuring the first or last link. */
+  /* One scroll surface extends through the toggle/settings rows and into
+     the organisation/profile rows. Keep the controls above both blur layers. */
   .app-sidebar {
-    --sidebar-overlap: 30px;
+    --sidebar-overlap: 108px;
+  }
+  .sidebar-organization-section,
+  .shell-user-sidebar {
+    position: relative;
+    z-index: 2;
   }
   .sidebar-toggle-row,
   .sidebar-scroll + nav {
@@ -136,27 +142,33 @@
     z-index: 1;
     flex-shrink: 0;
   }
-  .sidebar-toggle-row::before,
-  .sidebar-scroll + nav::before {
+  :is(.sidebar-toggle-row, .sidebar-scroll + nav)::before,
+  :is(.sidebar-toggle-row, .sidebar-scroll + nav)::after {
     content: '';
-    pointer-events: none;
+    /* Shield the links under the gaps between fixed controls from clicks. */
     position: absolute;
+    z-index: -1;
     inset-inline: 0;
     height: var(--sidebar-overlap);
-    background: color-mix(in srgb, var(--surface-1) 76%, transparent);
-    backdrop-filter: blur(3px);
-    mask-image: linear-gradient(to bottom, #000 20%, #000b 62%, transparent);
   }
-  .sidebar-toggle-row::before {
+  .sidebar-toggle-row::before,
+  .sidebar-toggle-row::after {
     bottom: -8px;
   }
-  .sidebar-scroll + nav::before {
+  .sidebar-scroll + nav::before,
+  .sidebar-scroll + nav::after {
     top: -8px;
     transform: scaleY(-1);
   }
-  .sidebar-toggle-row > button,
-  .sidebar-scroll + nav > ul {
-    position: relative;
+  :is(.sidebar-toggle-row, .sidebar-scroll + nav)::before {
+    backdrop-filter: blur(1.6px);
+    background: color-mix(in srgb, var(--surface-1) 30%, transparent);
+    mask-image: linear-gradient(to top, transparent, black 16px);
+  }
+  :is(.sidebar-toggle-row, .sidebar-scroll + nav)::after {
+    backdrop-filter: blur(4px);
+    background: color-mix(in srgb, var(--surface-1) 48%, transparent);
+    mask-image: linear-gradient(to top, transparent, black 62px);
   }
   .sidebar-scroll {
     margin-block: calc(-1 * var(--sidebar-overlap));
@@ -166,13 +178,15 @@
     min-height: 0;
     overflow-y: auto;
     overflow-x: hidden;
-    mask-image: linear-gradient(to bottom, transparent, #000 var(--sidebar-overlap),
-      #000 calc(100% - var(--sidebar-overlap)), transparent);
+    mask-image: linear-gradient(to bottom, transparent, black 32px, black calc(100% - 32px), transparent);
     scrollbar-width: thin;
   }
   @media (forced-colors: active), (prefers-reduced-transparency: reduce) {
     .app-sidebar {
       --sidebar-overlap: 0px;
+    }
+    .sidebar-scroll {
+      mask-image: none;
     }
   }
   .sidebar-links {

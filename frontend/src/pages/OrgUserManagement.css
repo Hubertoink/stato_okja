@@ -9,8 +9,6 @@
   font-size: .875rem;
 }
 
-.user-toolbar,
-.user-tabs,
 .user-identity,
 .user-role,
 .user-org,
@@ -19,49 +17,11 @@
   align-items: center;
 }
 
-.user-toolbar {
-  justify-content: space-between;
-  gap: 1rem;
-  padding: 1rem 1.375rem;
-}
-
-.user-tabs { gap: .25rem; }
-
-.user-tabs button {
-  min-height: 2.25rem;
-  font-size: .8125rem;
-  font-weight: 600;
-  color: var(--text-secondary);
-}
-
-.user-tabs button span {
-  min-width: 1.25rem;
-  padding: 0 .25rem;
-  font-size: .72rem;
-  line-height: 1.25rem;
-  border-radius: 6px;
-  background: var(--surface-2);
-}
-
-.user-tabs button[aria-pressed=true],
 .user-actions-anchor button[aria-expanded=true],
 .user-org button {
   color: var(--viridian);
   background: var(--interactive-soft);
 }
-
-.user-tabs button[aria-pressed=true] span { background: var(--viridian); color: white; }
-.user-search { position: relative; width: 16.5rem; }
-.user-search svg {
-  position: absolute;
-  top: 50%;
-  left: .75rem;
-  transform: translateY(-50%);
-  width: 1rem;
-  pointer-events: none;
-  color: var(--text-muted);
-}
-.user-search input { padding-left: 2.25rem; font-size: .8125rem; }
 
 .user-columns,
 .user-row {
@@ -205,12 +165,6 @@
 
 @container directory (max-width: 47rem) {
   .user-columns { display: none; }
-  .user-toolbar { align-items: stretch; flex-direction: column; padding: .875rem; gap: .75rem; }
-  .user-search { width: 100%; }
-  .user-search input { font-size: 1rem; }
-  .user-search input::placeholder { font-size: .8125rem; }
-  .user-tabs { overflow-x: auto; gap: .125rem; }
-  .user-tabs button { font-size: .75rem; gap: .375rem; padding-inline: .5rem; }
   .user-row {
     grid-template-columns: minmax(0, 1fr) 2.5rem;
     gap: .25rem .5rem;
@@ -224,7 +178,6 @@
 }
 
 @container directory (max-width: 21rem) {
-  .user-tabs button { padding-inline: .25rem; gap: .25rem; }
   .user-role svg { display: none; }
   .user-org { gap: .25rem; }
 }

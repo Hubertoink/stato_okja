@@ -9,6 +9,19 @@ und dieses Projekt hält sich an [Semantic Versioning](https://semver.org/lang/d
 
 ## [Unreleased]
 
+## [1.27.6] - 2026-12-21
+
+### Benutzerverwaltung
+
+- Die Filter „Alle“, „Aktiv“ und „Eingeladen“ stehen wie bei den Organisationen direkt unter der Überschrift. Die Zahlen in den Filtern zeigen, wie viele Konten zur aktuellen Suche passen.
+- Die Lupe neben der Schaltfläche zum Einladen oder Anlegen öffnet die Suche nach Name, E-Mail oder Organisation. Nach dem Schließen bleibt der Suchbegriff sichtbar. Er lässt sich entfernen, ohne den gewählten Status zu ändern.
+- Auf kleinen Bildschirmen öffnet das Plus neben der Lupe den Dialog zum Einladen oder Anlegen.
+
+### Hinweise zum Update
+
+- Vor dem Update Datenbank und Uploads sichern. Für den Wechsel von 1.27.5 auf 1.27.6 ist keine neue Datenbankmigration erforderlich.
+- Die Windows-App zeigt die neue Benutzerverwaltung nach dem Update des verbundenen Servers.
+
 ## [1.27.5] - 2026-12-21
 
 ### Organisationen und Benutzer

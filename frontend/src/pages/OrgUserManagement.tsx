@@ -24,7 +24,6 @@ import {
   User as UserIcon,
   Building2,
   Mail,
-  Search,
   HelpCircle,
   Eye,
   EyeOff,
@@ -48,7 +47,8 @@ import { useTranslation } from 'react-i18next';
 import './OrgUserManagement.css';
 import { UserActions } from '@/components/UserActions';
 import { MenuItem } from '@/components/ui/Menu';
-import { Button, CreateButton } from '@/components/ui/Button';
+import { DirectoryHeader } from '@/components/DirectoryHeader';
+import { Button } from '@/components/ui/Button';
 import { FieldError, FieldLabel, Input, Select } from '@/components/ui/Field';
 
 type DirectoryFilter = 'all' | 'active' | 'invited';
@@ -259,65 +259,39 @@ function UserDirectory() {
 
   return (
     <div className="user-directory mx-auto px-3 sm:px-4">
-      {/* Header */}
-      <div className="flex items-start justify-between gap-3 mb-6 sm:items-center">
-        <div>
-          <h2 className="text-2xl font-bold text-viridian flex items-center gap-2">
-            <Users className="w-6 h-6" />
-            {autoT('ui_1ea1e1f1bc9e')}
-          </h2>
-          <p className="text-sm text-gray-600 mt-1 flex items-center gap-1.5">
+      <DirectoryHeader
+        title={autoT('ui_1ea1e1f1bc9e')}
+        icon={Users}
+        description={
+          <p className="flex items-center gap-1.5 text-sm">
             <Building2 className="h-4 w-4 shrink-0" aria-hidden="true" />
-            {isGlobalSuperadminView
-              ? t('userManagement.globalUsers')
-              : isScopedOrgView
-                ? activeOrgName
-                : t('userManagement.unassignedUsers')}
+            <span className="break-words min-w-0">
+              {isGlobalSuperadminView
+                ? t('userManagement.globalUsers')
+                : isScopedOrgView
+                  ? activeOrgName
+                  : t('userManagement.unassignedUsers')}
+            </span>
           </p>
-        </div>
-        <CreateButton
-          className="shrink-0"
-          onClick={() => {
-            resetCreateForm();
-            setCreateModalOpen(true);
-          }}
-          aria-label={
-            publicConfig.userProvisioningMode === 'local'
-              ? autoT('ui_464d554f6c6d')
-              : autoT('ui_744a87e36886')
-          }
-        >
-          <span className="sm:hidden">
-            {t(publicConfig.userProvisioningMode === 'local' ? 'userManagement.create' : 'userManagement.invite')}
-          </span>
-          <span className="hidden sm:inline">
-            {publicConfig.userProvisioningMode === 'local'
-              ? autoT('ui_1614f4af1460')
-              : autoT('ui_744a87e36886')}
-          </span>
-        </CreateButton>
-      </div>
+        }
+        createLabel={publicConfig.userProvisioningMode === 'local' ? autoT('ui_1614f4af1460') : autoT('ui_744a87e36886')}
+        createAriaLabel={publicConfig.userProvisioningMode === 'local' ? autoT('ui_464d554f6c6d') : undefined}
+        onCreate={() => {
+          resetCreateForm();
+          setCreateModalOpen(true);
+        }}
+        placeholder={t('userManagement.search')}
+        query={searchQuery}
+        onQueryChange={setSearchQuery}
+        filterLabel={t('userManagement.filter')}
+        filters={(['all', 'active', 'invited'] as const).map(key => ({
+          key, label: t(`userManagement.${key}`), count: groups[key].length,
+        }))}
+        filter={filter}
+        onFilterChange={setFilter}
+      />
 
       <section className="modern-card user-panel" aria-label={autoT('ui_f73f37bacbdd')}>
-        <div className="user-toolbar">
-          <div className="user-tabs" role="group" aria-label={t('userManagement.filter')}>
-            {(['all', 'active', 'invited'] as const).map(key => (
-              <Button key={key} variant="ghost" size="sm" aria-pressed={filter === key} onClick={() => setFilter(key)}>
-                {t(`userManagement.${key}`)} <span>{groups[key].length}</span>
-              </Button>
-            ))}
-          </div>
-          <div className="user-search">
-            <Search aria-hidden="true" />
-            <Input
-              type="search"
-              placeholder={t('userManagement.search')}
-              aria-label={t('userManagement.search')}
-              value={searchQuery}
-              onChange={event => setSearchQuery(event.target.value)}
-            />
-          </div>
-        </div>
         {loading ? (
           <p role="status" className="p-8 text-center text-gray-500">{autoT('ui_fdfb01fa6df9')}</p>
         ) : error ? (

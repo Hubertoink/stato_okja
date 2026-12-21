@@ -4,15 +4,18 @@ import { autoT } from '@/i18n/auto';
 import { getCurrentIntlLocale } from '@/i18n/formatters';
 import type { OrganizationClosureStateFilter } from '@/lib/orgs';
 import type { StatsOverviewResponse } from './types';
-import activitiesKpiIcon from '../../../assets/Illust_Amigos/Aktivitäten.svg';
-import participantsKpiIcon from '../../../assets/Illust_Amigos/Teilnehmende.svg';
-import hoursKpiIcon from '../../../assets/Illust_Amigos/Stunden.svg';
-import participantsPerHourKpiIcon from '../../../assets/Illust_Amigos/proAktivität.svg';
+import { useMemo, type ComponentProps } from 'react';
+import { CalendarDays, CalendarOff, Clock3, Gauge, UsersRound, type LucideIcon } from 'lucide-react';
+import { KpiTrend, weekRange } from './KpiTrend';
+import { kpiWeeks } from './kpiWeeks';
 
 export function StatisticsKpis({
   showAverage,
   onShowAverageChange,
   summary,
+  timeseries,
+  from,
+  to,
   selectedClosureState,
   averageActivitiesPerWeek,
   totalParticipantsPerHour,
@@ -22,6 +25,9 @@ export function StatisticsKpis({
   showAverage: boolean;
   onShowAverageChange: (showAverage: boolean) => void;
   summary?: StatsOverviewResponse['summary'];
+  timeseries?: StatsOverviewResponse['participantsTimeseries'];
+  from?: string;
+  to?: string;
   selectedClosureState?: OrganizationClosureStateFilter;
   averageActivitiesPerWeek: number;
   totalParticipantsPerHour: number;
@@ -29,9 +35,15 @@ export function StatisticsKpis({
   formatNumber: (value?: number) => string;
 }) {
   const { t } = useTranslation('common');
+  const weeks = useMemo(() => kpiWeeks(timeseries ?? [], from, to), [timeseries, from, to]);
   return (
     <>
-      <div className="flex items-center justify-end mb-4" data-pdf-section>
+      <div className="flex flex-wrap items-center justify-end gap-3 mb-4" data-pdf-section>
+        {weeks.length > 0 && (
+          <span className="mr-auto text-xs text-[var(--text-muted)]">
+            {t('workflow.weeklyTrend')} · {weekRange(weeks[0], weeks[weeks.length - 1])}
+          </span>
+        )}
         <SegmentedControl<'absolute' | 'average'>
           ariaLabel={`${autoT('ui_ffa660db79fb')} / ${autoT('ui_388b22eb70db')}`}
           onChange={(mode) => onShowAverageChange(mode === 'average')}
@@ -43,12 +55,14 @@ export function StatisticsKpis({
         />
       </div>
       <div
-        className={`statistics-kpi-grid ${selectedClosureState === 'closed' ? 'statistics-kpi-grid--with-closure' : ''}`}
+        className={`statistics-kpi-grid kpi-overview ${selectedClosureState === 'closed' ? 'statistics-kpi-grid--with-closure' : ''}`}
         data-pdf-section
       >
-        <KpiCard
-          icon={activitiesKpiIcon}
+        <OverviewCard
+          icon={CalendarDays}
+          weeks={weeks}
           variant="activities"
+          metric="activities"
           value={
             showAverage
               ? averageActivitiesPerWeek.toLocaleString(getCurrentIntlLocale(), {
@@ -58,38 +72,45 @@ export function StatisticsKpis({
           }
           label={showAverage ? autoT('ui_a5ae4475a508') : autoT('ui_b6bf5f1a2033')}
         />
-        <KpiCard
-          icon={participantsKpiIcon}
+        <OverviewCard
+          icon={UsersRound}
+          weeks={weeks}
           variant="participants"
+          metric={showAverage ? 'averageParticipants' : 'participants'}
           value={
             showAverage
-              ? summary?.averageParticipants?.toLocaleString('de-DE', { maximumFractionDigits: 1 })
+              ? summary?.averageParticipants?.toLocaleString(getCurrentIntlLocale(), { maximumFractionDigits: 1 })
               : formatNumber(summary?.totalParticipants)
           }
           label={showAverage ? autoT('ui_ce999918d5c2') : t('workflow.attendances')}
         />
-        <KpiCard
-          icon={participantsPerHourKpiIcon}
+        <OverviewCard
+          icon={Gauge}
+          weeks={weeks}
           variant="participants-per-hour"
+          metric="perHour"
           value={totalParticipantsPerHour.toLocaleString(getCurrentIntlLocale(), {
             maximumFractionDigits: 1,
           })}
           label={showAverage ? autoT('ui_86f83c37babf') : autoT('ui_bb662b9cd669')}
         />
-        <KpiCard
-          icon={hoursKpiIcon}
+        <OverviewCard
+          icon={Clock3}
+          weeks={weeks}
           variant="hours"
+          metric={showAverage ? 'averageHours' : 'hours'}
           value={
             showAverage
               ? averageHoursPerActivity.toLocaleString(getCurrentIntlLocale(), {
                   maximumFractionDigits: 1,
                 })
-              : summary?.totalHours?.toLocaleString('de-DE')
+              : summary?.totalHours?.toLocaleString(getCurrentIntlLocale())
           }
           label={showAverage ? autoT('ui_ddd5d008e490') : autoT('ui_02f31c07bda8')}
         />
         {selectedClosureState === 'closed' && (
-          <KpiCard
+          <OverviewCard
+            icon={CalendarOff}
             variant="closure"
             value={formatNumber(summary?.closureDaysCount ?? 0)}
             label={autoT('ui_13c97516c9d9')}
@@ -100,20 +121,36 @@ export function StatisticsKpis({
   );
 }
 
+function OverviewCard({ icon: Icon, variant, label, value, weeks, metric }: {
+  icon: LucideIcon;
+  variant: string;
+  label: string;
+  value?: string;
+  weeks?: ReturnType<typeof kpiWeeks>;
+  metric?: ComponentProps<typeof KpiTrend>['metric'];
+}) {
+  return (
+    <div className={`kpi-overview-card kpi-overview-card--${variant}`}>
+      <p className="kpi-overview-label"><span><Icon aria-hidden="true" /></span>{label}</p>
+      <div className="kpi-overview-row">
+        <p className="statistics-kpi-card-value">{value}</p>
+        {weeks && metric && <KpiTrend weeks={weeks} label={label} metric={metric} />}
+      </div>
+    </div>
+  );
+}
+
 export function KpiCard({
-  icon,
   variant,
   value,
   label,
 }: {
-  icon?: string;
   variant: string;
   value?: string;
   label: string;
 }) {
   return (
     <div className={`statistics-kpi-card statistics-kpi-card--${variant}`}>
-      {icon && <img className="statistics-kpi-card-icon" src={icon} alt="" aria-hidden="true" />}
       <div className="statistics-kpi-card-content">
         <p className="statistics-kpi-card-value">{value}</p>
         <p className="statistics-kpi-card-label">{label}</p>

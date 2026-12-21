@@ -1866,6 +1866,9 @@ export default function Statistics() {
           <StatisticsEmptyState firstActivity={firstActivity} />
         ) : <>
         <StatisticsKpis
+          timeseries={timeseries}
+          from={statsParams.from}
+          to={statsParams.to}
           showAverage={showAverage}
           onShowAverageChange={setShowAverage}
           summary={summary}

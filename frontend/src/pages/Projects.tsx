@@ -2611,7 +2611,7 @@ export default function Projects() {
         }
         secondaryActions={<>
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-        <div className="project-overview-filters" role="group" aria-label="Projektart auswählen">
+        <div className="overview-filters" role="group" aria-label="Projektart auswählen">
           <Button size="sm" variant={projectTypeFilters.length === 0 && !favoritesOnly ? 'primary' : 'secondary'} aria-pressed={projectTypeFilters.length === 0 && !favoritesOnly} onClick={() => { setProjectTypeFilters([]); setFavoritesOnly(false); }}>Alle ({projects.length})</Button>
           {Object.entries(PROJECT_TYPE_LABELS).map(([type, label]) => <Button key={type} size="sm" variant={projectTypeFilters.includes(type) ? 'primary' : 'secondary'} aria-pressed={projectTypeFilters.includes(type)} onClick={() => { setProjectTypeFilters([type]); setFavoritesOnly(false); }}>{label} ({projects.filter(project => project.type === type).length})</Button>)}
           <Button size="sm" variant={favoritesOnly ? 'primary' : 'secondary'} aria-pressed={favoritesOnly} onClick={() => { setProjectTypeFilters([]); setFavoritesOnly(value => !value); }}><ProjectStarIndicator size="sm" />Favoriten ({projects.filter(project => starred.includes(project.id)).length})</Button>

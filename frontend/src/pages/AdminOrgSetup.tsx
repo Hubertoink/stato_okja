@@ -966,7 +966,7 @@ export default function AdminOrgSetup() {
           <a className="mt-3 inline-block underline" href="/dashboard">Zum Dashboard</a>
         </section>
       )}
-      <PageHeader mobileInlineActions
+      <PageHeader mobileInlineActions className="mb-4"
         title={<span className="flex items-center gap-2">
           <Network aria-hidden="true" className="hidden md:block" />{autoT('ui_4048d8ed39f2')}
         </span>}
@@ -993,21 +993,27 @@ export default function AdminOrgSetup() {
             </div>
           </DemoHoverHint>
         }
+        secondaryActions={
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="overview-filters" role="group" aria-label={t('orgDirectory.filter')}>
+              {(['all', 'roots', 'children'] as const).map(key => (
+                <Button key={key} size="sm" variant={filter === key ? 'primary' : 'secondary'}
+                  aria-pressed={filter === key} onClick={() => setFilter(key)}>
+                  {t(`orgDirectory.${key}`)} ({key === 'all' ? orgs.length : key === 'roots' ? roots : orgs.length - roots})
+                </Button>
+              ))}
+            </div>
+            {search && <FilterChip onRemove={clearSearch}>
+              <span className="max-w-[min(22rem,55vw)] truncate" title={query.trim()}>
+                {t('activities:search.label', { value: query.trim() })}
+              </span>
+            </FilterChip>}
+          </div>
+        }
       />
 
       <DemoHoverHint title={autoT('ui_d215130fe3a4')} description={autoT('ui_d390d709c7cd')}>
         <section className="modern-card user-panel org-directory" aria-label={autoT('ui_4048d8ed39f2')}>
-          <div className="user-toolbar">
-            <div className="user-tabs" role="group" aria-label={t('orgDirectory.filter')}>
-              {(['all', 'roots', 'children'] as const).map(key =>
-                <Button key={key} variant="ghost" size="sm" aria-pressed={filter === key} onClick={() => setFilter(key)}>
-                  {t(`orgDirectory.${key}`)}<span>{key === 'all' ? orgs.length : key === 'roots' ? roots : orgs.length - roots}</span>
-                </Button>)}
-            </div>
-            {search && <FilterChip onRemove={clearSearch}>
-              <span className="truncate" title={query.trim()}>{t('activities:search.label', { value: query.trim() })}</span>
-            </FilterChip>}
-          </div>
           {loading ? <p role="status" className="p-8 text-center">{autoT('ui_240c23fcdd31')}</p> :
             !visible.length ? <p className="p-8 text-center">{orgs.length ? t('orgDirectory.noResults') : autoT('ui_e7c1e646423c')}</p> :
             <>

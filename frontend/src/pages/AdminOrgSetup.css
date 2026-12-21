@@ -1,6 +1,3 @@
-.org-directory .user-tabs { flex-wrap: wrap; }
-.org-directory .user-toolbar { flex-wrap: wrap; }
-.org-directory .user-toolbar > span { min-width: 0; max-width: 100%; align-self: center; }
 .org-line {
   display: grid;
   align-items: center;
@@ -236,7 +233,6 @@
     -webkit-box-orient: vertical;
   }
 }
-:root[data-color-mode='dark'] .rule-modal footer .bg-viridian,
-:root[data-color-mode='dark'] .org-directory .user-tabs button[aria-pressed=true] span {
+:root[data-color-mode='dark'] .rule-modal footer .bg-viridian {
   color: var(--surface-1);
 }

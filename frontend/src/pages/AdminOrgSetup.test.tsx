@@ -64,6 +64,24 @@ beforeEach(() => {
 });
 
 describe('organisation directory', () => {
+  it('shows the hierarchy pills above the directory and selects one level at a time', async () => {
+    vi.mocked(listOrgs).mockResolvedValue(orgs);
+    vi.mocked(listUsersByOrg).mockResolvedValue([]);
+    render(<QueryClientProvider client={new QueryClient()}><AdminOrgSetup /></QueryClientProvider>);
+    const filters = within(screen.getByRole('group', { name: 'Organisationen filtern' }));
+    expect(await filters.findByRole('button', { name: 'Alle (2)', pressed: true })).toBeVisible();
+    click('Hauptorganisationen (1)');
+    expect(screen.getByText('Hochi')).toBeVisible();
+    expect(screen.queryByText('Dudu')).not.toBeInTheDocument();
+    click('Unterorganisationen (1)');
+    expect(filters.getByRole('button', { pressed: true })).toHaveTextContent('Unterorganisationen (1)');
+    expect(screen.queryByText('Hochi')).not.toBeInTheDocument();
+    expect(screen.getByText('Dudu')).toBeVisible();
+    click('Alle (2)');
+    expect(screen.getByText('Hochi')).toBeVisible();
+    expect(screen.getByText('Dudu')).toBeVisible();
+  });
+
   it('filters a nested organisation and binds the menu to the correct row', async () => {
     vi.mocked(listOrgs).mockResolvedValue(orgs);
     vi.mocked(listUsersByOrg).mockResolvedValue([]);

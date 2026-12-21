@@ -55,6 +55,38 @@ const locationSchema = new EntitySchema<Location>({
   },
 });
 
+it('lists active additional organisations only for the selected accounts', async () => {
+  const directoryMembership = new EntitySchema<OrganizationMembership>({
+    ...membershipSchema.options,
+    columns: { ...membershipSchema.options.columns, createdAt: { type: Date, createDate: true } },
+    relations: {
+      ...membershipSchema.options.relations,
+      organization: { type: 'many-to-one', target: 'Organization', joinColumn: { name: 'orgId' } },
+    },
+  });
+  const db = await new DataSource({
+    type: 'sqljs', entities: [userSchema, directoryMembership, organizationSchema], synchronize: true,
+  }).initialize();
+  try {
+    const accounts = db.getRepository(User);
+    const memberships = db.getRepository(OrganizationMembership);
+    const users = new UsersService(accounts, memberships);
+    const [north, west, east] = await db.getRepository(Organization).save(['North', 'West', 'East'].map(name => ({ name })));
+    const [person, other] = await accounts.save(['A', 'B'].map(name => ({ name, email: name + '@example.org', role: 'user' as const })));
+    await memberships.save([
+      { userId: person.id, orgId: north.id, role: 'user', status: 'active' },
+      { userId: person.id, orgId: west.id, role: 'editor', status: 'active' },
+      { userId: person.id, orgId: east.id, role: 'org_admin', status: 'disabled' },
+      { userId: other.id, orgId: west.id, role: 'user', status: 'active' },
+    ]);
+    expect(await users.additionalMemberships([person.id], north.id)).toEqual(new Map([
+      [person.id, [{ orgId: west.id, orgName: 'West', role: 'editor' }]],
+    ]));
+  } finally {
+    await db.destroy();
+  }
+});
+
 describe('user account lifecycle', () => {
   let db: DataSource;
   let users: UsersService;

@@ -38,6 +38,25 @@ export class UsersService {
     return this.findActiveMembershipUsersByOrgIds([orgId]);
   }
 
+  /** One batch for the superadmin's scoped list, limited to its visible accounts. */
+  async additionalMemberships(userIds: string[], currentOrgId: string) {
+    const result = new Map<string, { orgId: string; orgName: string; role: MembershipRole }[]>();
+    if (!userIds.length) return result;
+    const rows = await this.memberships.find({
+      where: { userId: In(userIds), status: 'active' },
+      relations: { organization: true },
+      select: { userId: true, orgId: true, role: true, organization: { id: true, name: true } },
+      order: { createdAt: 'ASC' },
+    });
+    for (const { userId, orgId, role, organization } of rows) {
+      if (orgId === currentOrgId) continue;
+      const entries = result.get(userId) ?? [];
+      entries.push({ orgId, orgName: organization.name, role });
+      result.set(userId, entries);
+    }
+    return result;
+  }
+
   /** One record per active membership. This intentionally preserves users with multiple accesses. */
   async findActiveMembershipUsersByOrgIds(orgIds?: string[]): Promise<ScopedUserRecord[]> {
     if (orgIds && !orgIds.length) return [];

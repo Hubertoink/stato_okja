@@ -12,7 +12,18 @@ export function UserActions({ name, mobile, children }: {
   children: ReactNode;
 }) {
   const { t } = useTranslation('common');
-  const label = t('userManagement.actions', { name });
+
+  return <ActionMenu name={name} label={t('userManagement.actions', { name })} mobile={mobile}>
+    {close => <div onClick={close}>{children}</div>}
+  </ActionMenu>;
+}
+
+export function ActionMenu({ name, label, mobile = false, children }: {
+  name: string;
+  label: string;
+  mobile?: boolean;
+  children: (close: () => void) => ReactNode;
+}) {
   const [open, setOpen] = useState(false);
   const id = useId();
   const anchor = useRef<HTMLSpanElement>(null);
@@ -39,9 +50,9 @@ export function UserActions({ name, mobile, children }: {
     };
   }, [open, mobile]);
 
-  const actions = (
-    <div id={id} className="user-actions" onClick={close}>
-      {children}
+  const actions = open && (
+    <div id={id} className="user-actions">
+      {children(close)}
     </div>
   );
 

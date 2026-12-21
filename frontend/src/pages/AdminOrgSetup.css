@@ -1,5 +1,6 @@
 .org-directory .user-tabs { flex-wrap: wrap; }
-.org-directory .user-search { min-width: 12rem; }
+.org-directory .user-toolbar { flex-wrap: wrap; }
+.org-directory .user-toolbar > span { min-width: 0; max-width: 100%; align-self: center; }
 .org-line {
   display: grid;
   align-items: center;
@@ -100,6 +101,26 @@
 }
 .rule-scroll { overflow-y: auto; overscroll-behavior: contain; }
 .rule-modal footer { flex-shrink: 0; }
+
+/* Keep the dialog, tabs and save action stationary while the active list changes. */
+@media (min-width: 768px) {
+  .rule-modal, .rule-loading { height: min(43rem, calc(100dvh - 7rem)); }
+}
+@media (min-width: 768px) and (min-height: 580px) {
+  .rule-scroll { display: flex; flex: 1; flex-direction: column; min-height: 0; }
+  .rule-tabs, .rule-bar, .rule-note { flex: none; }
+  .rule-root, .rule-editor { flex: 1; min-height: 0; }
+  .rule-root, .rule-detail, .rule-rail { overflow-y: auto; overscroll-behavior: contain; }
+  .rule-detail { scrollbar-gutter: stable; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .rule-detail, .rule-root { animation: rule-enter 180ms ease-out; }
+  .rule-picks { animation: rule-enter 140ms ease-out; }
+}
+@keyframes rule-enter {
+  from { opacity: .4; transform: translateY(3px); }
+  to { opacity: 1; transform: translateY(0); }
+}
 .rule-modal p, .rule-rail small, .rule-tr:not(:first-child) > span {
   color: var(--text-secondary);
   font-size: .8125rem;
@@ -130,23 +151,23 @@
 }
 .rule-rail small { display: block; font-weight: 400; margin-top: .125rem; }
 .rule-detail, .rule-root { padding: 1.5rem 1.875rem; }
-.rule-choices, .rule-picks { display: flex; flex-wrap: wrap; gap: .25rem 1.5rem; margin-block: .625rem .375rem; }
-.rule-choices label, .rule-picks label {
+.rule-choices { display: flex; flex-wrap: wrap; gap: .25rem 1.5rem; margin-block: .625rem .375rem; }
+.rule-choices label {
   display: inline-flex;
   align-items: center;
   gap: .5rem;
   min-height: 2rem;
   cursor: pointer;
 }
-.rule-choices input, .rule-picks input { width: 1rem; height: 1rem; accent-color: var(--viridian); flex: none; }
+.rule-choices input { width: 1rem; height: 1rem; accent-color: var(--viridian); flex: none; }
 .rule-choices label:has(:checked) { color: var(--viridian); font-weight: 600; }
 .rule-modal label:has(:disabled) { opacity: .6; cursor: default; }
 .rule-picks {
-  border-inline-start: 2px solid var(--border-subtle);
-  padding-inline-start: .875rem;
-  font-size: .8125rem;
-  max-height: 12rem;
-  overflow-y: auto;
+  display: flex;
+  flex-wrap: wrap;
+  gap: .5rem;
+  padding: .25rem 0;
+  margin-top: .5rem;
 }
 .rule-option, .rule-bar, .rule-impact {
   justify-content: space-between;
@@ -181,7 +202,8 @@
 .rule-tr { display: grid; align-items: center; grid-template-columns: 1fr 1.15fr auto; gap: .75rem; padding: .5rem 1.125rem; }
 .rule-tr + .rule-tr { border-top: 1px solid var(--border-subtle); }
 @container rules (max-width: 46rem) {
-  .rule-editor { display: block; }
+  .rule-editor { display: block; flex: none; }
+  .rule-detail { overflow: visible; }
   .rule-rail { display: grid; grid-template-columns: 1fr 1fr; gap: .25rem; padding: .625rem; border: 0; }
   .rule-rail button { padding: .5rem; gap: .375rem; font-size: .8125rem; }
   .rule-rail small { font-size: .75rem; }
@@ -197,10 +219,10 @@
   .rule-origin strong, .rule-tr > span { grid-row: 2; grid-column: 1/-1; }
   .rule-tr button { grid-column: 2; grid-row: 1 / 3; }
   .rule-tr > span { grid-column: 1; }
-  .rule-choices, .rule-picks { gap: .125rem .875rem; }
+  .rule-choices { gap: .125rem .875rem; }
 }
 @media (pointer: coarse) {
-  .rule-choices label, .rule-picks label, .org-line .org-link { min-height: 2.75rem; }
+  .rule-choices label, .rule-picks button, .org-line .org-link { min-height: 2.75rem; }
 }
 
 @media (max-width: 767px) {

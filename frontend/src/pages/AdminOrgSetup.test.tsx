@@ -72,7 +72,12 @@ describe('organisation directory', () => {
     expect(await screen.findByText('Von Hochi')).toBeInTheDocument();
     click('1 Unterorganisation');
     expect(screen.queryByText('Dudu')).not.toBeInTheDocument();
+    expect(screen.queryByRole('searchbox')).not.toBeInTheDocument();
+    click('Suche öffnen');
     fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'dud' } });
+    fireEvent.keyDown(screen.getByRole('searchbox'), { key: 'Escape' });
+    expect(screen.getByText('Suche: dud')).toBeVisible();
+    expect(screen.queryByText('Hochi')).not.toBeInTheDocument();
     click('Aktionen für Dudu');
     const popup = screen.getByRole('dialog', { name: 'Aktionen für Dudu' });
     expect(within(popup).getByText('Organisation löschen')).toBeInTheDocument();
@@ -82,6 +87,8 @@ describe('organisation directory', () => {
     fireEvent.click(screen.getByText('Standardsprache'));
     click('Englisch');
     await waitFor(() => expect(updateOrgDefaultLocale).toHaveBeenCalledWith('b', 'en'));
+    click('Filter entfernen');
+    expect(screen.getByText('Hochi')).toBeVisible();
   });
 
   it('finds the closest default, detects local settings and handles missing ancestors', () => {
@@ -98,20 +105,46 @@ describe('inheritance preview', () => {
     editor();
     expect(await screen.findByText('Kochen')).toBeVisible();
     fireEvent.click(screen.getByLabelText('Auswahl'));
-    fireEvent.click(screen.getByLabelText('Musik'));
+    click('Musik');
     fireEvent.click(screen.getByLabelText('Alle'));
     fireEvent.click(screen.getByLabelText('Auswahl'));
-    expect(screen.getByLabelText('Musik')).not.toBeChecked();
+    expect(screen.getByRole('button', { name: 'Musik' })).toHaveAttribute('aria-pressed', 'false');
     expect(screen.getByText('Dudu sieht Musik nicht mehr.')).toBeVisible();
     fireEvent.click(screen.getByRole('switch', { name: 'Eigene Kategorien verwalten' }));
     expect(screen.getByText('Kochen')).toBeVisible();
     expect(screen.getAllByText('Nur nutzen')).toHaveLength(2);
-    fireEvent.click(screen.getByLabelText('Sport'));
+    click('Sport');
     expect(screen.getByRole('button', { name: 'Speichern' })).toBeDisabled();
-    fireEvent.click(screen.getByLabelText('Sport'));
+    click('Sport');
     click('Speichern');
     expect(updateOrgTaxonomySettings).toHaveBeenCalledWith('a', {
       childDefaults: { ...snapshot().childDefaults, categories: { allowOwn: false, inheritAll: false, inheritedIds: ['s'] } },
+    });
+  });
+  it.each([
+    ['tags', 'Tags', 'Ferien'],
+    ['cohorts', 'Kohorten', 'Jugend (12–17)'],
+  ] as const)('toggles %s with coloured pills and preserves the selection', async (key, title, label) => {
+    const data = snapshot();
+    data.childDefaultOptions[key] = [
+      { id: 'one', name: 'Ferien', isInherited: false, color: '#086b62',
+        ...(key === 'cohorts' && { name: 'Jugend', minAge: 12, maxAge: 17 }) },
+      { id: 'two', name: 'Weitere', isInherited: false },
+    ];
+    editor(data);
+    await screen.findByText('Kochen');
+    fireEvent.click(screen.getByRole('button', { name: new RegExp('^' + title) }));
+    fireEvent.click(screen.getByLabelText('Auswahl'));
+    const pill = screen.getByRole('button', { name: label });
+    expect(pill).toHaveAttribute('aria-pressed', 'true');
+    expect(pill).toHaveStyle({ backgroundColor: '#086b62' });
+    fireEvent.click(pill);
+    expect(pill).toHaveAttribute('aria-pressed', 'false');
+    fireEvent.click(pill);
+    click('Weitere');
+    click('Speichern');
+    expect(updateOrgTaxonomySettings).toHaveBeenCalledWith('a', {
+      childDefaults: { ...data.childDefaults, [key]: { allowOwn: true, inheritAll: false, inheritedIds: ['one'] } },
     });
   });
   it('keeps explicit overrides when the parent changes defaults', async () => {

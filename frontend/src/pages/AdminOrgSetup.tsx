@@ -40,7 +40,7 @@ import {
   Users,
   Settings2,
   ArrowRightLeft,
-  Network, Workflow, Search, House, CornerDownRight, ContactRound, Pencil, LockKeyhole, Info,
+  Network, Workflow, Plus, House, CornerDownRight, ContactRound, Pencil, LockKeyhole, Info,
   ChevronLeft, Check, Layers, Languages, Trash2,
   Save as SaveIcon,
   X as XIcon,
@@ -75,6 +75,10 @@ import {
 } from '@/lib/organizationRules';
 import { extractAccentColorFromImage } from '@/lib/imageAccentColor';
 import { Input, Select } from '@/components/ui/Field';
+import { PageHeader } from '@/components/ui/PageHeader';
+import { HeaderSearchAction } from '@/components/ui/HeaderActions';
+import { FilterChip } from '@/components/ui/FilterChip';
+import { getSelectableTaxonomyChipStyle } from '@/lib/taxonomyChipStyles';
 import {
   downloadBlob,
   downloadOrgMasterData,
@@ -434,7 +438,7 @@ function OrgTaxonomySettingsModal({ org, orgs, onClose, onSaved }: {
         </Tooltip>
       )}>
       {failed ? <p role="alert" className="p-6">{t('orgDirectory.failed')}</p> : !snapshot ?
-        <p role="status" className="p-6">{autoT('ui_2c9d36fbce1b')}</p> :
+        <p role="status" className="rule-loading p-6">{autoT('ui_2c9d36fbce1b')}</p> :
         <RuleEditor snapshot={snapshot} orgs={orgs} onClose={onClose} onSaved={onSaved}
           canInspectChildren={user?.role === 'superadmin'} />}
     </Modal>
@@ -596,7 +600,7 @@ export function RuleEditor({ snapshot, orgs, onClose, onSaved, canInspectChildre
             </Button>;
           })}
         </div>
-        <div className="rule-detail">
+        <div key={slot} className="rule-detail">
           <h3>{name && !exception ? t('question', { kind, target: name, source }) : t('generic', { kind })}</h3>
           <div className="rule-choices" role="radiogroup" aria-label={kind}>
             {(['all', 'some', 'none'] as const).map(value => <label key={value}>
@@ -604,16 +608,22 @@ export function RuleEditor({ snapshot, orgs, onClose, onSaved, canInspectChildre
                 checked={mode === value} onChange={() => choose(value)} />{t(value)}
             </label>)}
           </div>
-          {mode === 'some' ? <div className="rule-picks">
+          {mode === 'some' ? <div className="rule-picks" role="group" aria-label={kind}>
             {choices.length === 0 && <p>{t('noOptions')}</p>}
-            {choices.map(item => <label key={item.id}>
-              <input type="checkbox" checked={rule.inheritedIds.includes(item.id)} disabled={disabled}
-                onChange={event => {
-                  const ids = event.target.checked ? [...rule.inheritedIds, item.id] : rule.inheritedIds.filter(id => id !== item.id);
+            {choices.map(item => {
+              const active = rule.inheritedIds.includes(item.id);
+              return <Button key={item.id} variant="ghost" size="sm" disabled={disabled}
+                className="!rounded-full !px-2 !py-1 !font-normal"
+                style={getSelectableTaxonomyChipStyle(active, item.color)}
+                aria-pressed={active}
+                onClick={() => {
+                  const ids = active ? rule.inheritedIds.filter(id => id !== item.id) : [...rule.inheritedIds, item.id];
                   setSelections({ ...selections, [slot]: { active: true, ids } });
                   change({ inheritedIds: ids });
-                }} />{itemLabel(item)}
-            </label>)}
+                }}>
+                {itemLabel(item)}
+              </Button>;
+            })}
           </div> : <p>{t(mode === 'all' ? 'alsoNew' : 'nothing', { kind })}</p>}
           <div className="rule-option">
             <div><strong>{t('ownTitle', { kind })}</strong>
@@ -698,6 +708,11 @@ export default function AdminOrgSetup() {
   const [orgs, setOrgs] = useState<OrgDto[]>([]);
   const [filter, setFilter] = useState<'all' | 'roots' | 'children'>('all');
   const [query, setQuery] = useState('');
+  const [searchOpen, setSearchOpen] = useState(false);
+  const clearSearch = () => {
+    setQuery('');
+    setSearchOpen(false);
+  };
   const [loading, setLoading] = useState(true);
   const isSuperadmin = user?.role === 'superadmin';
   const [settingsOrg, setSettingsOrg] = useState<OrgDto | null>(null);
@@ -932,6 +947,11 @@ export default function AdminOrgSetup() {
     }
   };
 
+  const openCreate = () => {
+    resetCreateForm();
+    setCreateModalOpen(true);
+  };
+
   return (
     <div className="user-directory mx-auto px-3 sm:px-4">
       {new URLSearchParams(window.location.search).get('welcome') === '1' && (
@@ -946,26 +966,34 @@ export default function AdminOrgSetup() {
           <a className="mt-3 inline-block underline" href="/dashboard">Zum Dashboard</a>
         </section>
       )}
-      {/* Header */}
-      <DemoHoverHint
-        title={autoT('ui_4048d8ed39f2')}
-        description={autoT('ui_cc1f1be5005f')}
-        placement="bottom"
-      >
-        <div className="flex items-center justify-between flex-wrap gap-3 mb-6">
-          <h2 className="flex items-center gap-2 text-2xl font-bold text-viridian">
-            <Network aria-hidden="true" />{autoT('ui_4048d8ed39f2')}
-          </h2>
-          <CreateButton
-            onClick={() => {
-              resetCreateForm();
-              setCreateModalOpen(true);
-            }}
-          >
-            {autoT('ui_e769bc597b64')}
-          </CreateButton>
-        </div>
-      </DemoHoverHint>
+      <PageHeader mobileInlineActions
+        title={<span className="flex items-center gap-2">
+          <Network aria-hidden="true" className="hidden md:block" />{autoT('ui_4048d8ed39f2')}
+        </span>}
+        actions={
+          <DemoHoverHint title={autoT('ui_4048d8ed39f2')} description={autoT('ui_cc1f1be5005f')} placement="bottom" align="end">
+            <div className="flex justify-end gap-2">
+              <HeaderSearchAction
+                clearLabel={t('activities:search.clear')}
+                closeLabel={t('activities:search.close')}
+                openLabel={t('activities:search.open')}
+                placeholder={t('orgDirectory.search')}
+                open={searchOpen}
+                value={query}
+                onClear={clearSearch}
+                onOpenChange={setSearchOpen}
+                onValueChange={setQuery}
+              />
+              <IconButton className="rounded-full md:hidden" aria-label={autoT('ui_e769bc597b64')} onClick={openCreate}>
+                <Plus />
+              </IconButton>
+              <CreateButton className="hidden md:inline-flex" onClick={openCreate}>
+                {autoT('ui_e769bc597b64')}
+              </CreateButton>
+            </div>
+          </DemoHoverHint>
+        }
+      />
 
       <DemoHoverHint title={autoT('ui_d215130fe3a4')} description={autoT('ui_d390d709c7cd')}>
         <section className="modern-card user-panel org-directory" aria-label={autoT('ui_4048d8ed39f2')}>
@@ -976,10 +1004,9 @@ export default function AdminOrgSetup() {
                   {t(`orgDirectory.${key}`)}<span>{key === 'all' ? orgs.length : key === 'roots' ? roots : orgs.length - roots}</span>
                 </Button>)}
             </div>
-            <div className="user-search"><Search aria-hidden="true" />
-              <Input type="search" value={query} onChange={e => setQuery(e.target.value)}
-                placeholder={t('orgDirectory.search')} aria-label={t('orgDirectory.search')} />
-            </div>
+            {search && <FilterChip onRemove={clearSearch}>
+              <span className="truncate" title={query.trim()}>{t('activities:search.label', { value: query.trim() })}</span>
+            </FilterChip>}
           </div>
           {loading ? <p role="status" className="p-8 text-center">{autoT('ui_240c23fcdd31')}</p> :
             !visible.length ? <p className="p-8 text-center">{orgs.length ? t('orgDirectory.noResults') : autoT('ui_e7c1e646423c')}</p> :

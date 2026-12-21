@@ -115,16 +115,21 @@ async function remotePage(application, url) {
   });
 }
 
-async function checkDialogChrome(page, dangerText, dangerBackground) {
+async function checkDialogChrome(page) {
   const dialog = page.getByRole('dialog');
   const background = (el) => getComputedStyle(el).backgroundColor;
   const surface = await dialog.evaluate(background);
   assert.equal(await dialog.locator('footer').evaluate(background), surface);
   assert.notEqual(await dialog.locator('header').evaluate(background), surface);
   const close = dialog.getByRole('button', { name: 'Schließen', exact: true });
+  assert.equal(await close.evaluate((el) => getComputedStyle(el).borderTopWidth), '0px');
+  const header = await dialog.locator('header').boundingBox();
+  const button = await close.boundingBox();
+  assert.ok(Math.abs(button.y - header.y) < 1);
+  assert.ok(Math.abs(button.x + button.width - header.x - header.width) < 1);
   await close.hover();
-  assert.equal(await close.evaluate((el) => getComputedStyle(el).color), dangerText);
-  assert.equal(await close.evaluate(background), dangerBackground);
+  assert.equal(await close.evaluate((el) => getComputedStyle(el).color), 'rgb(255, 255, 255)');
+  assert.equal(await close.evaluate(background), 'rgb(232, 17, 35)');
 }
 
 async function switchModal(application, local) {
@@ -356,7 +361,7 @@ async function switchModal(application, local) {
     await updatePanel.getByRole('dialog').waitFor();
     assert.equal(await updatePanel.locator('#check-update').evaluate((el) => getComputedStyle(el).backgroundColor), 'rgb(91, 95, 255)');
     assert.equal(await updatePanel.locator('h1').evaluate((el) => getComputedStyle(el).color), 'rgb(91, 95, 255)');
-    await checkDialogChrome(updatePanel, 'rgb(185, 28, 28)', 'rgb(254, 226, 226)');
+    await checkDialogChrome(updatePanel);
     for (const [revision, status] of [[200, 'current'], [201, 'available'], [202, 'downloading'], [203, 'downloaded']]) {
       await application.evaluate(({ webContents }, { revision, status }) => {
         webContents.getAllWebContents().find((wc) => wc.getURL().endsWith('/updates.html'))
@@ -528,7 +533,7 @@ async function switchModal(application, local) {
     let switchPage = await switchModal(application, local);
     await switchPage.waitForFunction(() =>
       getComputedStyle(document.querySelector('h1')).color === 'rgb(136, 57, 239)');
-    await checkDialogChrome(switchPage, 'rgb(254, 202, 202)', 'rgb(88, 39, 39)');
+    await checkDialogChrome(switchPage);
     assert.equal(await switchPage.evaluate(() => document.activeElement.id), 'cancel');
     await switchPage.keyboard.press('Tab');
     assert.equal(await switchPage.evaluate(() => document.activeElement.id), 'confirm');

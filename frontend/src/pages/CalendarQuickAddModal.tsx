@@ -21,7 +21,7 @@ import {
   Trash2 as TrashIcon,
 } from 'lucide-react';
 import ActivityExecutionStatusControl from '@/components/ActivityExecutionStatusControl';
-import { CloseButton } from '@/components/ui/Button';
+import { ModalCloseButton } from '@/components/ui/Button';
 import ProjectPickerModal from './ProjectPickerModal';
 import { useCreateStaff, useStaff } from '@/lib/staff';
 import {
@@ -380,11 +380,8 @@ export default function ActivityQuickAdd({
                 setForm((current) => ({ ...current, executionStatus }))
               }
             />
-            <CloseButton
+            <ModalCloseButton
               onClick={dismiss}
-              className="hidden md:inline-flex"
-              size="icon-touch"
-              title={t('quickAdd.close')}
               aria-label={t('quickAdd.close')}
             />
           </div>

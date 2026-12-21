@@ -12,7 +12,7 @@ import QuickTallyReviewModal from './QuickTallyReviewModal';
 import { useQuickTallySession } from './useQuickTallySession';
 import ProtectedImage from '@/components/ProtectedImage';
 import { autoT } from '@/i18n/auto';
-import { CloseButton } from '@/components/ui/Button';
+import { ModalCloseButton } from '@/components/ui/Button';
 
 type GenderKey = 'm' | 'w' | 'd';
 
@@ -112,7 +112,7 @@ export default function QuickTally({ onClose, onMinimize }: QuickTallyProps) {
           style={{ backgroundColor: 'var(--surface-elevated)', borderColor: 'var(--border-subtle)', color: 'var(--text-primary)' }}
         >
           {/* Header with gradient */}
-          <div className="theme-accent-panel p-6">
+          <div className="theme-accent-panel relative p-6 pr-16">
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-3">
                 <div className="p-2 bg-white/20 rounded-full">
@@ -124,10 +124,9 @@ export default function QuickTally({ onClose, onMinimize }: QuickTallyProps) {
                 </div>
               </div>
               {onClose && (
-                <CloseButton
+                <ModalCloseButton
                   onClick={onClose}
-                  className="border-white/30 bg-white/10 text-white"
-                  size="icon-touch"
+                  className="text-white"
                   aria-label={autoT('ui_07af7cb30fca')}
                 />
               )}
@@ -251,8 +250,8 @@ export default function QuickTally({ onClose, onMinimize }: QuickTallyProps) {
   const countingContent = (
     <div className="fixed inset-0 z-[60] flex flex-col" style={{ backgroundColor: 'var(--surface-2)', color: 'var(--text-primary)' }}>
       {/* Header */}
-      <div className="theme-accent-panel px-4 py-3 shadow-md">
-        <div className="mx-auto flex min-w-0 max-w-2xl items-center justify-between">
+      <div className="theme-accent-panel relative px-4 py-3 shadow-md">
+        <div className="mx-auto flex min-w-0 max-w-2xl items-center justify-between pr-12">
           <div className="flex min-w-0 items-center gap-3">
             <div className="p-2 bg-white/20 rounded-full">
               <Users className="w-5 h-5" />
@@ -274,11 +273,9 @@ export default function QuickTally({ onClose, onMinimize }: QuickTallyProps) {
                 <Minimize2 className="w-5 h-5" />
               </button>
             )}
-            <CloseButton
+            <ModalCloseButton
               onClick={handleCancel}
-              className="border-white/30 bg-white/10 text-white"
-              size="icon-touch"
-              title={autoT('ui_07af7cb30fca')}
+              className="text-white"
               aria-label={autoT('ui_07af7cb30fca')}
             />
           </div>

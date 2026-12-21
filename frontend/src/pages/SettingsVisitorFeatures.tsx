@@ -13,7 +13,7 @@ import {
 import Modal from '@/components/Modal';
 import { useEditorShortcuts } from '@/lib/useEditorShortcuts';
 import { Tooltip } from '@/components/ui/Tooltip';
-import { ArchiveIconButton, CloseButton, IconButton, EditIconButton } from '@/components/ui/Button';
+import { ArchiveIconButton, IconButton, EditIconButton } from '@/components/ui/Button';
 import { Input, Select, Textarea, FieldLabel, FieldHint, FieldError } from '@/components/ui/Field';
 import Toggle from '@/components/Toggle';
 
@@ -190,7 +190,8 @@ function FeatureList() {
           open
           onClose={close}
           maxWidth="lg"
-          showCloseButton={false}
+          closeLabel="Abbrechen"
+          closeDisabled={save.isPending}
           title={editing ? 'Besuchermerkmal bearbeiten' : 'Neues Besuchermerkmal'}
         >
           <form
@@ -321,11 +322,6 @@ function FeatureList() {
               data-scroll-footer
               className="settings-modal-actions entity-form-actions -mx-4 px-4 md:-mx-6 md:px-6"
             >
-              <div className="flex flex-1 items-center">
-                <Tooltip text="Abbrechen">
-                  <CloseButton onClick={close} disabled={save.isPending} aria-label="Abbrechen" />
-                </Tooltip>
-              </div>
               <div className="flex flex-1 items-center justify-end">
                 <Tooltip text="Speichern">
                   <IconButton type="submit" disabled={save.isPending} aria-label="Speichern">

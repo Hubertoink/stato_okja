@@ -1,10 +1,11 @@
 import type { HTMLAttributes, ReactNode } from 'react';
-import { CloseButton } from './Button';
+import { ModalCloseButton } from './Button';
 
 export function EditorHeader({
   actions,
   className = '',
   closeLabel,
+  closeDisabled,
   onClose,
   showCloseButton = true,
   title,
@@ -13,6 +14,7 @@ export function EditorHeader({
   actions?: ReactNode;
   className?: string;
   closeLabel: string;
+  closeDisabled?: boolean;
   onClose: () => void;
   showCloseButton?: boolean;
   title: ReactNode;
@@ -24,10 +26,10 @@ export function EditorHeader({
       <div className="flex shrink-0 items-center gap-2">
         {actions}
         {showCloseButton ? (
-          <CloseButton
+          <ModalCloseButton
             onClick={onClose}
             aria-label={closeLabel}
-            title={closeLabel}
+            disabled={closeDisabled}
           />
         ) : null}
       </div>

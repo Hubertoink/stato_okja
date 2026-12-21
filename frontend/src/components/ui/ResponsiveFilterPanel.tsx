@@ -2,7 +2,7 @@ import { useEffect, useRef, type ReactNode, type RefObject } from 'react';
 import { useIsMobile } from '@/lib/useIsMobile';
 import { useBodyScrollLock } from '@/lib/useBodyScrollLock';
 import Modal from '@/components/Modal';
-import { CloseButton } from './Button';
+import { ModalCloseButton } from './Button';
 import { useTranslation } from 'react-i18next';
 import { useAnchoredPopoverPosition } from './useAnchoredPopoverPosition';
 
@@ -76,9 +76,9 @@ export function ResponsiveFilterPanel({
       role="dialog"
       style={footer ? { ...anchorStyle, display: 'flex', flexDirection: 'column', overflow: 'hidden' } : anchorStyle}
     >
-      <header className="mb-4 flex shrink-0 items-center justify-between gap-3">
+      <header className="mb-4 flex min-h-8 shrink-0 items-center justify-between gap-3 pr-14">
         <h3 className="text-base font-bold text-[var(--text-primary)]">{title}</h3>
-        <CloseButton aria-label={t('actions.close')} onClick={onClose} size="icon-compact" />
+        <ModalCloseButton aria-label={t('actions.close')} onClick={onClose} />
       </header>
       {footer ? <>
         <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain pb-3">{children}</div>

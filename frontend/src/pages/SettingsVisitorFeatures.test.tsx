@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, expect, it, vi } from 'vitest';
 import SettingsVisitorFeatures from './SettingsVisitorFeatures';
 
@@ -81,7 +81,7 @@ it('creates a scoped distribution in its own dialog', () => {
   );
 });
 
-it('edits only the hint of an existing definition', () => {
+it('edits only the hint of an existing definition', async () => {
   render(<SettingsVisitorFeatures />);
   fireEvent.click(screen.getByLabelText('Erstbesuche bearbeiten'));
   const dialog = within(screen.getByRole('dialog', { name: 'Besuchermerkmal bearbeiten' }));
@@ -90,7 +90,7 @@ it('edits only the hint of an existing definition', () => {
   fireEvent.click(dialog.getByLabelText('Speichern'));
   expect(state.mutate).toHaveBeenCalledWith({ id: '1', description: 'Neu' }, expect.anything());
   fireEvent.click(dialog.getByLabelText('Abbrechen'));
-  expect(screen.queryByRole('dialog')).toBeNull();
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
 });
 
 it('respects disabled local management', () => {

@@ -5,7 +5,7 @@ import { useFocusedFieldVisibility } from '@/lib/useFocusedFieldVisibility';
 import { useKeyboardOpen } from '@/lib/useKeyboardOpen';
 import { useTranslation } from 'react-i18next';
 import { EditorHeader } from '@/components/ui/EditorFrame';
-import { CloseButton } from '@/components/ui/Button';
+import { ModalCloseButton } from '@/components/ui/Button';
 
 function ModalViewportTracker() {
   useKeyboardOpen();
@@ -132,6 +132,8 @@ export default function Modal({
   maxWidth = 'md',
   blur = true,
   showCloseButton = true,
+  closeLabel,
+  closeDisabled = false,
   variant = 'default',
   headerActions,
   mobilePlacement = 'bottom',
@@ -146,6 +148,8 @@ export default function Modal({
   maxWidth?: 'sm' | 'md' | 'lg' | 'xl' | '2xl' | '3xl' | '4xl' | '5xl' | '6xl' | 'screen';
   blur?: boolean;
   showCloseButton?: boolean;
+  closeLabel?: string;
+  closeDisabled?: boolean;
   /** Information and form modals keep their title and controls visible while their content scrolls. */
   variant?: 'default' | 'information' | 'form';
   headerActions?: React.ReactNode;
@@ -247,7 +251,7 @@ export default function Modal({
         aria-label={title ? undefined : t('dialog.ariaLabel')}
         aria-labelledby={title ? titleId : undefined}
         aria-modal="true"
-        className={`w-full ${fullScreen ? 'max-w-none max-h-none h-[100dvh] rounded-none border-0' : `${maxW} max-h-[85vh] ${mobilePlacement === 'top' ? 'rounded-b-3xl top-sheet-animate' : 'rounded-t-3xl bottom-sheet-animate'} border border-[var(--border-subtle)] md:rounded-2xl`} bg-[var(--surface-elevated)] text-[var(--text-primary)] shadow-2xl modal-panel-roomy ${themeClassName} ${variant !== 'information' ? 'modal-editor-surface' : ''} ${isStructuredModal ? "flex flex-col overflow-hidden" : "overflow-x-hidden overflow-y-auto p-4 md:p-6"}`}
+        className={`relative w-full ${fullScreen ? 'max-w-none max-h-none h-[100dvh] rounded-none border-0' : `${maxW} max-h-[85vh] ${mobilePlacement === 'top' ? 'rounded-b-3xl top-sheet-animate' : 'rounded-t-3xl bottom-sheet-animate'} border border-[var(--border-subtle)] md:rounded-2xl`} bg-[var(--surface-elevated)] text-[var(--text-primary)] shadow-2xl modal-panel-roomy ${themeClassName} ${variant !== 'information' ? 'modal-editor-surface' : ''} ${isStructuredModal ? "flex flex-col overflow-hidden" : "overflow-x-hidden overflow-y-auto p-4 md:p-6"}`}
         role="dialog"
         tabIndex={-1}
         onKeyDown={handleDialogKeyDown}
@@ -259,16 +263,18 @@ export default function Modal({
             titleId={titleId}
             actions={headerActions}
             onClose={dismiss}
-            closeLabel={t('actions.close')}
+            closeLabel={closeLabel ?? t('actions.close')}
+            closeDisabled={closeDisabled}
             showCloseButton={showCloseButton}
           />
         ) : (
-          <div className="mb-4 flex items-center justify-between">
+          <div className={`mb-4 flex items-center justify-between ${showCloseButton ? 'min-h-8 pr-12' : ''}`}>
             <h3 id={titleId} className="text-lg font-bold gradient-text">{title}</h3>
             {showCloseButton && (
-              <CloseButton
+              <ModalCloseButton
                 onClick={dismiss}
-                aria-label={t('actions.close')}
+                disabled={closeDisabled}
+                aria-label={closeLabel ?? t('actions.close')}
               />
             )}
           </div>

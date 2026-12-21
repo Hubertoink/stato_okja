@@ -84,6 +84,23 @@
   overflow-y: auto;
 }
 
+.overview-filters {
+  display: flex;
+  gap: 2px;
+  overflow-x: auto;
+  max-width: 100%;
+  padding: 3px 1px 6px;
+}
+
+.overview-filters > button {
+  flex-shrink: 0;
+  border-radius: 999px;
+}
+
+@media (min-width: 768px) {
+  .overview-filters { flex-wrap: wrap; }
+}
+
 /* The original controls move to a small bottom dock once their anchor leaves view. */
 @media (min-width: 768px) {
   .page-actions-dock {
@@ -114,7 +131,8 @@
     display: none;
   }
 
-  .page-actions-dock .project-overview-filters {
+  .page-actions-dock .overview-filters,
+  .page-actions-dock .page-header-secondary:has(> div > .overview-filters:only-child) {
     display: none;
   }
 

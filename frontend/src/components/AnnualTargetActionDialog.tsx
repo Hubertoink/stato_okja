@@ -1,9 +1,8 @@
 import { useId, useState } from 'react';
 import Modal from '@/components/Modal';
-import { Button, CloseButton } from '@/components/ui/Button';
+import { Button } from '@/components/ui/Button';
 import { EditorActions } from '@/components/ui/EditorFrame';
 import { FieldLabel, Textarea } from '@/components/ui/Field';
-import { Tooltip } from '@/components/ui/Tooltip';
 import { Target } from 'lucide-react';
 import { TargetProgress } from '@/components/AnnualTargetCards';
 import {
@@ -65,12 +64,7 @@ export default function AnnualTargetActionDialog({
       title={titles[action]}
       maxWidth="2xl"
       variant="form"
-      showCloseButton={false}
-      headerActions={
-        <Tooltip text="Schließen">
-          <CloseButton aria-label="Schließen" disabled={mutation.isPending} onClick={onClose} />
-        </Tooltip>
-      }
+      closeDisabled={mutation.isPending}
       onClose={() => {
         if (!mutation.isPending) onClose();
       }}

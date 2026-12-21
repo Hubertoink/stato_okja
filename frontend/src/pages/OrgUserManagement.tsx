@@ -15,6 +15,8 @@ import { createLocalUserApi, inviteUserApi, listAccessibleOrgs, listOrgs, type O
 import { useOrgScope } from '@/lib/orgScope';
 import {
   Trash2,
+  UserRoundMinus,
+  ChevronDown,
   KeyRound,
   Users,
   Shield,
@@ -43,52 +45,22 @@ import { buildTemporaryPassword, getPasswordValidationMessage } from '@/lib/pass
 import { getEmailValidationMessage } from '@/lib/emailValidation';
 import { autoT } from '@/i18n/auto';
 import { useTranslation } from 'react-i18next';
-import { Button, CreateButton, DeleteIconButton } from '@/components/ui/Button';
+import './OrgUserManagement.css';
+import { UserActions } from '@/components/UserActions';
+import { MenuItem } from '@/components/ui/Menu';
+import { Button, CreateButton } from '@/components/ui/Button';
 import { FieldError, FieldLabel, Input, Select } from '@/components/ui/Field';
 
-type UserGroup = { key: string; name: string; users: UserDto[] };
-
-function groupUsersByOrganization(users: UserDto[], organizations: OrgDto[]): UserGroup[] {
-  const orgById = new Map(organizations.map((org) => [org.id, org]));
-  const grouped = new Map<string, UserDto[]>();
-
-  for (const user of users) {
-    const key = user.orgId ?? '__unassigned__';
-    const existing = grouped.get(key);
-    if (existing) existing.push(user);
-    else grouped.set(key, [user]);
-  }
-
-  const groups: UserGroup[] = [];
-  const unassigned = grouped.get('__unassigned__');
-  if (unassigned?.length) {
-    groups.push({ key: '__unassigned__', name: '', users: unassigned });
-  }
-
-  const orgIds = [...grouped.keys()]
-    .filter((id) => id !== '__unassigned__')
-    .sort((left, right) => {
-      const leftOrg = orgById.get(left);
-      const rightOrg = orgById.get(right);
-      const leftPath = leftOrg?.path || leftOrg?.name || left;
-      const rightPath = rightOrg?.path || rightOrg?.name || right;
-      return leftPath.localeCompare(rightPath, undefined, { sensitivity: 'base' });
-    });
-
-  for (const orgId of orgIds) {
-    const orgUsers = grouped.get(orgId) || [];
-    const org = orgById.get(orgId);
-    groups.push({
-      key: orgId,
-      name: org?.name || orgUsers[0]?.org?.name || '',
-      users: orgUsers,
-    });
-  }
-
-  return groups;
-}
+type DirectoryFilter = 'all' | 'active' | 'invited';
 
 export default function OrgUserManagement() {
+  const { user } = useAuth();
+  const { scope } = useOrgScope();
+  // Never reuse another scope's expanded accounts, pending requests or dialogs.
+  return <UserDirectory key={`${user?.id}:${user?.role}:${scope}`} />;
+}
+
+function UserDirectory() {
   const { user } = useAuth();
   const { t } = useTranslation('common');
   const { showToast } = useToast();
@@ -112,6 +84,7 @@ export default function OrgUserManagement() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
+  const [filter, setFilter] = useState<DirectoryFilter>('all');
   const reloadRequestRef = useRef(0);
 
   // Modals
@@ -143,8 +116,6 @@ export default function OrgUserManagement() {
     }
   }
 
-  // When switching org scope, this screen stays mounted.
-  // Ensure we refetch immediately so users update without needing a manual refresh.
   useEffect(() => {
     setUsers([]);
     setError(null);
@@ -197,17 +168,17 @@ export default function OrgUserManagement() {
     return `Org ${scope.substring(0, 6)}…`;
   })();
 
-  // Filter users by search
-  const filteredUsers = users.filter((u) => {
-    if (!searchQuery.trim()) return true;
-    const q = searchQuery.toLowerCase();
-    return (
-      u.name?.toLowerCase().includes(q) ||
-      u.email?.toLowerCase().includes(q) ||
-      u.org?.name?.toLowerCase().includes(q)
-    );
-  });
-  const userGroups = isGlobalSuperadminView ? groupUsersByOrganization(filteredUsers, orgs) : [];
+  const query = searchQuery.trim().toLowerCase();
+  const matches = users.filter(person =>
+    !query || [person.name, person.email, person.org?.name].some(value => value?.toLowerCase().includes(query))
+    || (user?.role === 'superadmin' && person.additionalMemberships?.some(item => item.orgName.toLowerCase().includes(query))),
+  );
+  const groups = {
+    all: matches,
+    active: matches.filter(person => person.accountStatus !== 'invited'),
+    invited: matches.filter(person => person.accountStatus === 'invited'),
+  };
+  const filteredUsers = groups[filter];
   const emailValidationMessage = getEmailValidationMessage(email);
 
   // Reset create form
@@ -258,6 +229,8 @@ export default function OrgUserManagement() {
       }
 
       resetCreateForm();
+      setFilter('all');
+      setSearchQuery('');
       setCreateModalOpen(false);
       await reload();
       showToast(localProvisioning ? autoT('ui_3e9d9ed6bfed') : invitationMessage, {
@@ -285,7 +258,7 @@ export default function OrgUserManagement() {
     : orgs.filter((org) => org.id === (user?.orgId ?? scope));
 
   return (
-    <div className="max-w-4xl mx-auto px-3 sm:px-4">
+    <div className="user-directory mx-auto px-3 sm:px-4">
       {/* Header */}
       <div className="flex items-start justify-between gap-3 mb-6 sm:items-center">
         <div>
@@ -293,11 +266,12 @@ export default function OrgUserManagement() {
             <Users className="w-6 h-6" />
             {autoT('ui_1ea1e1f1bc9e')}
           </h2>
-          <p className="text-sm text-gray-600 mt-1">
+          <p className="text-sm text-gray-600 mt-1 flex items-center gap-1.5">
+            <Building2 className="h-4 w-4 shrink-0" aria-hidden="true" />
             {isGlobalSuperadminView
               ? t('userManagement.globalUsers')
               : isScopedOrgView
-                ? t('userManagement.organizationUsers', { name: activeOrgName })
+                ? activeOrgName
                 : t('userManagement.unassignedUsers')}
           </p>
         </div>
@@ -313,6 +287,9 @@ export default function OrgUserManagement() {
               : autoT('ui_744a87e36886')
           }
         >
+          <span className="sm:hidden">
+            {t(publicConfig.userProvisioningMode === 'local' ? 'userManagement.create' : 'userManagement.invite')}
+          </span>
           <span className="hidden sm:inline">
             {publicConfig.userProvisioningMode === 'local'
               ? autoT('ui_1614f4af1460')
@@ -321,125 +298,69 @@ export default function OrgUserManagement() {
         </CreateButton>
       </div>
 
-      {/* Search & User List */}
-      <div className="modern-card">
-        <div className="px-4 py-3 border-b border-gray-100">
-          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between sm:flex-wrap">
-            <div>
-              <h3 className="font-semibold text-gray-800">{autoT('ui_f73f37bacbdd')}</h3>
-              <span className="text-xs text-gray-500">
-                {users.length} {autoT('ui_bd26f3d230af')}
-                {users.length !== 1 ? '' : ''}
-              </span>
-            </div>
-            {/* Search */}
-            <div className="relative w-full sm:w-auto">
-              <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
-              <Input
-                type="text"
-                placeholder={autoT('ui_d26ce4a1305c')}
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                className="pl-9 pr-3 w-full sm:w-48"
-              />
-            </div>
+      <section className="modern-card user-panel" aria-label={autoT('ui_f73f37bacbdd')}>
+        <div className="user-toolbar">
+          <div className="user-tabs" role="group" aria-label={t('userManagement.filter')}>
+            {(['all', 'active', 'invited'] as const).map(key => (
+              <Button key={key} variant="ghost" size="sm" aria-pressed={filter === key} onClick={() => setFilter(key)}>
+                {t(`userManagement.${key}`)} <span>{groups[key].length}</span>
+              </Button>
+            ))}
+          </div>
+          <div className="user-search">
+            <Search aria-hidden="true" />
+            <Input
+              type="search"
+              placeholder={t('userManagement.search')}
+              aria-label={t('userManagement.search')}
+              value={searchQuery}
+              onChange={event => setSearchQuery(event.target.value)}
+            />
           </div>
         </div>
-
-        <div className="p-2">
-          {loading && (
-            <div className="flex items-center justify-center py-8 text-gray-500">
-              <div className="animate-spin rounded-full h-6 w-6 border-b-2 border-viridian mr-2"></div>
-              {autoT('ui_fdfb01fa6df9')}
+        {loading ? (
+          <p role="status" className="p-8 text-center text-gray-500">{autoT('ui_fdfb01fa6df9')}</p>
+        ) : error ? (
+          <p role="alert" className="p-4 text-[var(--status-danger-text)]">{error}</p>
+        ) : !filteredUsers.length ? (
+          <div className="text-center py-12">
+            <Users className="w-12 h-12 text-gray-300 mx-auto mb-3" />
+            {query || filter !== 'all' ? (
+              <>
+                <p className="text-gray-500 mb-4">{autoT('ui_dddda7684ac4')}</p>
+                <Button variant="secondary" onClick={() => { setSearchQuery(''); setFilter('all'); }}>
+                  {t('userManagement.reset')}
+                </Button>
+              </>
+            ) : <p>{autoT('ui_15ef9a8b600f', { value0: isScopedOrgView ? ` in ${activeOrgName}` : '' })}</p>}
+          </div>
+        ) : (
+          <>
+            <div className="user-columns" aria-hidden="true">
+              <span>{autoT('ui_bd26f3d230af')}</span>
+              <div className="user-access"><span>{t('workflow.organization')}</span><span>{autoT('ui_6237f0afe77f')}</span></div>
+              <span>{t('userManagement.status')}</span>
             </div>
-          )}
-
-          {error && (
-            <div className="text-red-600 py-4 px-3 text-sm bg-red-50 rounded-lg">{error}</div>
-          )}
-
-          {!loading && !error && filteredUsers.length === 0 && (
-            <div className="text-center py-12">
-              <Users className="w-12 h-12 text-gray-300 mx-auto mb-3" />
-              <p className="text-gray-500 mb-4">
-                {searchQuery
-                  ? autoT('ui_dddda7684ac4')
-                  : autoT('ui_15ef9a8b600f', {
-                      value0: isScopedOrgView ? ` in ${activeOrgName}` : '',
-                    })}
-              </p>
-              {!searchQuery && (
-                <CreateButton
-                  onClick={() => {
-                    resetCreateForm();
-                    setCreateModalOpen(true);
-                  }}
-                >
-                  {autoT('ui_ef5bcd6a81e1')}
-                </CreateButton>
-              )}
-            </div>
-          )}
-
-          {!loading &&
-            !error &&
-            filteredUsers.length > 0 &&
-            (isGlobalSuperadminView ? (
-              <div className="space-y-4">
-                {userGroups.map((group) => (
-                  <section
-                    key={group.key}
-                    className="overflow-hidden rounded-lg border border-gray-100"
-                  >
-                    <div className="flex items-center justify-between gap-3 bg-gray-50 px-3 py-2">
-                      <h4 className="flex min-w-0 items-center gap-2 text-sm font-semibold text-gray-800">
-                        <Building2 className="h-4 w-4 shrink-0 text-viridian" />
-                        <span className="truncate">
-                          {group.key === '__unassigned__'
-                            ? t('userManagement.unassignedGroup')
-                            : group.name || t('userManagement.unknownOrganization')}
-                        </span>
-                      </h4>
-                      <span className="shrink-0 text-xs text-gray-500">{group.users.length}</span>
-                    </div>
-                    <ul className="space-y-3 p-2 sm:space-y-0 sm:divide-y sm:divide-gray-100 sm:p-0">
-                      {group.users.map((u) => (
-                        <UserRow
-                          key={u.id}
-                          userData={u}
-                          currentUser={user}
-                          deleteAccount={isGlobalSuperadminView}
-                          isMobile={isMobile}
-                          onReload={reload}
-                          onAssign={() => setAssignUser(u)}
-                          onDelete={() => setConfirmUser(u)}
-                          resetConfig={publicConfig}
-                          showToast={showToast}
-                        />
-                      ))}
-                    </ul>
-                  </section>
-                ))}
-              </div>
-            ) : (
-              <ul className="space-y-3 sm:space-y-0 sm:divide-y sm:divide-gray-100">
-                {filteredUsers.map((u) => (
-                  <UserRow
-                    key={u.id}
-                    userData={u}
-                    currentUser={user}
-                    isMobile={isMobile}
-                    onReload={reload}
-                    onAssign={() => setAssignUser(u)}
-                    onDelete={() => setConfirmUser(u)}
-                    resetConfig={publicConfig}
-                    showToast={showToast}
-                  />
-                ))}
-              </ul>
-            ))}
-        </div>
-      </div>
+            <ul>
+              {filteredUsers.map(person => (
+                <UserRow
+                  key={person.id}
+                  userData={person}
+                  currentUser={user}
+                  query={query}
+                  deleteAccount={isGlobalSuperadminView}
+                  isMobile={isMobile}
+                  onReload={reload}
+                  onAssign={() => setAssignUser(person)}
+                  onDelete={() => setConfirmUser(person)}
+                  resetConfig={publicConfig}
+                  showToast={showToast}
+                />
+              ))}
+            </ul>
+          </>
+        )}
+      </section>
 
       {/* Create User Modal */}
       <Modal
@@ -599,39 +520,36 @@ export default function OrgUserManagement() {
       />
 
       {/* Assign org modal */}
-      <AssignOrgModal
-        open={!!assignUser}
+      {assignUser && <AssignOrgModal
+        open
+        currentOrgId={isScopedOrgView ? scope : undefined}
+        protectRoles={assignUser.isGlobalSuperadmin ?? assignUser.role === 'superadmin'}
         onClose={() => setAssignUser(null)}
-        userName={assignUser?.name || assignUser?.email || ''}
-        userId={assignUser?.id || ''}
-        onAssign={async (orgIds, role) => {
-          if (!assignUser) return;
+        userName={assignUser.name || assignUser.email}
+        userId={assignUser.id}
+        onAssign={async changes => {
+          let saved = 0;
           try {
-            for (const orgId of orgIds) {
-              await updateUserApi(assignUser.id, { orgId, role });
+            for (const change of changes) {
+              await updateUserApi(assignUser.id, change);
+              saved++;
             }
+            showToast('Organisationszugänge gespeichert.', { type: 'success' });
+          } catch (err: unknown) {
+            const message = (err as { response?: { data?: { message?: unknown } } })?.response?.data?.message;
+            const detail = Array.isArray(message) ? message.join(', ') : String(message || 'Zuweisung fehlgeschlagen');
+            showToast(saved ? `${saved} von ${changes.length} Änderungen gespeichert. ${detail}` : detail, { type: 'error' });
+          } finally {
             setAssignUser(null);
             await reload();
-            showToast(orgIds.length === 1 ? 'Zusätzlicher Organisationszugang wurde hinzugefügt.' : `${orgIds.length} zusätzliche Organisationszugänge wurden hinzugefügt.`, { type: 'success' });
-          } catch (err: unknown) {
-            const msg =
-              (err as { response?: { data?: { message?: unknown } } })?.response?.data?.message ||
-              'Zuweisung fehlgeschlagen';
-            showToast(
-              Array.isArray(msg as unknown as unknown[])
-                ? (msg as unknown[]).join(', ')
-                : String(msg),
-              { type: 'error' },
-            );
           }
         }}
         onRemoveMembership={async (orgId) => {
-          if (!assignUser) return;
           await removeUserMembershipApi(assignUser.id, orgId);
           await reload();
           showToast('Organisationszugang wurde entfernt.', { type: 'success' });
         }}
-      />
+      />}
     </div>
   );
 }
@@ -641,6 +559,7 @@ export function UserRow({
   userData,
   currentUser,
   deleteAccount = false,
+  query = '',
   isMobile,
   onReload,
   onAssign,
@@ -651,6 +570,7 @@ export function UserRow({
   userData: UserDto;
   currentUser: { id: string; role: string };
   deleteAccount?: boolean;
+  query?: string;
   isMobile: boolean;
   onReload: () => void;
   onAssign: () => void;
@@ -668,12 +588,23 @@ export function UserRow({
   const [resending, setResending] = useState(false);
   const resendLock = useRef(false);
   const isInvited = userData.accountStatus === 'invited';
-  const invitationStatus = isInvited ? (
-    <span className="mt-1 inline-flex items-center gap-1.5 rounded-full border border-[var(--status-warning-border)] bg-[var(--status-warning-bg)] px-2 py-0.5 text-xs text-[var(--status-warning-text)]"
-      title={autoT('invitation_pending_hint')}>
-      <Mail className="h-3 w-3 shrink-0" />{autoT('invitation_pending')}
-    </span>
-  ) : null;
+  const isRoot = currentUser.role === 'superadmin';
+  const canEdit = !isSuperadmin && !isCurrentUser;
+  const canResend = isInvited && !isCurrentUser && (isRoot || currentUser.role === 'org_admin');
+  const [resetOpen, setResetOpen] = useState(false);
+  const name = userData.name || userData.email;
+  const initials = name.trim().split(/\s+/).slice(0, 2).map(part => part[0]).join('').toUpperCase();
+  const color = Array.from(userData.id).reduce((sum, char) => sum + char.charCodeAt(0), 0) % 6;
+  const orgName = userData.org?.name || t(userData.orgId ? 'userManagement.unknownOrganization' : 'userManagement.unassignedGroup');
+  const other = isRoot ? userData.additionalMemberships ?? [] : [];
+  const accesses = [{ orgId: userData.orgId, orgName, role: userData.role }, ...other];
+  const [expansion, setExpansion] = useState<{ query: string; open: boolean }>();
+  const expanded = other.length > 0 && (expansion?.query === query ? expansion.open :
+    !!query && !orgName.toLowerCase().includes(query) && other.some(item => item.orgName.toLowerCase().includes(query)));
+  const [roleOrgId, setRoleOrgId] = useState(userData.orgId);
+  const roleAccess = accesses.find(entry => entry.orgId === roleOrgId);
+  const [pendingRole, setPendingRole] = useState<Role>(userData.role);
+  const [savingRole, setSavingRole] = useState(false);
   const handleResend = async () => {
     if (resendLock.current) return;
     resendLock.current = true;
@@ -693,14 +624,79 @@ export function UserRow({
       setResending(false);
     }
   };
-  const resendButton = isInvited && !isCurrentUser && (currentUser.role === 'superadmin' || currentUser.role === 'org_admin') ? (
-    <>
-      <Button variant="secondary" size={isMobile ? 'lg' : 'sm'} className={isMobile ? 'col-span-2' : ''}
-        onClick={() => { setResendMessage(''); setResendOpen(true); }}>
-        <Mail className="h-4 w-4 shrink-0" />
-        {autoT('invitation_resend')}
-      </Button>
-      <Modal open={resendOpen} onClose={() => { if (!resending) setResendOpen(false); }}
+  return (
+    <li className="user-row">
+      <div className="user-identity">
+        <span className="user-initials" data-color={color} aria-hidden="true">{initials}</span>
+        <div className="min-w-0">
+          <p className="truncate font-semibold" title={name}>{name}</p>
+          <p className="truncate text-[var(--text-muted)]" title={userData.email}>{userData.email}</p>
+        </div>
+      </div>
+      <div className="user-memberships">
+        {accesses.slice(0, expanded ? accesses.length : 1).map((entry, index) => {
+          const role = isSuperadmin ? 'superadmin' : entry.role;
+          const Icon = role === 'editor' ? Pencil : role === 'user' ? UserIcon : Shield;
+          return (
+            <div key={entry.orgId ?? 'unassigned'} className="user-access">
+              <div className="user-org">
+                <span className={query && entry.orgName.toLowerCase().includes(query) ? 'font-semibold text-viridian' : ''}>
+                  {entry.orgName}
+                </span>
+                {index === 0 && other.length > 0 && (
+                  <Button size="sm" variant="ghost" aria-expanded={expanded}
+                    aria-label={t('userManagement.memberships', { name })}
+                    onClick={() => setExpansion({ query, open: !expanded })}>
+                    +{other.length}<ChevronDown aria-hidden="true" />
+                  </Button>
+                )}
+              </div>
+              <span className="user-role" data-role={role}>
+                <Icon aria-hidden="true" />{role === 'org_admin' ? 'Admin' : t(`roles.${role}`)}
+              </span>
+            </div>
+          );
+        })}
+      </div>
+      <span className="user-status" data-pending={isInvited} title={isInvited ? autoT('invitation_pending_hint') : undefined}>
+        {isInvited ? autoT('invitation_pending') : t('userManagement.active')}
+      </span>
+      {(canEdit || isRoot || canResend) && (
+        <UserActions name={name} mobile={isMobile}>
+          {canResend && (
+            <MenuItem onClick={() => { setResendMessage(''); setResendOpen(true); }}>
+              <Mail />{autoT('invitation_resend')}
+            </MenuItem>
+          )}
+          {canEdit && userData.orgId && (
+            <MenuItem onClick={() => {
+              setRoleOrgId(userData.orgId);
+              setPendingRole(userData.role);
+              setRoleHelpOpen(false);
+              setRoleModalOpen(true);
+            }}>
+              <Shield />{autoT('ui_3cde967bbfd0')}
+            </MenuItem>
+          )}
+          {isRoot && !isCurrentUser && (
+            <MenuItem onClick={onAssign}><Building2 />{t('userManagement.manage')}</MenuItem>
+          )}
+          {isRoot && (!isInvited || resetConfig.passwordResetMode !== 'email') && (
+            <MenuItem onClick={() => setResetOpen(true)}><KeyRound />{autoT('ui_ac8579f409c2')}</MenuItem>
+          )}
+          {canEdit && (
+            <MenuItem className="user-remove" onClick={onDelete}>
+              {deleteAccount ? <Trash2 /> : <UserRoundMinus />}
+              {t(deleteAccount ? 'accountRemoval.deleteTitle' : 'userManagement.revoke')}
+            </MenuItem>
+          )}
+        </UserActions>
+      )}
+      {resetOpen && (
+        <PasswordResetModal userId={userData.id} userName={name} resetConfig={resetConfig}
+          onClose={() => setResetOpen(false)} showToast={showToast} />
+      )}
+      {resendOpen && <Modal open onClose={() => { if (!resending) setResendOpen(false); }}
         title={autoT('invitation_resend')} maxWidth="md">
         <div className="space-y-4">
           <p className="break-all">{userData.email}</p>
@@ -714,219 +710,12 @@ export function UserRow({
             </Button>
           </div>
         </div>
-      </Modal>
-    </>
-  ) : null;
-  const currentSelectableRole: Exclude<Role, 'superadmin'> =
-    userData.role === 'org_admin' ? 'org_admin' : userData.role === 'editor' ? 'editor' : 'user';
-  const [pendingRole, setPendingRole] =
-    useState<Exclude<Role, 'superadmin'>>(currentSelectableRole);
-  const roleLabel = isSuperadmin
-    ? 'Superadmin'
-    : userData.role === 'org_admin'
-      ? 'Admin'
-      : userData.role === 'editor'
-        ? 'Editor'
-        : autoT('ui_bd26f3d230af');
-  const roleBadgeClass = isSuperadmin
-    ? 'bg-viridian text-white'
-    : userData.role === 'org_admin'
-      ? 'bg-cambridge-blue/20 text-cambridge-blue'
-      : userData.role === 'editor'
-        ? 'bg-viridian/15 text-viridian'
-        : 'bg-gray-100 text-gray-600';
-  const avatarClass = isSuperadmin
-    ? 'bg-viridian text-white'
-    : userData.role === 'org_admin'
-      ? 'bg-cambridge-blue text-white'
-      : userData.role === 'editor'
-        ? 'bg-viridian text-white'
-        : 'bg-gray-200 text-gray-600';
+      </Modal>}
 
-  if (isMobile) {
-    return (
-      <li className="rounded-2xl border border-gray-100 bg-white p-4 shadow-sm">
-        <div className="flex items-start gap-3">
-          <div
-            className={`mt-0.5 flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl ${avatarClass}`}
-          >
-            {isSuperadmin ? (
-              <Shield className="w-5 h-5" />
-            ) : userData.role === 'org_admin' ? (
-              <Shield className="w-5 h-5" />
-            ) : (
-              <UserIcon className="w-5 h-5" />
-            )}
-          </div>
-          <div className="min-w-0 flex-1">
-            <div className="flex flex-wrap items-center gap-2">
-              <div className="min-w-0 text-base font-semibold text-gray-900 break-words">
-                {userData.name || userData.email.split('@')[0]}
-              </div>
-              <span className={`text-xs px-2.5 py-1 rounded-full ${roleBadgeClass}`}>
-                {roleLabel}
-              </span>
-              {isCurrentUser && (
-                <span className="text-xs font-medium text-viridian">
-                  {autoT('ui_848149853921')}
-                </span>
-              )}
-            </div>
-            <div className="mt-1 break-all text-sm text-gray-600">{userData.email}</div>
-            {invitationStatus}
-            {userData.org?.name && (
-              <div className="mt-2 inline-flex max-w-full items-center gap-1.5 rounded-full bg-gray-50 px-2.5 py-1 text-xs text-gray-500">
-                <Building2 className="w-3 h-3 shrink-0" />
-                <span className="truncate">{userData.org.name}</span>
-              </div>
-            )}
-          </div>
-        </div>
-
-        <div className="mt-4 grid grid-cols-2 gap-2">
-          {resendButton}
-          {!isSuperadmin && !isCurrentUser && !!userData.orgId && (
-            <button
-              className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-gray-200 bg-white px-3 py-2 text-sm font-medium text-gray-700 transition-colors hover:bg-gray-50"
-              onClick={() => {
-                setPendingRole(currentSelectableRole);
-                setRoleModalOpen(true);
-              }}
-            >
-              <Shield className="w-4 h-4" />
-              {autoT('ui_6237f0afe77f')}
-            </button>
-          )}
-
-          {currentUser.role === 'superadmin' && !isCurrentUser && (
-              <button
-                className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-gray-200 bg-white px-3 py-2 text-sm font-medium text-gray-700 transition-colors hover:bg-gray-50"
-                onClick={onAssign}
-              >
-                <Building2 className="w-4 h-4" />
-                {autoT('ui_6e99c1d3b150')}
-              </button>
-            )}
-
-          {currentUser.role === 'superadmin' && (
-            <PasswordResetButton
-              userId={userData.id}
-              userName={userData.name || userData.email}
-              resetConfig={resetConfig}
-              buttonClassName="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-gray-200 bg-white px-3 py-2 text-sm font-medium text-gray-700 transition-colors hover:bg-gray-50"
-              iconClassName="w-4 h-4"
-              showToast={showToast}
-            />
-          )}
-
-          {!isCurrentUser && !isSuperadmin && (
-            <Button
-              variant="danger"
-              size="lg"
-              onClick={onDelete}
-            >
-              <Trash2 className="w-4 h-4" />
-              {t(deleteAccount ? 'accountRemoval.deleteTitle' : 'accountRemoval.revokeTitle')}
-            </Button>
-          )}
-        </div>
-      </li>
-    );
-  }
-
-  return (
-    <li className="px-3 py-3 hover:bg-gray-50 transition-colors">
-      <div className="flex items-center justify-between gap-3">
-        {/* User Info */}
-        <div className="flex items-center gap-3 min-w-0 flex-1">
-          <div className={`w-10 h-10 rounded-full flex items-center justify-center ${avatarClass}`}>
-            {isSuperadmin ? (
-              <Shield className="w-5 h-5" />
-            ) : userData.role === 'org_admin' ? (
-              <Shield className="w-5 h-5" />
-            ) : (
-              <UserIcon className="w-5 h-5" />
-            )}
-          </div>
-          <div className="min-w-0">
-            <div className="font-medium truncate">
-              {userData.name || userData.email.split('@')[0]}
-              {isCurrentUser && (
-                <span className="ml-2 text-xs text-viridian">{autoT('ui_12e5369c8fb1')}</span>
-              )}
-            </div>
-            <div className="text-sm text-gray-500 truncate">{userData.email}</div>
-            {invitationStatus}
-            {userData.org?.name && (
-              <div className="text-xs text-gray-400 flex items-center gap-1 mt-0.5">
-                <Building2 className="w-3 h-3" />
-                {userData.org.name}
-              </div>
-            )}
-          </div>
-        </div>
-
-        {/* Actions */}
-        <div className="flex flex-wrap items-center justify-end gap-2">
-          {resendButton}
-          {/* Role badge */}
-          <span className={`text-xs px-2 py-1 rounded-full ${roleBadgeClass}`}>{roleLabel}</span>
-
-          {/* Role change (requires explicit confirmation; not for superadmin or self) */}
-          {!isSuperadmin && !isCurrentUser && !!userData.orgId && (
-            <button
-              className="inline-flex items-center gap-1.5 border rounded px-2 py-1 text-xs bg-white hover:bg-gray-50 transition-colors"
-              title={autoT('ui_3cde967bbfd0')}
-              onClick={() => {
-                setPendingRole(currentSelectableRole);
-                setRoleModalOpen(true);
-              }}
-            >
-              <Shield className="w-3.5 h-3.5 text-gray-600" />
-              {autoT('ui_3cde967bbfd0')}
-            </button>
-          )}
-
-          {/* Org assign button */}
-          {currentUser.role === 'superadmin' && !isCurrentUser && (
-              <button
-                className="p-2 rounded hover:bg-gray-200 transition-colors"
-                title="Weiteren Organisationszugang hinzufügen"
-                onClick={onAssign}
-              >
-                <Building2 className="w-4 h-4 text-gray-600" />
-              </button>
-            )}
-
-          {/* Password reset (superadmin only) */}
-          {currentUser.role === 'superadmin' && (
-            <PasswordResetButton
-              userId={userData.id}
-              userName={userData.name || userData.email}
-              resetConfig={resetConfig}
-              buttonClassName="p-2 rounded hover:bg-gray-200 transition-colors"
-              iconClassName="w-4 h-4 text-gray-600"
-              iconOnly
-              showToast={showToast}
-            />
-          )}
-
-          {/* Delete button (not for self) */}
-          {!isCurrentUser && !isSuperadmin && (
-            <DeleteIconButton
-              size="icon-compact"
-              title={t(deleteAccount ? 'accountRemoval.deleteTitle' : 'accountRemoval.revokeTitle')}
-              aria-label={t(deleteAccount ? 'accountRemoval.deleteTitle' : 'accountRemoval.revokeTitle')}
-              onClick={onDelete}
-            />
-          )}
-        </div>
-      </div>
-
-      {/* Change role modal */}
-      <Modal
-        open={roleModalOpen}
-        onClose={() => setRoleModalOpen(false)}
+      {roleModalOpen && <Modal
+        open
+        onClose={() => { if (!savingRole) setRoleModalOpen(false); }}
+        closeDisabled={savingRole}
         title={autoT('ui_3cde967bbfd0')}
         maxWidth="sm"
       >
@@ -937,6 +726,20 @@ export function UserRow({
             {autoT('ui_42347fb498a0')}
           </p>
 
+          {other.length > 0 ? (
+            <FieldLabel>
+              {t('workflow.organization')}
+              <Select value={roleOrgId ?? ''} disabled={savingRole} onChange={event => {
+                const access = accesses.find(item => item.orgId === event.target.value);
+                if (access) {
+                  setRoleOrgId(access.orgId);
+                  setPendingRole(access.role);
+                }
+              }}>
+                {accesses.map(item => <option key={item.orgId} value={item.orgId ?? ''}>{item.orgName}</option>)}
+              </Select>
+            </FieldLabel>
+          ) : <p className="font-semibold">{orgName}</p>}
           <div>
             <div className="mb-1 flex items-center gap-2">
               <label className="block text-sm font-medium text-gray-700">
@@ -955,6 +758,8 @@ export function UserRow({
             </div>
             <select
               className="border rounded-lg px-3 py-2 w-full focus:ring-2 focus:ring-viridian focus:border-viridian"
+              aria-label={autoT('ui_1fca361cd80f')}
+              disabled={savingRole}
               value={pendingRole}
               onChange={(e) => setPendingRole(e.target.value as Exclude<Role, 'superadmin'>)}
             >
@@ -985,16 +790,19 @@ export function UserRow({
           <div className="flex items-center justify-end gap-2 pt-2 border-t">
             <button
               className="px-4 py-2 rounded-lg bg-gray-100 text-gray-700 hover:bg-gray-200"
+              disabled={savingRole}
               onClick={() => setRoleModalOpen(false)}
             >
               {autoT('ui_07af7cb30fca')}
             </button>
             <button
               className="px-4 py-2 rounded-lg bg-viridian text-white hover:bg-cambridge-blue disabled:opacity-60 disabled:cursor-not-allowed"
-              disabled={pendingRole === currentSelectableRole}
+              disabled={savingRole || !roleAccess?.orgId || pendingRole === roleAccess.role}
               onClick={async () => {
+                if (savingRole || !roleAccess?.orgId || pendingRole === 'superadmin') return;
+                setSavingRole(true);
                 try {
-                  await updateUserApi(userData.id, { role: pendingRole, orgId: userData.orgId });
+                  await updateUserApi(userData.id, { role: pendingRole, orgId: roleAccess.orgId });
                   setRoleModalOpen(false);
                   await onReload();
                   showToast(autoT('ui_d524dd5d7012'), { type: 'success' });
@@ -1008,6 +816,8 @@ export function UserRow({
                       : String(msg),
                     { type: 'error' },
                   );
+                } finally {
+                  setSavingRole(false);
                 }
               }}
             >
@@ -1015,29 +825,24 @@ export function UserRow({
             </button>
           </div>
         </div>
-      </Modal>
+      </Modal>}
     </li>
   );
 }
 
-function PasswordResetButton({
+function PasswordResetModal({
   userId,
   userName,
   resetConfig,
-  buttonClassName,
-  iconClassName,
-  iconOnly,
+  onClose,
   showToast,
 }: {
   userId: string;
   userName: string;
   resetConfig: PublicConfig;
-  buttonClassName: string;
-  iconClassName: string;
-  iconOnly?: boolean;
+  onClose: () => void;
   showToast: (msg: string, opts?: { type?: 'success' | 'error' | 'info' }) => void;
 }) {
-  const [open, setOpen] = useState(false);
   const [resetMode, setResetMode] = useState<AdminResetActionMode>(
     resetConfig.passwordResetMode === 'email' ? 'email' : 'temporary_password',
   );
@@ -1052,48 +857,17 @@ function PasswordResetButton({
     setResetMode(resetConfig.passwordResetMode === 'email' ? 'email' : 'temporary_password');
   }, [resetConfig.passwordResetMode]);
 
-  const resetButtonLabel =
-    resetConfig.passwordResetMode === 'admin_temp_password'
-      ? autoT('ui_20641e4ae914')
-      : resetConfig.passwordResetMode === 'hybrid'
-        ? autoT('ui_ac8579f409c2')
-        : 'Reset';
-  const resetButtonTitle =
-    resetConfig.passwordResetMode === 'admin_temp_password'
-      ? autoT('ui_7a28e7c4548f')
-      : resetConfig.passwordResetMode === 'hybrid'
-        ? autoT('ui_ac8579f409c2')
-        : autoT('ui_c7bd5292502e');
-
-  const resetFields = () => {
-    setTemporaryPassword('');
-    setConfirmTemporaryPassword('');
-    setShowTemporaryPassword(false);
-    setShowConfirmTemporaryPassword(false);
-    setBusy(false);
-    setResetMode(resetConfig.passwordResetMode === 'email' ? 'email' : 'temporary_password');
-  };
-
   const sendResetEmail = async () => {
     setBusy(true);
     try {
       await adminResetPassword({ userId, mode: 'email' });
       showToast(autoT('ui_4d9d929e45c9'), { type: 'success' });
-      setOpen(false);
-      resetFields();
+      onClose();
     } catch {
       showToast(autoT('ui_e06f0adb7deb'), { type: 'error' });
     } finally {
       setBusy(false);
     }
-  };
-
-  const handleClick = async () => {
-    if (resetConfig.passwordResetMode === 'email') {
-      await sendResetEmail();
-      return;
-    }
-    setOpen(true);
   };
 
   const submitTemporaryPassword = async () => {
@@ -1117,8 +891,7 @@ function PasswordResetButton({
         temporaryPassword,
       });
       showToast(autoT('ui_3719f800953a'), { type: 'success' });
-      setOpen(false);
-      resetFields();
+      onClose();
     } catch (err: unknown) {
       const msg = (err as { response?: { data?: { message?: unknown } } })?.response?.data?.message;
       showToast(
@@ -1142,23 +915,7 @@ function PasswordResetButton({
 
   return (
     <>
-      <button
-        className={buttonClassName}
-        title={resetButtonTitle}
-        onClick={() => {
-          void handleClick();
-        }}
-      >
-        <KeyRound className={iconClassName} />
-        {!iconOnly && resetButtonLabel}
-      </button>
-
-      <Modal
-        open={open}
-        onClose={() => {
-          setOpen(false);
-          resetFields();
-        }}
+      <Modal open closeDisabled={busy} onClose={() => { if (!busy) onClose(); }}
         title={autoT('ui_ac8579f409c2')}
         maxWidth="sm"
       >
@@ -1258,8 +1015,7 @@ function PasswordResetButton({
             <button
               className="px-4 py-2 rounded-lg bg-gray-100 text-gray-700 hover:bg-gray-200"
               onClick={() => {
-                setOpen(false);
-                resetFields();
+                if (!busy) onClose();
               }}
             >
               {autoT('ui_07af7cb30fca')}

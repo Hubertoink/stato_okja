@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Save } from 'lucide-react';
 import Modal from '@/components/Modal';
 import { Tooltip } from '@/components/ui/Tooltip';
-import { CloseButton, IconButton } from '@/components/ui/Button';
+import { IconButton } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Field';
 import { ColorPicker } from '@/components/ui/ColorPicker';
 import { useEditorShortcuts } from '@/lib/useEditorShortcuts';
@@ -19,7 +19,7 @@ export function ContributorFormModal({ initial, onClose, onSaved }: { initial: P
     catch (err) { setError(contributionError(err)); }
   };
   useEditorShortcuts({ onClose, onSave: () => void handleSave() });
-  return <Modal open onClose={onClose} maxWidth="lg" showCloseButton={false} title={initial.id ? 'Mitwirkende bearbeiten' : 'Mitwirkende anlegen'}>
+  return <Modal open onClose={onClose} maxWidth="lg" closeLabel="Abbrechen" title={initial.id ? 'Mitwirkende bearbeiten' : 'Mitwirkende anlegen'}>
     <div className="space-y-3">
       <div><label className="block text-sm font-medium mb-1" htmlFor="contributor-name">Name *</label>
         <Input id="contributor-name" required autoFocus maxLength={120} value={name} onChange={event => setName(event.target.value)} /></div>
@@ -28,7 +28,6 @@ export function ContributorFormModal({ initial, onClose, onSaved }: { initial: P
       {error && <p role="alert" className="text-sm text-red-600">{error}</p>}
     </div>
     <div data-scroll-footer className="settings-modal-actions entity-form-actions -mx-4 md:-mx-6 px-4 md:px-6">
-      <div className="flex-1 flex items-center"><Tooltip text="Abbrechen"><CloseButton onClick={onClose} aria-label="Abbrechen" /></Tooltip></div>
       <div className="flex-1 flex items-center justify-end"><Tooltip text="Speichern"><IconButton disabled={!name.trim() || save.isPending} onClick={() => void handleSave()} aria-label="Speichern"><Save className="w-5 h-5" /></IconButton></Tooltip></div>
     </div>
   </Modal>;

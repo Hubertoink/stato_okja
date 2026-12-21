@@ -6,7 +6,7 @@ import { useBodyScrollLock } from '@/lib/useBodyScrollLock';
 import { ModalBackdrop, useModalHistory } from '@/components/Modal';
 import { autoT } from '@/i18n/auto';
 import { getCurrentIntlLocale } from '@/i18n/formatters';
-import { Button, CloseButton } from '@/components/ui/Button';
+import { Button, ModalCloseButton } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Field';
 
 function formatDateLabel(date: string): string {
@@ -63,7 +63,7 @@ export default function CalendarClosureModal({
       <div
         aria-label={autoT('ui_afd5e7713414')}
         aria-modal="true"
-        className="calendar-closure-modal relative z-10 w-full rounded-t-2xl border px-4 py-4 shadow-2xl md:max-w-md md:rounded-2xl md:px-6 md:py-6"
+        className="calendar-closure-modal relative z-10 w-full overflow-hidden rounded-t-2xl border px-4 py-4 shadow-2xl md:max-w-md md:rounded-2xl md:px-6 md:py-6"
         style={{
           background: 'var(--surface-elevated)',
           borderColor: 'var(--border-subtle)',
@@ -73,15 +73,14 @@ export default function CalendarClosureModal({
         role="dialog"
         tabIndex={-1}
       >
-        <div className="flex items-start justify-between gap-4">
+        <div className="flex items-start justify-between gap-4 pr-12">
           <div>
             <div className="text-xs font-semibold uppercase tracking-[0.16em]" style={{ color: 'var(--text-faint)' }}>{autoT('ui_afd5e7713414')}</div>
             <h3 className="mt-1 text-lg font-semibold">{dateLabel}</h3>
           </div>
-          <CloseButton
+          <ModalCloseButton
             onClick={dismiss}
             aria-label={autoT('ui_44424b18700e')}
-            title={autoT('ui_44424b18700e')}
           />
         </div>
 

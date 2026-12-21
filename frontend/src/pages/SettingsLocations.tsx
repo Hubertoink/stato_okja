@@ -5,7 +5,7 @@ import { Save as SaveIcon } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { canManageSettingsDestructiveActions, useAuth } from '@/lib/auth';
 import Modal from '@/components/Modal';
-import { CloseButton, DeleteIconButton, IconButton, EditIconButton } from '@/components/ui/Button';
+import { DeleteIconButton, IconButton, EditIconButton } from '@/components/ui/Button';
 import ConfirmModal from '@/components/ConfirmModal';
 import { Input } from '@/components/ui/Field';
 import { Tooltip } from '@/components/ui/Tooltip';
@@ -44,7 +44,7 @@ function LocationForm({ initial, onClose, onSaved }: { initial?: Partial<Locatio
       open
       onClose={onClose}
       maxWidth="lg"
-      showCloseButton={false}
+      closeLabel={t('common:actions.cancel')}
       title={initial?.id ? t('locations.edit') : t('locations.create')}
     >
       <div className="space-y-3">
@@ -64,9 +64,6 @@ function LocationForm({ initial, onClose, onSaved }: { initial?: Partial<Locatio
       </div>
       {saveError && <p role="alert" className="text-[var(--status-danger-text)]">{saveError}</p>}
       <div data-scroll-footer className="settings-modal-actions entity-form-actions -mx-4 md:-mx-6 px-4 md:px-6">
-        <Tooltip text={t('common:actions.cancel')}>
-          <CloseButton onClick={onClose} aria-label={t('common:actions.cancel')} />
-        </Tooltip>
         <Tooltip text={t('common:actions.save')} disabled={saving}>
           <IconButton disabled={saving} onClick={save} aria-label={t('common:actions.save')}>
             <SaveIcon className="w-5 h-5" />

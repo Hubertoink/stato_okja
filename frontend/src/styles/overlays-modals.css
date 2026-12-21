@@ -21,10 +21,48 @@
   backdrop-filter: blur(4px);
 }
 
+/* The panel clips the outer corner to its own radius, including square
+ * full-screen and top-sheet edges. Keep keyboard focus inside that clip. */
+button.modal-close-button {
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: max(46px, 3.25rem);
+  height: max(40px, 2.75rem);
+  border: 0;
+  border-radius: 0 0 0 var(--radius-surface);
+  background: transparent;
+}
+
+.profile-role-panel .modal-close-button {
+  border-top-right-radius: var(--radius-surface);
+}
+
+button.modal-close-button:hover,
+button.modal-close-button:active {
+  background: #e81123;
+  color: white;
+}
+
+button.modal-close-button:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: -4px;
+  box-shadow: none;
+}
+
+@media (pointer: coarse) {
+  button.modal-close-button { min-height: 44px; }
+}
+
 .editor-modal-header {
+  position: relative;
   background: color-mix(in srgb, var(--interactive-soft) 28%, var(--surface-elevated));
 }
 
+.editor-modal-header:has(.modal-close-button) {
+  min-height: 3.5rem;
+  padding-right: max(54px, 3.75rem);
+}
 
 .visual-viewport-fixed {
   position: fixed;
@@ -290,7 +328,7 @@
   bottom: 0;
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  justify-content: flex-end;
   gap: 0.75rem;
   flex-shrink: 0;
   padding: 0.5rem 1rem max(env(safe-area-inset-bottom, 0px), 0.5rem);
@@ -316,7 +354,6 @@
 
 @media (max-width: 767px) {
   .settings-modal-actions {
-    justify-content: flex-end;
     gap: 1.25rem;
     padding-inline-end: 1.25rem;
   }

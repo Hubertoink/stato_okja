@@ -1,6 +1,6 @@
 import { InvitationMessageField } from '@/components/InvitationMessageField';
 import { invitationFeedback } from '@/lib/invitationFeedback';
-import OrganizationModulesMenu from '@/components/OrganizationModulesMenu';
+import { OrganizationModuleControls } from '@/components/OrganizationModulesMenu';
 import { updateOrganizationModule, type OrganizationModule } from '@/lib/organizationModules';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
@@ -27,7 +27,9 @@ import {
 } from '@/lib/orgs';
 import { api } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
-import { useOrgScope } from '@/lib/orgScope';
+import { ActionMenu } from '@/components/UserActions';
+import { MenuItem } from '@/components/ui/Menu';
+import { Tooltip } from '@/components/ui/Tooltip';
 import { canAccessOrgMove } from '@/lib/orgMoveConfig';
 import {
   Shield,
@@ -38,7 +40,8 @@ import {
   Users,
   Settings2,
   ArrowRightLeft,
-  GitBranch,
+  Network, Workflow, Plus, House, CornerDownRight, ContactRound, Pencil, LockKeyhole, Info,
+  ChevronLeft, Check, Layers, Languages, Trash2,
   Save as SaveIcon,
   X as XIcon,
   Mail,
@@ -61,13 +64,21 @@ import { getPasswordValidationMessage } from '@/lib/passwordPolicy';
 import { getEmailValidationMessage } from '@/lib/emailValidation';
 import { autoT } from '@/i18n/auto';
 import { APP_LOCALES, type AppLocale } from '@/i18n/locales';
-import { Button, CreateButton, DeleteIconButton, IconButton } from '@/components/ui/Button';
+import { Button, CreateButton, IconButton } from '@/components/ui/Button';
 import { EditorActions } from '@/components/ui/EditorFrame';
-import { SegmentedControl } from '@/components/ui/SegmentedControl';
+import './OrgUserManagement.css';
+import './AdminOrgSetup.css';
 import { ColorPicker } from '@/components/ui/ColorPicker';
-import { getSelectableTaxonomyChipStyle } from '@/lib/taxonomyChipStyles';
+import {
+  areas, defaultsForChildren, inherited, itemLabel, local, resolved, sameRules, sourceOf,
+  type Area, type Item, type Rule,
+} from '@/lib/organizationRules';
 import { extractAccentColorFromImage } from '@/lib/imageAccentColor';
-import { Input } from '@/components/ui/Field';
+import { Input, Select } from '@/components/ui/Field';
+import { PageHeader } from '@/components/ui/PageHeader';
+import { HeaderSearchAction } from '@/components/ui/HeaderActions';
+import { FilterChip } from '@/components/ui/FilterChip';
+import { getSelectableTaxonomyChipStyle } from '@/lib/taxonomyChipStyles';
 import {
   downloadBlob,
   downloadOrgMasterData,
@@ -77,62 +88,8 @@ import {
   type OrgMasterDataPreview,
 } from '@/lib/orgMasterData';
 
-/** Instant hover tooltip with optional user list */
-function Tooltip({
-  label,
-  names,
-  children,
-}: {
-  label: string;
-  names?: string[];
-  children: React.ReactNode;
-}) {
-  const [show, setShow] = useState(false);
-  return (
-    <span
-      className="relative inline-flex"
-      onMouseEnter={() => setShow(true)}
-      onMouseLeave={() => setShow(false)}
-    >
-      {children}
-      {show && (
-        <span className="absolute bottom-full left-1/2 -translate-x-1/2 mb-1.5 px-2 py-1.5 rounded bg-gray-800 text-white text-xs shadow-lg z-50 pointer-events-none min-w-max">
-          <div className="font-medium mb-0.5">{label}</div>
-          {names && names.length > 0 ? (
-            <ul className="text-gray-300 text-[11px] space-y-0.5">
-              {names.slice(0, 5).map((n, i) => (
-                <li key={i}>• {n}</li>
-              ))}
-              {names.length > 5 && (
-                <li className="text-gray-400">
-                  … +{names.length - 5} {autoT('ui_4e3936d10c2b')}
-                </li>
-              )}
-            </ul>
-          ) : (
-            <div className="text-gray-400 text-[11px]">{autoT('ui_3ce60e7427c1')}</div>
-          )}
-        </span>
-      )}
-    </span>
-  );
-}
-
-const taxonomySecondaryTextClass = 'text-[var(--text-secondary)]';
-const taxonomyMutedTextClass = 'text-[var(--text-muted)]';
 const taxonomyNeutralButtonClass =
   'min-h-11 touch-manipulation rounded-lg border border-[var(--border-subtle)] bg-[var(--surface-1)] px-3 py-2 text-sm text-[var(--text-secondary)] transition-colors hover:bg-[var(--interactive-soft)]';
-const taxonomySectionCardClass = 'rounded-xl bg-[var(--surface-1)] p-4 space-y-3';
-const taxonomyBannerInfoClass = 'taxonomy-config-info-banner rounded-lg px-4 py-3 text-sm';
-const taxonomyBannerWarningClass = 'taxonomy-config-warning-banner rounded-lg px-4 py-3 text-sm';
-const taxonomyOverrideSoftClass = 'taxonomy-config-warning-soft';
-const taxonomyOverrideSurfaceClass = 'taxonomy-config-override-surface';
-const taxonomyOverridePillClass =
-  'taxonomy-config-override-pill rounded-full px-2 py-0.5 text-[11px] font-medium';
-
-type TaxonomyDraftState =
-  OrgTaxonomySettingsSnapshot['settings'] | OrgTaxonomySettingsSnapshot['childDefaults'];
-type TaxonomySectionKey = keyof OrgTaxonomySettingsSnapshot['settings'];
 
 function MasterDataTransferModal({
   org,
@@ -445,977 +402,280 @@ function MasterDataTransferModal({
   );
 }
 
-function OrgTaxonomySettingsModal({
-  org,
-  open,
-  onClose,
-  onSaved,
-}: {
-  org: OrgDto | null;
-  open: boolean;
+type Snapshot = OrgTaxonomySettingsSnapshot;
+const areaIcons = { categories: FolderOpen, tags: Tag, visitorFeatures: ContactRound, cohorts: UsersRound };
+
+function OrgTaxonomySettingsModal({ org, orgs, onClose, onSaved }: {
+  org: OrgDto;
+  orgs: OrgDto[];
   onClose: () => void;
   onSaved: () => void;
 }) {
   const { t } = useTranslation('common');
-  const { showToast } = useToast();
   const { user } = useAuth();
-  const [loading, setLoading] = useState(false);
-  const [saving, setSaving] = useState(false);
-  const [snapshot, setSnapshot] = useState<OrgTaxonomySettingsSnapshot | null>(null);
-  const [settingsDraft, setSettingsDraft] = useState<
-    OrgTaxonomySettingsSnapshot['settings'] | null
-  >(null);
-  const [childDefaultsDraft, setChildDefaultsDraft] = useState<
-    OrgTaxonomySettingsSnapshot['childDefaults'] | null
-  >(null);
-  const [activePanel, setActivePanel] = useState<'self' | 'children'>('self');
-  const [clearOwnSettings, setClearOwnSettings] = useState(false);
-  const [clearChildDefaults, setClearChildDefaults] = useState(false);
+  const [snapshot, setSnapshot] = useState<Snapshot>();
+  const [failed, setFailed] = useState(false);
+  const [revision, setRevision] = useState(0);
   const [masterDataOpen, setMasterDataOpen] = useState(false);
-  const canTransferMasterData = user?.role === 'superadmin' || user?.role === 'org_admin';
-
   useEffect(() => {
-    if (!open || !org) return;
-    let mounted = true;
-    setLoading(true);
-    void getOrgTaxonomySettings(org.id)
-      .then((data) => {
-        if (!mounted) return;
-        setSnapshot(data);
-        setSettingsDraft(data.settings);
-        setChildDefaultsDraft(data.childDefaults);
-        setActivePanel('self');
-        setClearOwnSettings(false);
-        setClearChildDefaults(false);
-      })
-      .catch((error: unknown) => {
-        const message =
-          (error as { response?: { data?: { message?: unknown } } })?.response?.data?.message ||
-          'Vererbungsregeln konnten nicht geladen werden.';
-        showToast(String(message), { type: 'error' });
-        if (mounted) onClose();
-      })
-      .finally(() => {
-        if (mounted) setLoading(false);
+    let current = true;
+    setFailed(false);
+    setSnapshot(undefined);
+    void getOrgTaxonomySettings(org.id).then(
+      data => { if (current) setSnapshot(data); },
+      () => { if (current) setFailed(true); },
+    );
+    return () => { current = false; };
+  }, [org.id, revision]);
+
+  return <>
+    <Modal open onClose={onClose} title={t('orgDirectory.rulesFor', { name: org.name })} maxWidth="5xl" variant="form"
+      headerActions={(user?.role === 'superadmin' || user?.role === 'org_admin') && (
+        <Tooltip text={t('masterData.button')}>
+          <IconButton variant="ghost" aria-label={t('masterData.button')} onClick={() => setMasterDataOpen(true)}>
+            <ArrowRightLeft className="rotate-90" />
+          </IconButton>
+        </Tooltip>
+      )}>
+      {failed ? <p role="alert" className="p-6">{t('orgDirectory.failed')}</p> : !snapshot ?
+        <p role="status" className="rule-loading p-6">{autoT('ui_2c9d36fbce1b')}</p> :
+        <RuleEditor snapshot={snapshot} orgs={orgs} onClose={onClose} onSaved={onSaved}
+          canInspectChildren={user?.role === 'superadmin'} />}
+    </Modal>
+    <MasterDataTransferModal org={org} open={masterDataOpen} onClose={() => setMasterDataOpen(false)}
+      onImported={() => { setRevision(r => r + 1); onSaved(); }} />
+  </>;
+}
+
+export function RuleEditor({ snapshot, orgs, onClose, onSaved, canInspectChildren }: {
+  snapshot: Snapshot;
+  orgs: OrgDto[];
+  onClose: () => void;
+  onSaved: () => void;
+  canInspectChildren: boolean;
+}) {
+  const { t, i18n } = useTranslation('common', { keyPrefix: 'orgDirectory' });
+  const { showToast } = useToast();
+  const [saving, setSaving] = useState(false);
+  const [outgoing, setOutgoing] = useState(!snapshot.parentId && snapshot.directChildCount > 0);
+  const [area, setArea] = useState<Area>('categories');
+  const initial = useMemo(() => resolved(snapshot), [snapshot]);
+  const initialDefaults = useMemo(() => defaultsForChildren(snapshot, initial), [snapshot, initial]);
+  const [settings, setSettings] = useState(initial);
+  const [defaults, setDefaults] = useState(initialDefaults);
+  const [clearSelf, setClearSelf] = useState(false);
+  const [clearDefaults, setClearDefaults] = useState(false);
+  const selfRules = clearSelf ? resolved(snapshot, true) : settings;
+  const selfDirty = clearSelf || !sameRules(settings, initial);
+  const defaultsDirty = clearDefaults || !sameRules(defaults, initialDefaults) ||
+    defaults.allowChildAdminOverrides !== initialDefaults.allowChildAdminOverrides;
+  const childRules = clearDefaults || (!snapshot.hasChildDefaults && !defaultsDirty)
+    ? defaultsForChildren(snapshot, selfRules, true) : defaults;
+  const rules = outgoing ? childRules : selfRules;
+  const rule = rules[area];
+  const clearing = outgoing ? clearDefaults : clearSelf;
+  const readOnly = outgoing ? !snapshot.permissions.canEditChildDefaults : !snapshot.permissions.canEditSelf;
+  const disabled = readOnly || saving || clearing;
+  const root = !outgoing && !snapshot.parentId;
+  const children = orgs.filter(org => canInspectChildren && org.parentId === snapshot.orgId);
+  const [childId, setChildId] = useState(children[0]?.id);
+  const [childData, setChildData] = useState<Snapshot>();
+  const [childFailed, setChildFailed] = useState(false);
+  const child = canInspectChildren && childData?.orgId === childId ? childData : undefined;
+  useEffect(() => {
+    if (!outgoing || !canInspectChildren || !childId) return;
+    let active = true;
+    setChildFailed(false);
+    void getOrgTaxonomySettings(childId).then(
+      data => { if (active) setChildData(data); },
+      () => { if (active) setChildFailed(true); },
+    );
+    return () => { active = false; };
+  }, [outgoing, canInspectChildren, childId]);
+
+  function options(key: Area): Item[] {
+    if (!outgoing) return snapshot.parentOptions[key];
+    return [...local(snapshot, key), ...inherited(selfRules[key], snapshot.parentOptions[key])];
+  }
+  function change(patch: Partial<Rule>, key = area) {
+    if (outgoing) setDefaults({ ...childRules, [key]: { ...childRules[key], ...patch } });
+    else setSettings({ ...settings, [key]: { ...settings[key], ...patch } });
+  }
+  // Keep the manual selection when switching between all, some and none.
+  const [selections, setSelections] = useState<Record<string, { active: boolean; ids: string[] }>>({});
+  const slot = `${outgoing ? 'children' : 'self'}-${area}`;
+  const choices = options(area);
+  const mode = rule.inheritAll ? 'all' : rule.inheritedIds.length || (!clearing && selections[slot]?.active) ? 'some' : 'none';
+  const empty = Object.keys(selections).some(key => {
+    const reset = key.startsWith('self-') ? clearSelf : clearDefaults;
+    return !reset && selections[key].active && !selections[key].ids.length;
+  });
+  function choose(next: 'all' | 'some' | 'none') {
+    const ids = selections[slot]?.ids ?? (rule.inheritedIds.length ? rule.inheritedIds : choices.map(item => item.id));
+    setSelections({ ...selections, [slot]: { active: next === 'some', ids } });
+    change({ inheritAll: next === 'all', inheritedIds: next === 'some' ? ids : [] });
+  }
+
+  const target = outgoing ? child : snapshot;
+  const source = outgoing ? snapshot.orgName : snapshot.parentName ?? t('external');
+  const exception = outgoing && child?.settingsSource[area].mode === 'explicit';
+  const effective = exception && child ? child.settings[area] : rule;
+  const own = target ? local(target, area) : [];
+  const visible = inherited(effective, choices);
+  const before = target?.childDefaultOptions[area].filter(item => item.isInherited) ?? [];
+  const gain = visible.filter(x => !before.some(y => x.id === y.id));
+  const loss = before.filter(x => !visible.some(y => x.id === y.id));
+  const kind = t(area);
+  const name = target?.orgName;
+  const format = (items: Item[]) => new Intl.ListFormat(i18n.language).format(items.map(itemLabel));
+  const changed = selfDirty || defaultsDirty;
+  const selfSource = clearSelf ? snapshot.fallbackSource[area] : snapshot.settingsSource[area];
+  const canSave = changed && !saving && !empty &&
+    (!selfDirty || snapshot.permissions.canEditSelf) && (!defaultsDirty || snapshot.permissions.canEditChildDefaults);
+  async function save() {
+    if (!canSave) return;
+    setSaving(true);
+    try {
+      await updateOrgTaxonomySettings(snapshot.orgId, {
+        ...(selfDirty && { settings: clearSelf ? null : settings }),
+        ...(defaultsDirty && { childDefaults: clearDefaults ? null : defaults }),
       });
-    return () => {
-      mounted = false;
-    };
-  }, [open, org, onClose, showToast]);
+      showToast(autoT('ui_1a66f2dda092'), { type: 'success' });
+      onSaved();
+      onClose();
+    } catch (error) {
+      const message = (error as { response?: { data?: { message?: string } } }).response?.data?.message;
+      showToast(message || autoT('ui_892c38bb9803'), { type: 'error' });
+    } finally { setSaving(false); }
+  }
 
-  const updateInherited = (
-    target: 'self' | 'children',
-    key: keyof OrgTaxonomySettingsSnapshot['settings'],
-    id: string,
-  ) => {
-    if (target === 'self') setClearOwnSettings(false);
-    else setClearChildDefaults(false);
-    if (target === 'self') {
-      setSettingsDraft((current) => {
-        if (!current) return current;
-        const nextIds = new Set(current[key].inheritedIds || []);
-        if (nextIds.has(id)) nextIds.delete(id);
-        else nextIds.add(id);
-        return {
-          ...current,
-          [key]: { ...current[key], inheritedIds: Array.from(nextIds) },
-        };
-      });
-      return;
-    }
-    setChildDefaultsDraft((current) => {
-      if (!current) return current;
-      const nextIds = new Set(current[key].inheritedIds || []);
-      if (nextIds.has(id)) nextIds.delete(id);
-      else nextIds.add(id);
-      return {
-        ...current,
-        [key]: { ...current[key], inheritedIds: Array.from(nextIds) },
-      };
-    });
-  };
+  function origin(from: string, items: Item[], editable: boolean, localRow = false) {
+    return <div className="rule-origin">
+      <span>{localRow ? <House /> : <CornerDownRight />}{t('from', { name: from })}</span>
+      <strong>{items.length ? format(items) : t('none')}</strong>
+      {items.length > 0 && <span className={editable ? 'text-viridian' : ''}>
+        {editable ? <Pencil /> : <LockKeyhole />}{t(editable ? 'editable' : 'use')}
+      </span>}
+    </div>;
+  }
+  const reset = (outgoing ? snapshot.hasChildDefaults || defaultsDirty : snapshot.hasExplicitSettings || selfDirty) &&
+    <Button size="sm" variant="ghost" disabled={saving || readOnly} onClick={() => {
+      if (outgoing) setClearDefaults(!clearDefaults);
+      else setClearSelf(!clearSelf);
+    }}>{t(clearing ? 'undo' : outgoing ? 'clear' : 'useDefault')}</Button>;
 
-  const updateAllowOwn = (
-    target: 'self' | 'children',
-    key: keyof OrgTaxonomySettingsSnapshot['settings'],
-    allowOwn: boolean,
-  ) => {
-    if (target === 'self') setClearOwnSettings(false);
-    else setClearChildDefaults(false);
-    if (target === 'self') {
-      setSettingsDraft((current) =>
-        current ? { ...current, [key]: { ...current[key], allowOwn } } : current,
-      );
-      return;
-    }
-    setChildDefaultsDraft((current) =>
-      current ? { ...current, [key]: { ...current[key], allowOwn } } : current,
-    );
-  };
-
-  const updateAllowChildAdminOverrides = (allowChildAdminOverrides: boolean) => {
-    setClearChildDefaults(false);
-    setChildDefaultsDraft((current) =>
-      current ? { ...current, allowChildAdminOverrides } : current,
-    );
-  };
-
-  const updateInheritAll = (
-    target: 'self' | 'children',
-    key: keyof OrgTaxonomySettingsSnapshot['settings'],
-    inheritAll: boolean,
-  ) => {
-    if (target === 'self') setClearOwnSettings(false);
-    else setClearChildDefaults(false);
-    if (target === 'self') {
-      setSettingsDraft((current) =>
-        current ? { ...current, [key]: { ...current[key], inheritAll } } : current,
-      );
-      return;
-    }
-    setChildDefaultsDraft((current) =>
-      current ? { ...current, [key]: { ...current[key], inheritAll } } : current,
-    );
-  };
-
-  const sections = [
-    {
-      key: 'categories' as const,
-      title: autoT('ui_4e1e15e17610'),
-      inheritAllLabel: autoT('ui_e10f2f99a057'),
-      allowLabel: 'Eigene Kategorien erlauben',
-      renderItem: (item: OrgTaxonomySettingsSnapshot['parentOptions']['categories'][number]) =>
-        item.name,
-    },
-    {
-      key: 'tags' as const,
-      title: autoT('ui_848eed0fbd54'),
-      inheritAllLabel: autoT('ui_e1da640c8be7'),
-      allowLabel: 'Eigene Tags erlauben',
-      renderItem: (item: OrgTaxonomySettingsSnapshot['parentOptions']['tags'][number]) => item.name,
-    },
-    {
-      key: 'visitorFeatures' as const,
-      title: 'Besuchermerkmale',
-      inheritAllLabel: 'Alle Besuchermerkmale übernehmen',
-      allowLabel: 'Eigene Besuchermerkmale erlauben',
-      renderItem: (item: OrgTaxonomySettingsSnapshot['parentOptions']['visitorFeatures'][number]) => item.name,
-    },
-    {
-      key: 'cohorts' as const,
-      title: autoT('ui_5ee833a989b0'),
-      inheritAllLabel: autoT('ui_eb378040c8fa'),
-      allowLabel: 'Eigene Kohorten erlauben',
-      renderItem: (item: OrgTaxonomySettingsSnapshot['parentOptions']['cohorts'][number]) =>
-        `${item.name}${typeof item.minAge === 'number' && typeof item.maxAge === 'number' ? ` (${item.minAge}–${item.maxAge})` : ''}`,
-    },
-  ];
-
-  const settingsEqual = (left: TaxonomyDraftState, right: TaxonomyDraftState) =>
-    sections.every((section) => {
-      const leftEntry = left[section.key];
-      const rightEntry = right[section.key];
-      if (
-        leftEntry.allowOwn !== rightEntry.allowOwn ||
-        leftEntry.inheritAll !== rightEntry.inheritAll
-      )
-        return false;
-      if (leftEntry.inheritedIds.length !== rightEntry.inheritedIds.length) return false;
-      return leftEntry.inheritedIds.every((id, index) => id === rightEntry.inheritedIds[index]);
-    });
-
-  const childDefaultsEqual = (
-    left: OrgTaxonomySettingsSnapshot['childDefaults'],
-    right: OrgTaxonomySettingsSnapshot['childDefaults'],
-  ) =>
-    settingsEqual(left, right) && left.allowChildAdminOverrides === right.allowChildAdminOverrides;
-
-  const isSectionItemSelected = (
-    settings: TaxonomyDraftState,
-    key: TaxonomySectionKey,
-    id: string,
-  ) => settings[key].inheritAll || settings[key].inheritedIds.includes(id);
-
-  const allowOwnLabel = (title: string, allowOwn: boolean) =>
-    allowOwn ? `Eigene ${title} erlaubt` : `Eigene ${title} gesperrt`;
-
-  const inheritanceModeLabel = (
-    entry: TaxonomyDraftState[TaxonomySectionKey],
-    selectedCount: number,
-    showInheritedContentRules: boolean,
-  ) => {
-    if (!showInheritedContentRules) return autoT('ui_b702ccfc141d');
-    if (entry.inheritAll) return autoT('ui_5456924a21e1');
-    if (selectedCount === 0) return autoT('ui_e48689c9cbcd');
-    return autoT('ui_fb6131c21c05', {
-      value0: selectedCount,
-      value1: selectedCount === 1 ? '' : 'e',
-    });
-  };
-
-  const renderRuleSummary = ({
-    draft,
-    target,
-    options,
-    baseline,
-    showInheritedContentRules,
-    readOnly,
-  }: {
-    draft: TaxonomyDraftState;
-    target: 'self' | 'children';
-    options:
-      | OrgTaxonomySettingsSnapshot['parentOptions']
-      | OrgTaxonomySettingsSnapshot['childDefaultOptions'];
-    baseline?: TaxonomyDraftState;
-    showInheritedContentRules: boolean;
-    readOnly: boolean;
-  }) => {
-    const sectionIcons = {
-      categories: FolderOpen,
-      tags: Tag,
-      cohorts: UsersRound,
-      visitorFeatures: UsersRound,
-    } as const;
-
-    return (
-      <div className="grid gap-4 lg:grid-cols-2">
-        {sections.map((section) => {
-          const Icon = sectionIcons[section.key];
-          const entry = draft[section.key];
-          const sectionOptions = options[section.key];
-          const selectedCount = entry.inheritAll ? sectionOptions.length : entry.inheritedIds.length;
-          const baselineEntry = baseline?.[section.key];
-          const hasDiff =
-            !!baselineEntry &&
-            (entry.allowOwn !== baselineEntry.allowOwn ||
-              entry.inheritAll !== baselineEntry.inheritAll ||
-              sectionOptions.some(
-                (item) =>
-                  isSectionItemSelected(draft, section.key, item.id) !==
-                  isSectionItemSelected(baseline, section.key, item.id),
-              ));
-
-          return (
-            <section
-              key={`${target}-${section.key}-rules`}
-              className={`taxonomy-rule-card ${hasDiff ? taxonomyOverrideSoftClass : ''}`}
-            >
-              <div className="taxonomy-rule-card-header">
-                <span className="taxonomy-overview-rule-icon" aria-hidden="true">
-                  <Icon className="h-5 w-5" />
-                </span>
-                <div className="min-w-0 flex-1">
-                  <span className={`block text-xs ${taxonomyMutedTextClass}`}>{section.title}</span>
-                  <span className="mt-1 block font-semibold text-[var(--text-primary)]">
-                    {allowOwnLabel(section.title, entry.allowOwn)}
-                  </span>
-                  <span className={`mt-1 block text-xs ${taxonomyMutedTextClass}`}>
-                    {inheritanceModeLabel(entry, selectedCount, showInheritedContentRules)}
-                  </span>
-                </div>
-                <Toggle
-                  className={readOnly ? 'cursor-not-allowed opacity-75' : 'cursor-pointer'}
-                  checked={entry.allowOwn}
-                  onChange={(checked) => updateAllowOwn(target, section.key, checked)}
-                  ariaLabel={allowOwnLabel(section.title, entry.allowOwn)}
-                  disabled={readOnly}
-                />
-              </div>
-
-              {showInheritedContentRules ? (
-                <div className="taxonomy-rule-card-content">
-                  <div
-                    className={`taxonomy-rule-control ${readOnly ? 'cursor-not-allowed opacity-75' : 'cursor-pointer'}`}
-                  >
-                    <Toggle
-                      checked={entry.inheritAll}
-                      onChange={(checked) => updateInheritAll(target, section.key, checked)}
-                      ariaLabel={section.inheritAllLabel}
-                      disabled={readOnly}
-                      className="shrink-0"
-                    />
-                    <span className="min-w-0">
-                      <span className="block font-medium text-[var(--text-primary)]">
-                        {section.inheritAllLabel}
-                      </span>
-                      <span className={`block text-xs ${taxonomyMutedTextClass}`}>
-                        {target === 'self' ? autoT('ui_d66a910a42dd') : autoT('ui_0d8a51190a5d')}
-                      </span>
-                    </span>
-                  </div>
-
-                  {entry.inheritAll ? (
-                    <p className={`text-xs ${taxonomyMutedTextClass}`}>
-                      {target === 'self' ? autoT('ui_a48f2d872641') : autoT('ui_3a54690f5745')}
-                    </p>
-                  ) : sectionOptions.length > 0 ? (
-                    <div>
-                      <p className={`mb-2 text-xs font-medium ${taxonomyMutedTextClass}`}>
-                        Individuelle Auswahl
-                      </p>
-                      <div className="flex flex-wrap gap-2">
-                        {sectionOptions.map((item) => {
-                          const selected = entry.inheritedIds.includes(item.id);
-                          return (
-                            <button
-                              key={`${target}-${section.key}-${item.id}`}
-                              type="button"
-                              onClick={() => updateInherited(target, section.key, item.id)}
-                              disabled={readOnly}
-                              aria-pressed={selected}
-                              className="taxonomy-selection-chip px-2 py-1 rounded-full text-xs border"
-                              style={getSelectableTaxonomyChipStyle(selected, item.color)}
-                            >
-                              {section.renderItem(item as never)}
-                            </button>
-                          );
-                        })}
-                      </div>
-                    </div>
-                  ) : (
-                    <p className={`text-xs ${taxonomyMutedTextClass}`}>
-                      {target === 'self' ? autoT('ui_6c738d1a3631') : autoT('ui_aab49b639dd5')}
-                    </p>
-                  )}
-                </div>
-              ) : null}
-            </section>
-          );
-        })}
+  return <div className="rule-modal">
+    <div className="rule-scroll">
+      <div className="rule-tabs">
+        <Button variant="ghost" aria-pressed={!outgoing} onClick={() => setOutgoing(false)}>
+          <Building2 />{t('self', { name: snapshot.orgName })}
+        </Button>
+        <Button variant="ghost" aria-pressed={outgoing} onClick={() => setOutgoing(true)}>
+          <Network />{t('outgoing')}<span>{snapshot.directChildCount}</span>
+        </Button>
       </div>
-    );
-  };
-
-  const renderDiffRows = ({
-    sectionTitle,
-    draftEntry,
-    baselineEntry,
-    changedItemCount,
-    showInheritedContentRules,
-  }: {
-    sectionTitle: string;
-    draftEntry: TaxonomyDraftState[TaxonomySectionKey];
-    baselineEntry?: TaxonomyDraftState[TaxonomySectionKey];
-    changedItemCount: number;
-    showInheritedContentRules: boolean;
-  }) => {
-    if (!baselineEntry) return null;
-
-    const rows: Array<{ label: string; before: string; after: string }> = [];
-    if (draftEntry.allowOwn !== baselineEntry.allowOwn) {
-      rows.push({
-        label: autoT('ui_be719edc9e4f'),
-        before: allowOwnLabel(sectionTitle, baselineEntry.allowOwn),
-        after: allowOwnLabel(sectionTitle, draftEntry.allowOwn),
-      });
-    }
-    if (showInheritedContentRules && draftEntry.inheritAll !== baselineEntry.inheritAll) {
-      rows.push({
-        label: autoT('ui_0c8050464fd9'),
-        before: baselineEntry.inheritAll ? autoT('ui_5456924a21e1') : autoT('ui_fa86c6c248e6'),
-        after: draftEntry.inheritAll ? autoT('ui_5456924a21e1') : autoT('ui_fa86c6c248e6'),
-      });
-    }
-    if (showInheritedContentRules && changedItemCount > 0) {
-      rows.push({
-        label: autoT('ui_0177f6dca0b7'),
-        before: 'Standardauswahl',
-        after: autoT('ui_05dd7aa3fb32', {
-          value0: changedItemCount,
-          value1: changedItemCount === 1 ? '' : 'en',
-        }),
-      });
-    }
-
-    if (rows.length === 0) return null;
-
-    return (
-      <div className="taxonomy-config-diff-list rounded-lg px-3 py-2 text-xs">
-        <div className="mb-1 font-semibold text-[var(--text-primary)]">
-          {autoT('ui_80beaa4a186a')}
+      {root ? <div className="rule-root">
+        <h3>{t('rootQuestion', { name: snapshot.orgName })}</h3>
+        <p>{t('rootHint')}</p>
+        <div className="rule-table">
+          <div className="rule-tr"><span>{t('area')}</span><span>{t('ownEntries')}</span><span>{t('manage')}</span></div>
+          {areas.map(key => {
+            const Icon = areaIcons[key];
+            return <div key={key} className="rule-tr">
+              <strong><Icon />{t(key)}</strong>
+              <span>{t(rules[key].allowOwn ? 'edit' : 'use')}</span>
+              <Toggle checked={rules[key].allowOwn} disabled={disabled}
+                ariaLabel={t('ownTitle', { kind: t(key) })} onChange={allowOwn => change({ allowOwn }, key)} />
+            </div>;
+          })}
         </div>
-        <div className="space-y-1">
-          {rows.map((row) => (
-            <div key={row.label} className="grid gap-1 sm:grid-cols-[9rem_1fr]">
-              <span className="font-medium text-[var(--text-muted)]">{row.label}</span>
-              <span className="text-[var(--text-secondary)]">
-                <span>{row.before}</span>
-                <span className="mx-1 text-[var(--text-muted)]">→</span>
-                <strong className="text-[var(--text-primary)]">{row.after}</strong>
-              </span>
-            </div>
-          ))}
+      </div> : <div className="rule-editor">
+        <div className="rule-rail" role="group" aria-label={t('area')}>
+          {areas.map(key => {
+            const Icon = areaIcons[key], entry = rules[key], items = options(key);
+            const amount = entry.inheritAll ? t('all') : entry.inheritedIds.length ?
+              t('part', { n: inherited(entry, items).length, total: items.length }) : t('none');
+            return <Button key={key} variant="ghost" aria-pressed={area === key} onClick={() => setArea(key)}>
+              <Icon /><span>{t(key)}<small>{t(outgoing ? 'pass' : 'take', { amount })}</small></span>
+            </Button>;
+          })}
         </div>
-      </div>
-    );
-  };
-
-  const renderSettingsEditor = ({
-    draft,
-    target,
-    options,
-    baseline,
-    intro,
-    reset,
-    readOnly,
-  }: {
-    draft: TaxonomyDraftState;
-    target: 'self' | 'children';
-    options:
-      | OrgTaxonomySettingsSnapshot['parentOptions']
-      | OrgTaxonomySettingsSnapshot['childDefaultOptions'];
-    baseline?: TaxonomyDraftState;
-    intro: React.ReactNode;
-    reset?: React.ReactNode;
-    readOnly: boolean;
-  }) => {
-    const hasParentSource = target === 'self' && !!snapshot?.parentId;
-    const showInheritedContentRules = target === 'children' || hasParentSource;
-
-    return (
-      <div className="space-y-5">
-        {intro}
-        {renderRuleSummary({ draft, target, options, baseline, showInheritedContentRules, readOnly })}
-        {reset}
-      </div>
-    );
-
-    if (target === 'self' && !hasParentSource) {
-      const sectionIcons = {
-        categories: FolderOpen,
-        tags: Tag,
-        cohorts: UsersRound,
-        visitorFeatures: UsersRound,
-      } as const;
-
-      return (
-        <div className="space-y-5">
-          {intro}
-          <div className="grid gap-4 lg:grid-cols-2">
-            {sections.map((section) => {
-              const Icon = sectionIcons[section.key];
-              const hasOverride = baseline
-                ? draft[section.key].allowOwn !== baseline[section.key].allowOwn
-                : false;
-              return (
-                <label
-                  key={`${target}-${section.key}`}
-                  className={`taxonomy-overview-rule-card ${hasOverride ? taxonomyOverrideSoftClass : ''} ${readOnly ? 'cursor-not-allowed opacity-75' : ''}`}
-                >
-                  <input
-                    type="checkbox"
-                    checked={draft[section.key].allowOwn}
-                    onChange={(event) => updateAllowOwn(target, section.key, event.target.checked)}
-                    disabled={readOnly}
-                    className="sr-only"
-                  />
-                  <span className="taxonomy-overview-rule-icon" aria-hidden="true">
-                    <Icon className="h-5 w-5" />
-                  </span>
-                  <span className="min-w-0 flex-1">
-                    <span className={`block text-xs ${taxonomyMutedTextClass}`}>{section.title}</span>
-                    <span className="mt-1 block font-semibold text-[var(--text-primary)]">
-                      {section.allowLabel}
-                    </span>
-                    <span className={`mt-1 block text-xs ${taxonomyMutedTextClass}`}>
-                      {autoT('ui_5d8b574b50b4')}
-                    </span>
-                  </span>
-                  <span
-                    className={`taxonomy-rule-switch ${draft[section.key].allowOwn ? 'taxonomy-rule-switch-on' : ''}`}
-                    aria-hidden="true"
-                  >
-                    <span />
-                  </span>
-                </label>
-              );
+        <div key={slot} className="rule-detail">
+          <h3>{name && !exception ? t('question', { kind, target: name, source }) : t('generic', { kind })}</h3>
+          <div className="rule-choices" role="radiogroup" aria-label={kind}>
+            {(['all', 'some', 'none'] as const).map(value => <label key={value}>
+              <input type="radio" name="inherit-mode" disabled={disabled || (value === 'some' && !choices.length)}
+                checked={mode === value} onChange={() => choose(value)} />{t(value)}
+            </label>)}
+          </div>
+          {mode === 'some' ? <div className="rule-picks" role="group" aria-label={kind}>
+            {choices.length === 0 && <p>{t('noOptions')}</p>}
+            {choices.map(item => {
+              const active = rule.inheritedIds.includes(item.id);
+              return <Button key={item.id} variant="ghost" size="sm" disabled={disabled}
+                className="!rounded-full !px-2 !py-1 !font-normal"
+                style={getSelectableTaxonomyChipStyle(active, item.color)}
+                aria-pressed={active}
+                onClick={() => {
+                  const ids = active ? rule.inheritedIds.filter(id => id !== item.id) : [...rule.inheritedIds, item.id];
+                  setSelections({ ...selections, [slot]: { active: true, ids } });
+                  change({ inheritedIds: ids });
+                }}>
+                {itemLabel(item)}
+              </Button>;
             })}
+          </div> : <p>{t(mode === 'all' ? 'alsoNew' : 'nothing', { kind })}</p>}
+          <div className="rule-option">
+            <div><strong>{t('ownTitle', { kind })}</strong>
+              <p>{name && !exception ? t(rule.allowOwn ? 'can' : 'cannot', { name, kind }) : t(rule.allowOwn ? 'canGeneric' : 'cannotGeneric')}</p>
+            </div>
+            <Toggle checked={rule.allowOwn} disabled={disabled} ariaLabel={t('ownTitle', { kind })}
+              onChange={allowOwn => change({ allowOwn })} />
           </div>
-          {reset}
+          <div className="rule-impact" aria-live="polite">
+            {outgoing && children.length > 1 && <label className="rule-target">{t('preview')}
+              <Select value={childId} onChange={e => setChildId(e.target.value)}>
+                {children.map(o => <option key={o.id} value={o.id}>{o.name}</option>)}
+              </Select>
+            </label>}
+            <h4>{target ? t(exception ? 'unchanged' : 'visible', { name }) : t('defaults')}</h4>
+            {origin(source, visible, false)}
+            {target && origin(target.orgName, own, effective.allowOwn, true)}
+            {exception && <p>{t('exception', { name })}</p>}
+            {!target && <p>{!snapshot.directChildCount ? t('future') :
+              childId && !childFailed ? autoT('ui_2c9d36fbce1b') : t('unavailable')}</p>}
+            {target && <div className="rule-changes">
+              {gain.length > 0 && <p>{t('gain', { name, items: format(gain) })}</p>}
+              {loss.length > 0 && <p>{t('loss', { name, items: format(loss) })}</p>}
+              {own.length > 0 && target.settings[area].allowOwn !== effective.allowOwn &&
+                <p>{t(effective.allowOwn ? 'unlocked' : 'locked')}</p>}
+            </div>}
+          </div>
         </div>
-      );
-    }
-
-    return (
-      <div className="space-y-5">
-        {intro}
-        {renderRuleSummary({ draft, target, options, baseline, showInheritedContentRules, readOnly })}
+      </div>}
+      {outgoing ? <div className="rule-bar">
+        <div className="rule-permission">
+          <Toggle disabled={disabled} checked={childRules.allowChildAdminOverrides} ariaLabel={t('admins')}
+            onChange={allowChildAdminOverrides => setDefaults({ ...childRules, allowChildAdminOverrides })} />
+          {t('admins')}
+          <Tooltip text={t('help')} trigger={window.matchMedia?.('(pointer: coarse)').matches ? 'click' : 'hover'}>
+            <IconButton variant="ghost" size="icon-compact" aria-label={t('info')}><Info /></IconButton>
+          </Tooltip>
+        </div>{reset}
+      </div> : (!root || reset) && <div className="rule-bar">
+        <span>{!root && (!clearSelf && (selfSource.mode === 'explicit' || selfDirty) ? t('own') :
+          selfSource.sourceOrgName ? t('from', { name: selfSource.sourceOrgName }) : t('standard'))}</span>
         {reset}
-        {sections.map((section) => {
-          const sectionOptions = options[section.key];
-          const source = target === 'self' ? snapshot?.settingsSource[section.key] : null;
-          const baselineEntry = baseline?.[section.key];
-          const hasAllowOwnDiff =
-            !!baselineEntry && draft[section.key].allowOwn !== baselineEntry.allowOwn;
-          const hasInheritAllDiff =
-            !!baselineEntry && draft[section.key].inheritAll !== baselineEntry.inheritAll;
-          const changedItemCount = baselineEntry
-            ? sectionOptions.filter(
-                (item) =>
-                  isSectionItemSelected(draft, section.key, item.id) !==
-                  isSectionItemSelected(baseline, section.key, item.id),
-              ).length
-            : 0;
-          const hasSectionDiff = hasAllowOwnDiff || hasInheritAllDiff || changedItemCount > 0;
-          return (
-            <div
-              key={`${target}-${section.key}`}
-              className={`${taxonomySectionCardClass} ${hasSectionDiff ? taxonomyOverrideSurfaceClass : ''}`}
-            >
-              <div>
-                <div className="flex items-center justify-between gap-3">
-                  <h4 className="font-semibold text-[var(--text-primary)]">{section.title}</h4>
-                  {hasSectionDiff ? (
-                    <span className={taxonomyOverridePillClass}>{autoT('ui_58a869567bf1')}</span>
-                  ) : null}
-                </div>
-                <p className={`text-xs ${taxonomyMutedTextClass}`}>
-                  {target === 'self'
-                    ? hasParentSource
-                      ? autoT('ui_cb006cc6637b')
-                      : autoT('ui_15d2a37bed98')
-                    : autoT('ui_75f29b7250d2')}
-                </p>
-              </div>
-              {hasParentSource && source && source.mode !== 'explicit' ? (
-                <div className={`${taxonomyBannerInfoClass} text-xs`}>
-                  {autoT('ui_6be9a46fee06')}
-                  {source.mode === 'default'
-                    ? t('organization.standardFrom', {
-                        name: source.sourceOrgName || t('organization.parent'),
-                      })
-                    : autoT('ui_4f8f3a0bf2a3')}
-                  .
-                </div>
-              ) : null}
-              {renderDiffRows({
-                sectionTitle: section.title,
-                draftEntry: draft[section.key],
-                baselineEntry,
-                changedItemCount,
-                showInheritedContentRules,
-              })}
-              <div className="space-y-2 p-3">
-                {showInheritedContentRules ? (
-                  <label
-                    className={`taxonomy-rule-control ${hasInheritAllDiff ? taxonomyOverrideSoftClass : ''} ${readOnly ? 'cursor-not-allowed opacity-75' : ''}`}
-                  >
-                    <input
-                      type="checkbox"
-                      checked={draft[section.key].inheritAll}
-                      onChange={(event) =>
-                        updateInheritAll(target, section.key, event.target.checked)
-                      }
-                      disabled={readOnly}
-                      className="sr-only"
-                    />
-                    <span
-                      className={`taxonomy-rule-switch ${draft[section.key].inheritAll ? 'taxonomy-rule-switch-on' : ''}`}
-                      aria-hidden="true"
-                    >
-                      <span />
-                    </span>
-                    <span className="min-w-0">
-                      <span className="block font-medium text-[var(--text-primary)]">
-                        {section.inheritAllLabel}
-                      </span>
-                      <span className={`block text-xs ${taxonomyMutedTextClass}`}>
-                        {target === 'self' ? autoT('ui_d66a910a42dd') : autoT('ui_0d8a51190a5d')}
-                      </span>
-                    </span>
-                  </label>
-                ) : null}
-                <label
-                  className={`taxonomy-rule-control ${hasAllowOwnDiff ? taxonomyOverrideSoftClass : ''} ${readOnly ? 'cursor-not-allowed opacity-75' : ''}`}
-                >
-                  <input
-                    type="checkbox"
-                    checked={draft[section.key].allowOwn}
-                    onChange={(event) => updateAllowOwn(target, section.key, event.target.checked)}
-                    disabled={readOnly}
-                    className="sr-only"
-                  />
-                  <span
-                    className={`taxonomy-rule-switch ${draft[section.key].allowOwn ? 'taxonomy-rule-switch-on' : ''}`}
-                    aria-hidden="true"
-                  >
-                    <span />
-                  </span>
-                  <span className="min-w-0">
-                    <span className="block font-medium text-[var(--text-primary)]">
-                      {section.allowLabel}
-                    </span>
-                    <span className={`block text-xs ${taxonomyMutedTextClass}`}>
-                      {target === 'self' ? autoT('ui_5d8b574b50b4') : autoT('ui_11062ebc4bcf')}
-                    </span>
-                  </span>
-                </label>
-              </div>
-              {showInheritedContentRules && sectionOptions.length > 0 ? (
-                <>
-                  {draft[section.key].inheritAll && (
-                    <div className="rounded-lg border border-viridian/20 bg-viridian/5 px-3 py-2 text-xs text-viridian">
-                      {target === 'self' ? autoT('ui_a48f2d872641') : autoT('ui_3a54690f5745')}
-                    </div>
-                  )}
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
-                    {sectionOptions.map((item) => {
-                      const selected =
-                        draft[section.key].inheritAll ||
-                        draft[section.key].inheritedIds.includes(item.id);
-                      const differsFromBaseline = baselineEntry
-                        ? isSectionItemSelected(draft, section.key, item.id) !==
-                          isSectionItemSelected(baseline, section.key, item.id)
-                        : false;
-                      return (
-                        <label
-                          key={`${target}-${section.key}-${item.id}`}
-                          className={`flex items-start gap-3 rounded-lg border px-3 py-2 ${draft[section.key].inheritAll || readOnly ? 'cursor-not-allowed opacity-70' : 'cursor-pointer'} ${differsFromBaseline ? taxonomyOverrideSoftClass : selected ? 'border-viridian bg-viridian/5' : 'border-[var(--border-subtle)] bg-[var(--surface-1)]'}`}
-                        >
-                          <input
-                            type="checkbox"
-                            checked={selected}
-                            onChange={() => updateInherited(target, section.key, item.id)}
-                            disabled={draft[section.key].inheritAll || readOnly}
-                            className="mt-0.5 h-4 w-4 rounded border-gray-300 text-viridian focus:ring-viridian"
-                          />
-                          <span className="min-w-0">
-                            <span className="block text-sm font-medium text-[var(--text-primary)]">
-                              {section.renderItem(item as never)}
-                            </span>
-                            {item.sourceOrgName &&
-                              target === 'self' &&
-                              item.sourceOrgName !== snapshot?.parentName && (
-                                <span className={`block text-xs ${taxonomyMutedTextClass}`}>
-                                  {autoT('ui_058914a524bc')} {item.sourceOrgName}
-                                </span>
-                              )}
-                          </span>
-                        </label>
-                      );
-                    })}
-                  </div>
-                </>
-              ) : (
-                <div className={`text-sm ${taxonomyMutedTextClass}`}>
-                  {!showInheritedContentRules
-                    ? autoT('ui_a080abd398bd')
-                    : draft[section.key].inheritAll
-                      ? autoT('ui_b6ea868adc5a')
-                      : target === 'self'
-                        ? autoT('ui_6c738d1a3631')
-                        : autoT('ui_aab49b639dd5')}
-                </div>
-              )}
-            </div>
-          );
-        })}
-      </div>
-    );
-  };
-
-  return (
-    <>
-      <Modal
-        open={open}
-        onClose={onClose}
-        title={org ? autoT('ui_5b2a4f8af741', { value0: org.name }) : autoT('ui_73a0104df5e5')}
-        maxWidth="5xl"
-        variant="form"
-      >
-        {loading && (
-          <div className="py-8 text-center text-gray-500">{autoT('ui_2c9d36fbce1b')}</div>
-        )}
-        {!loading && snapshot && settingsDraft && childDefaultsDraft && (
-          <div className="flex min-h-0 flex-1 flex-col">
-            <div className="min-h-0 flex-1 overflow-y-auto px-4 py-4 md:px-6 md:py-6">
-              <div className="space-y-5">
-            <div className="taxonomy-modal-hero pb-1">
-              <div className="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
-                <div className="min-w-0">
-                  <div className="text-xs font-semibold uppercase text-[var(--text-muted)]">
-                    {autoT('ui_90f3c2de38c3')}
-                  </div>
-                  <div className="mt-1 text-xl font-bold text-[var(--text-primary)]">
-                    {snapshot.orgName}
-                  </div>
-                </div>
-                {canTransferMasterData && (
-                  <button
-                    type="button"
-                    className={`${taxonomyNeutralButtonClass} inline-flex items-center gap-2 lg:shrink-0`}
-                    onClick={() => setMasterDataOpen(true)}
-                  >
-                    <Download className="h-4 w-4" /> {t('masterData.button')}
-                  </button>
-                )}
-              </div>
-              <div className="mt-4 grid grid-cols-2 gap-2 lg:grid-cols-4">
-                <div className="taxonomy-context-status">
-                  {snapshot.parentId ? <GitBranch className="taxonomy-context-status-icon" /> : <Building2 className="taxonomy-context-status-icon" />}
-                  <span className="min-w-0">
-                    <span className="block truncate text-xs font-semibold text-[var(--text-primary)]">
-                      {snapshot.parentId ? 'Unterorganisation' : autoT('ui_056cf317078e')}
-                    </span>
-                    <span className="block truncate text-[11px] text-[var(--text-muted)]">
-                      {snapshot.parentName || 'Keine übergeordnete Organisation'}
-                    </span>
-                  </span>
-                </div>
-                <div className="taxonomy-context-status">
-                  <Users className="taxonomy-context-status-icon" />
-                  <span className="min-w-0">
-                    <span className="block truncate text-xs font-semibold text-[var(--text-primary)]">
-                      {snapshot.directChildCount > 0 ? `${snapshot.directChildCount} Unterorganisationen` : 'Keine Unterorganisationen'}
-                    </span>
-                    <span className="block truncate text-[11px] text-[var(--text-muted)]">
-                      {snapshot.hasChildDefaults ? autoT('ui_319a962a610a') : autoT('ui_0a82238fcc70')}
-                    </span>
-                  </span>
-                </div>
-                <div className="taxonomy-context-stat rounded-lg px-3 py-2 text-center">
-                  <div className="text-lg font-bold text-[var(--text-primary)]">{snapshot.directChildCount}</div>
-                  <div className="text-[11px] text-[var(--text-muted)]">{autoT('ui_5be3b245eac6')}</div>
-                </div>
-                <div className="taxonomy-context-stat rounded-lg px-3 py-2 text-center">
-                  <div className="text-lg font-bold text-[var(--text-primary)]">{snapshot.descendantCount}</div>
-                  <div className="text-[11px] text-[var(--text-muted)]">{autoT('ui_d25cfca669ed')}</div>
-                </div>
-              </div>
-            </div>
-            <SegmentedControl<'self' | 'children'>
-              ariaLabel={autoT('ui_90f3c2de38c3')}
-              className="w-fit max-w-full"
-              onChange={setActivePanel}
-              options={[
-                { value: 'self', label: 'Organisation' },
-                { value: 'children', label: 'Unterorganisationen' },
-              ]}
-              value={activePanel}
-            />
-            {activePanel === 'self'
-              ? renderSettingsEditor({
-                  draft: settingsDraft,
-                  target: 'self',
-                  options: snapshot.parentOptions,
-                  baseline: snapshot.fallbackSettings,
-                  intro: (
-                    <div className={`text-sm ${taxonomySecondaryTextClass}`}>
-                      {snapshot.parentId ? (
-                        <>
-                          {autoT('ui_8a4951c9ecf0')}{' '}
-                          <strong>{snapshot.orgName}</strong>
-                          {autoT('ui_eb47130d07a4')}
-                        </>
-                      ) : (
-                        <>
-                          {autoT('ui_6dcb477a5344')}
-                          <strong>{snapshot.orgName}</strong>
-                          {autoT('ui_9c3e30e3abbe')}
-                        </>
-                      )}
-                      {snapshot.hasExplicitSettings ? (
-                        <div className={`mt-1 text-xs ${taxonomyMutedTextClass}`}>
-                          {autoT('ui_bdc434b247a3')}
-                          {snapshot.fallbackSource.categories.sourceOrgName ||
-                            snapshot.fallbackSource.tags.sourceOrgName ||
-                            snapshot.fallbackSource.cohorts.sourceOrgName ||
-                            snapshot.fallbackSource.visitorFeatures.sourceOrgName ||
-                            (snapshot.parentId
-                              ? autoT('ui_3d072e66015a')
-                              : 'systemweite Standardregel')}
-                        </div>
-                      ) : null}
-                      {!snapshot.ownAdminPolicy.allowChildAdminOverrides ? (
-                        <div className={`${taxonomyBannerInfoClass} mt-3`}>
-                          {autoT('ui_c6546b04a3cb')}{' '}
-                          {snapshot.ownAdminPolicy.sourceOrgName || autoT('ui_4f4a56a66165')}.
-                        </div>
-                      ) : null}
-                      {!snapshot.permissions.canEditSelf ? (
-                        <div className={`${taxonomyBannerWarningClass} mt-3`}>
-                          {autoT('ui_390766826850')}
-                        </div>
-                      ) : null}
-                    </div>
-                  ),
-                  reset:
-                    snapshot.hasExplicitSettings || clearOwnSettings ? (
-                      <div className="flex justify-end">
-                        <button
-                          type="button"
-                          className={taxonomyNeutralButtonClass}
-                          disabled={!snapshot.permissions.canEditSelf}
-                          onClick={() => {
-                            if (clearOwnSettings) {
-                              setClearOwnSettings(false);
-                              setSettingsDraft(snapshot.settings);
-                              return;
-                            }
-                            setClearOwnSettings(true);
-                            setSettingsDraft(snapshot.fallbackSettings);
-                          }}
-                        >
-                          {clearOwnSettings ? autoT('ui_920b76c43617') : autoT('ui_ab5deb17f39f')}
-                        </button>
-                      </div>
-                    ) : clearOwnSettings ? (
-                      <div className={taxonomyBannerWarningClass}>
-                        {autoT('ui_45949baad5d6')}
-                        {snapshot.parentId ? autoT('ui_284ea55a27d4') : autoT('ui_2358864656a2')}.
-                      </div>
-                    ) : null,
-                  readOnly: !snapshot.permissions.canEditSelf,
-                })
-              : renderSettingsEditor({
-                  draft: childDefaultsDraft,
-                  target: 'children',
-                  options: snapshot.childDefaultOptions,
-                  intro: (
-                    <div className="space-y-3">
-                      <div className={`text-sm ${taxonomySecondaryTextClass}`}>
-                        {autoT('ui_05fd6084bff8')}{' '}
-                        <strong className="break-words">{snapshot.orgName}</strong>
-                        {autoT('ui_0b390ca81ab3')}
-                        <div className={`mt-1 text-xs ${taxonomyMutedTextClass}`}>
-                          {autoT('ui_b4fb63cb8125')}
-                          {snapshot.directChildCount} {autoT('ui_48ebb798ee34')}{' '}
-                          {snapshot.descendantCount}
-                        </div>
-                      </div>
-                      <div className="space-y-2 p-3">
-                        <label
-                          className={`taxonomy-rule-control ${childDefaultsDraft.allowChildAdminOverrides !== snapshot.childDefaults.allowChildAdminOverrides ? taxonomyOverrideSoftClass : ''} ${!snapshot.permissions.canEditChildDefaults ? 'cursor-not-allowed opacity-75' : ''}`}
-                        >
-                          <input
-                            type="checkbox"
-                            checked={childDefaultsDraft.allowChildAdminOverrides}
-                            onChange={(event) =>
-                              updateAllowChildAdminOverrides(event.target.checked)
-                            }
-                            disabled={!snapshot.permissions.canEditChildDefaults}
-                            className="sr-only"
-                          />
-                          <span
-                            className={`taxonomy-rule-switch ${childDefaultsDraft.allowChildAdminOverrides ? 'taxonomy-rule-switch-on' : ''}`}
-                            aria-hidden="true"
-                          >
-                            <span />
-                          </span>
-                          <span className="min-w-0">
-                            <span className="block font-medium text-[var(--text-primary)]">
-                              {autoT('ui_3760fc0b0d6a')}
-                            </span>
-                            <span className={`block text-xs ${taxonomyMutedTextClass}`}>
-                              {autoT('ui_8c085486e9ab')}
-                            </span>
-                          </span>
-                        </label>
-                        {!snapshot.permissions.canEditChildDefaults ? (
-                          <div className={taxonomyBannerWarningClass}>
-                            {autoT('ui_5abcb50fbc00')}
-                          </div>
-                        ) : null}
-                      </div>
-                    </div>
-                  ),
-                  reset: snapshot.hasChildDefaults ? (
-                    <div className="flex justify-end">
-                      <button
-                        type="button"
-                        className={taxonomyNeutralButtonClass}
-                        disabled={!snapshot.permissions.canEditChildDefaults}
-                        onClick={() => {
-                          setClearChildDefaults(true);
-                          setChildDefaultsDraft(snapshot.childDefaults);
-                        }}
-                      >
-                        {autoT('ui_a648fa1c79fa')}
-                      </button>
-                    </div>
-                  ) : clearChildDefaults ? (
-                    <div className={taxonomyBannerWarningClass}>{autoT('ui_07cb81ef2ec1')}</div>
-                  ) : null,
-                  readOnly: !snapshot.permissions.canEditChildDefaults,
-                })}
-              </div>
-            </div>
-            <EditorActions
-              secondary={(
-                <Button variant="secondary" size="lg" onClick={onClose}>
-                  <XIcon className="h-4 w-4" />
-                  {autoT('ui_07af7cb30fca')}
-                </Button>
-              )}
-              primary={(
-                <Button
-                  size="lg"
-                  disabled={
-                    saving ||
-                    (activePanel === 'self'
-                      ? !snapshot.permissions.canEditSelf
-                      : !snapshot.permissions.canEditChildDefaults)
-                  }
-                  aria-label={saving ? autoT('ui_b28e5e6d9ac7') : autoT('ui_70b73bbc118d')}
-                  title={saving ? autoT('ui_b28e5e6d9ac7') : autoT('ui_70b73bbc118d')}
-                  onClick={async () => {
-                  if (!org || !settingsDraft || !childDefaultsDraft) return;
-                  try {
-                    setSaving(true);
-                    const payload = {
-                      settings: clearOwnSettings
-                        ? null
-                        : settingsEqual(settingsDraft, snapshot.settings)
-                          ? undefined
-                          : settingsDraft,
-                      childDefaults: clearChildDefaults
-                        ? null
-                        : childDefaultsEqual(childDefaultsDraft, snapshot.childDefaults)
-                          ? undefined
-                          : childDefaultsDraft,
-                    };
-                    const saved = await updateOrgTaxonomySettings(org.id, {
-                      settings: payload.settings,
-                      childDefaults: payload.childDefaults,
-                    });
-                    setSnapshot(saved);
-                    setSettingsDraft(saved.settings);
-                    setChildDefaultsDraft(saved.childDefaults);
-                    setClearOwnSettings(false);
-                    setClearChildDefaults(false);
-                    showToast(autoT('ui_1a66f2dda092'), { type: 'success' });
-                    onSaved();
-                    onClose();
-                  } catch (error: unknown) {
-                    const message =
-                      (error as { response?: { data?: { message?: unknown } } })?.response?.data
-                        ?.message || autoT('ui_892c38bb9803');
-                    showToast(String(message), { type: 'error' });
-                  } finally {
-                    setSaving(false);
-                  }
-                  }}
-                >
-                  {saving ? (
-                    <span className="h-4 w-4 animate-spin rounded-full border-2 border-white/40 border-t-white" />
-                  ) : (
-                    <SaveIcon className="h-4 w-4" />
-                  )}
-                  {saving ? autoT('ui_b28e5e6d9ac7') : autoT('ui_70b73bbc118d')}
-                </Button>
-              )}
-            />
-          </div>
-        )}
-      </Modal>
-      <MasterDataTransferModal
-        org={org}
-        open={masterDataOpen}
-        onClose={() => setMasterDataOpen(false)}
-        onImported={onSaved}
-      />
-    </>
-  );
+      </div>}
+      {readOnly && <p className="rule-note">{t('readOnly')}</p>}
+      {clearing ? <p className="rule-note">{t('cleared')}</p> :
+        outgoing && snapshot.descendantCount > 1 ? <p className="rule-note">{t('allChildren')}</p> :
+        !outgoing && !root && !snapshot.hasExplicitSettings && !readOnly && <p className="rule-note">{t('notice')}</p>}
+    </div>
+    <EditorActions leading={(changed || empty) && <p role="status">{t(empty ? 'emptySelection' : 'changed')}</p>}
+      secondary={<Button variant="secondary" onClick={onClose} disabled={saving}><XIcon />{autoT('ui_07af7cb30fca')}</Button>}
+      primary={<Button disabled={!canSave} onClick={() => void save()}><SaveIcon />{autoT(saving ? 'ui_b28e5e6d9ac7' : 'ui_70b73bbc118d')}</Button>} />
+  </div>;
 }
 
 function MoveImpactList({ title, items }: { title: string; items: OrgMoveImpactItem[] }) {
@@ -1443,16 +703,20 @@ function MoveImpactList({ title, items }: { title: string; items: OrgMoveImpactI
 export default function AdminOrgSetup() {
   const { t } = useTranslation('common');
   const { user } = useAuth();
-  const { scope } = useOrgScope();
   const { showToast } = useToast();
   const qc = useQueryClient();
   const [orgs, setOrgs] = useState<OrgDto[]>([]);
-  const [taxonomyPermissions, setTaxonomyPermissions] = useState<Record<string, boolean> | null>(null);
+  const [filter, setFilter] = useState<'all' | 'roots' | 'children'>('all');
+  const [query, setQuery] = useState('');
+  const [searchOpen, setSearchOpen] = useState(false);
+  const clearSearch = () => {
+    setQuery('');
+    setSearchOpen(false);
+  };
   const [loading, setLoading] = useState(true);
   const isSuperadmin = user?.role === 'superadmin';
   const [settingsOrg, setSettingsOrg] = useState<OrgDto | null>(null);
   const [brandingOrg, setBrandingOrg] = useState<OrgDto | null>(null);
-  const [selectedOrgId, setSelectedOrgId] = useState<string | null>(null);
   const [savingDefaultLocale, setSavingDefaultLocale] = useState(false);
 
   // Create org modal state
@@ -1495,28 +759,6 @@ export default function AdminOrgSetup() {
         nextOrgs = [];
       }
       setOrgs(nextOrgs);
-
-      if (user?.role === 'org_admin' && user.orgId) {
-        const configurableOrgs = nextOrgs.filter(
-          (org) => org.id === user.orgId || org.parentId === user.orgId,
-        );
-        const permissionEntries = await Promise.all(
-          configurableOrgs.map(async (org) => {
-            try {
-              const snapshot = await getOrgTaxonomySettings(org.id);
-              return [
-                org.id,
-                snapshot.permissions.canEditSelf || snapshot.permissions.canEditChildDefaults,
-              ] as const;
-            } catch {
-              return [org.id, false] as const;
-            }
-          }),
-        );
-        setTaxonomyPermissions(Object.fromEntries(permissionEntries));
-      } else {
-        setTaxonomyPermissions(null);
-      }
     } finally {
       setLoading(false);
     }
@@ -1536,15 +778,6 @@ export default function AdminOrgSetup() {
       showToast('Die Modulfreigabe konnte nicht geändert werden.', { type: 'error' });
     }
   }
-
-  useEffect(() => {
-    setSelectedOrgId((current) => {
-      if (current && orgs.some((org) => org.id === current)) return current;
-      if (typeof scope === 'string' && orgs.some((org) => org.id === scope)) return scope;
-      if (user?.orgId && orgs.some((org) => org.id === user.orgId)) return user.orgId;
-      return orgs[0]?.id ?? null;
-    });
-  }, [orgs, scope, user?.orgId]);
 
   async function invalidateTaxonomyQueriesForOrgTree(rootOrgId: string) {
     const rootOrg = orgs.find((candidate) => candidate.id === rootOrgId);
@@ -1611,17 +844,17 @@ export default function AdminOrgSetup() {
     if (!user?.orgId) return user?.orgName || autoT('ui_89e32a6a5474');
     return orgs.find((o) => o.id === user.orgId)?.name || user.orgName || autoT('ui_89e32a6a5474');
   }, [orgs, user?.orgId, user?.orgName]);
-  const selectedOrg = useMemo(
-    () => orgs.find((candidate) => candidate.id === selectedOrgId) || orgs[0] || null,
-    [orgs, selectedOrgId],
-  );
-  const highlightedOrgId = useMemo(() => {
-    if (typeof scope === 'string' && orgs.some((candidate) => candidate.id === scope)) return scope;
-    if (user?.orgId && orgs.some((candidate) => candidate.id === user.orgId)) return user.orgId;
-    return selectedOrg?.id ?? null;
-  }, [orgs, scope, selectedOrg?.id, user?.orgId]);
+  const byId = useMemo(() => new Map(orgs.map(org => [org.id, org])), [orgs]);
+  const roots = orgs.filter(org => !org.parentId).length;
+  const search = query.trim().toLocaleLowerCase();
+  const filtered = filter !== 'all' || !!search;
+  const visible = filtered ? orgs
+    .filter(org => (filter === 'all' || (filter === 'roots') === !org.parentId) &&
+      org.name.toLocaleLowerCase().includes(search))
+    .sort((a, b) => a.name.localeCompare(b.name))
+    .map(org => ({ org, children: [] })) : tree;
 
-  const handleDefaultLocaleChange = async (locale: AppLocale) => {
+  const handleDefaultLocaleChange = async (selectedOrg: OrgDto, locale: AppLocale) => {
     if (!selectedOrg || savingDefaultLocale || selectedOrg.defaultLocale === locale) return;
     setSavingDefaultLocale(true);
     try {
@@ -1714,8 +947,13 @@ export default function AdminOrgSetup() {
     }
   };
 
+  const openCreate = () => {
+    resetCreateForm();
+    setCreateModalOpen(true);
+  };
+
   return (
-    <div className="mx-auto max-w-6xl px-3 sm:px-4">
+    <div className="user-directory mx-auto px-3 sm:px-4">
       {new URLSearchParams(window.location.search).get('welcome') === '1' && (
         <section className="mb-6 rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-2)] p-5" aria-label="Erste Schritte">
           <h1 className="text-xl font-semibold">Willkommen bei StatO</h1>
@@ -1728,123 +966,68 @@ export default function AdminOrgSetup() {
           <a className="mt-3 inline-block underline" href="/dashboard">Zum Dashboard</a>
         </section>
       )}
-      {/* Header */}
-      <DemoHoverHint
-        title={autoT('ui_4048d8ed39f2')}
-        description={autoT('ui_cc1f1be5005f')}
-        placement="bottom"
-      >
-        <div className="flex items-center justify-between gap-3 mb-6">
-          <div>
-            <h2 className="text-3xl font-bold text-viridian">{autoT('ui_4048d8ed39f2')}</h2>
-            <p className="text-sm text-[var(--text-secondary)] mt-1">{autoT('ui_7344d9db4825')}</p>
+      <PageHeader mobileInlineActions className="mb-4"
+        title={<span className="flex items-center gap-2">
+          <Network aria-hidden="true" className="hidden md:block" />{autoT('ui_4048d8ed39f2')}
+        </span>}
+        actions={
+          <DemoHoverHint title={autoT('ui_4048d8ed39f2')} description={autoT('ui_cc1f1be5005f')} placement="bottom" align="end">
+            <div className="flex justify-end gap-2">
+              <HeaderSearchAction
+                clearLabel={t('activities:search.clear')}
+                closeLabel={t('activities:search.close')}
+                openLabel={t('activities:search.open')}
+                placeholder={t('orgDirectory.search')}
+                open={searchOpen}
+                value={query}
+                onClear={clearSearch}
+                onOpenChange={setSearchOpen}
+                onValueChange={setQuery}
+              />
+              <IconButton className="rounded-full md:hidden" aria-label={autoT('ui_e769bc597b64')} onClick={openCreate}>
+                <Plus />
+              </IconButton>
+              <CreateButton className="hidden md:inline-flex" onClick={openCreate}>
+                {autoT('ui_e769bc597b64')}
+              </CreateButton>
+            </div>
+          </DemoHoverHint>
+        }
+        secondaryActions={
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="overview-filters" role="group" aria-label={t('orgDirectory.filter')}>
+              {(['all', 'roots', 'children'] as const).map(key => (
+                <Button key={key} size="sm" variant={filter === key ? 'primary' : 'secondary'}
+                  aria-pressed={filter === key} onClick={() => setFilter(key)}>
+                  {t(`orgDirectory.${key}`)} ({key === 'all' ? orgs.length : key === 'roots' ? roots : orgs.length - roots})
+                </Button>
+              ))}
+            </div>
+            {search && <FilterChip onRemove={clearSearch}>
+              <span className="max-w-[min(22rem,55vw)] truncate" title={query.trim()}>
+                {t('activities:search.label', { value: query.trim() })}
+              </span>
+            </FilterChip>}
           </div>
-          <CreateButton
-            onClick={() => {
-              resetCreateForm();
-              setCreateModalOpen(true);
-            }}
-          >
-            {autoT('ui_e769bc597b64')}
-          </CreateButton>
-        </div>
-      </DemoHoverHint>
+        }
+      />
 
       <DemoHoverHint title={autoT('ui_d215130fe3a4')} description={autoT('ui_d390d709c7cd')}>
-        <div className="grid grid-cols-1 gap-4">
-          {/* Organisations-Liste */}
-          <div className="org-admin-card rounded-lg shadow">
-            <div className="px-4 py-3 border-b border-[var(--border-subtle)]">
-              <div className="flex items-center justify-between gap-3">
-                <h3 className="font-semibold text-[var(--text-primary)]">
-                  {autoT('ui_be050db539ba')}
-                </h3>
-                <span className="text-xs text-[var(--text-muted)]">
-                  {orgs.length} {autoT('ui_6e99c1d3b150')}
-                  {orgs.length !== 1 ? autoT('ui_094b0fe0e302') : ''}
-                </span>
+        <section className="modern-card user-panel org-directory" aria-label={autoT('ui_4048d8ed39f2')}>
+          {loading ? <p role="status" className="p-8 text-center">{autoT('ui_240c23fcdd31')}</p> :
+            !visible.length ? <p className="p-8 text-center">{orgs.length ? t('orgDirectory.noResults') : autoT('ui_e7c1e646423c')}</p> :
+            <>
+              <div className="org-line org-labels" aria-hidden="true">
+                <span>{t('workflow.organization')}</span><span>{autoT('ui_bd26f3d230af')}</span><span>{t('orgDirectory.source')}</span>
               </div>
-              <p className="text-xs text-[var(--text-muted)] mt-1">{autoT('ui_c33477720509')}</p>
-              {selectedOrg && (
-                <div className="mt-3 flex flex-col gap-1 sm:flex-row sm:items-center sm:gap-3">
-                  <label
-                    htmlFor="organization-default-locale"
-                    className="text-sm font-medium text-[var(--text-secondary)]"
-                  >
-                    {t('language.organizationDefault')}
-                  </label>
-                  <select
-                    id="organization-default-locale"
-                    value={selectedOrg.defaultLocale || 'de'}
-                    disabled={savingDefaultLocale}
-                    onChange={(event) =>
-                      void handleDefaultLocaleChange(event.target.value as AppLocale)
-                    }
-                    className="rounded-lg border border-[var(--border-subtle)] bg-[var(--surface-1)] px-3 py-2 text-sm text-[var(--text-primary)] disabled:opacity-60"
-                  >
-                    {APP_LOCALES.map((locale) => (
-                      <option key={locale} value={locale}>
-                        {t(`language.options.${locale}`)}
-                      </option>
-                    ))}
-                  </select>
-                  <span className="text-xs text-[var(--text-muted)]">
-                    {savingDefaultLocale ? t('language.saving') : t('language.organizationHelp')}
-                  </span>
-                </div>
-              )}
-            </div>
-
-            <div className="p-2">
-              {loading && (
-                <div className="flex items-center justify-center py-8 text-[var(--text-muted)]">
-                  <div className="animate-spin rounded-full h-6 w-6 border-b-2 border-viridian mr-2"></div>
-                  {autoT('ui_240c23fcdd31')}
-                </div>
-              )}
-
-              {!loading && orgs.length === 0 && (
-                <div className="text-center py-12">
-                  <Building2 className="w-12 h-12 text-[var(--text-faint)] mx-auto mb-3" />
-                  <p className="text-[var(--text-muted)] mb-4">{autoT('ui_e7c1e646423c')}</p>
-                  <CreateButton
-                    onClick={() => {
-                      resetCreateForm();
-                      setCreateModalOpen(true);
-                    }}
-                  >
-                    {autoT('ui_d2d6d3930079')}
-                  </CreateButton>
-                </div>
-              )}
-              {!loading && orgs.length > 0 && (
-                <ul>
-                  {tree.map((n) => (
-                    <OrgTree
-                      key={n.org.id}
-                      node={n}
-                      depth={0}
-                      allOrgs={orgs}
-                      taxonomyPermissions={taxonomyPermissions}
-                      selectedOrgId={highlightedOrgId}
-                      onSelectOrg={(nextOrg) => setSelectedOrgId(nextOrg.id)}
-                      onMoved={reloadOrgs}
-                      onOpenSettings={(nextOrg) => {
-                        setSelectedOrgId(nextOrg.id);
-                        setSettingsOrg(nextOrg);
-                      }}
-                      onOpenBranding={(nextOrg) => {
-                        setSelectedOrgId(nextOrg.id);
-                        setBrandingOrg(nextOrg);
-                      }}
-                      onSetModule={handleModule}
-                    />
-                  ))}
-                </ul>
-              )}
-            </div>
-          </div>
-        </div>
+              <ul>
+                {visible.map(n => <OrgTree key={n.org.id} node={n} depth={0} filtered={filtered}
+                  allOrgs={orgs} byId={byId} onMoved={reloadOrgs} onOpenSettings={setSettingsOrg}
+                  onOpenBranding={setBrandingOrg} onSetModule={handleModule} onLocale={handleDefaultLocaleChange}
+                  savingLocale={savingDefaultLocale} />)}
+              </ul>
+            </>}
+        </section>
       </DemoHoverHint>
 
       {/* Neues einheitliches Create Modal */}
@@ -2010,15 +1193,13 @@ export default function AdminOrgSetup() {
         </div>
       </Modal>
 
-      <OrgTaxonomySettingsModal
-        org={settingsOrg}
-        open={!!settingsOrg}
+      {settingsOrg && <OrgTaxonomySettingsModal
+        key={settingsOrg.id} org={settingsOrg} orgs={orgs}
         onClose={() => setSettingsOrg(null)}
         onSaved={() => {
-          if (!settingsOrg) return;
           void Promise.all([reloadOrgs(), invalidateTaxonomyQueriesForOrgTree(settingsOrg.id)]);
         }}
-      />
+      />}
       <OrganizationBrandingModal
         org={brandingOrg}
         open={!!brandingOrg}
@@ -2036,156 +1217,74 @@ export default function AdminOrgSetup() {
 }
 
 type OrgTreeNode = { org: OrgDto; children: OrgTreeNode[] };
-function OrgTree({
-  node,
-  depth,
-  allOrgs,
-  taxonomyPermissions,
-  selectedOrgId,
-  onSelectOrg,
-  onMoved,
-  onOpenSettings,
-  onOpenBranding,
-  onSetModule,
-}: {
-  node: OrgTreeNode;
-  depth: number;
+type DirectoryProps = {
   allOrgs: OrgDto[];
-  taxonomyPermissions: Record<string, boolean> | null;
-  selectedOrgId: string | null;
-  onSelectOrg: (org: OrgDto) => void;
+  byId: Map<string, OrgDto>;
   onMoved: () => void;
   onOpenSettings: (org: OrgDto) => void;
   onOpenBranding: (org: OrgDto) => void;
   onSetModule: (orgId: string, module: OrganizationModule, enabled: boolean) => Promise<void>;
+  onLocale: (org: OrgDto, locale: AppLocale) => void;
+  savingLocale: boolean;
+};
+
+function OrgTree({ node, depth, filtered, ...props }: DirectoryProps & {
+  node: OrgTreeNode;
+  depth: number;
+  filtered: boolean;
 }) {
   const [expanded, setExpanded] = useState(true);
-  const hasChildren = node.children.length > 0;
-
-  return (
-    <>
-      <OrgRow
-        org={node.org}
-        depth={depth}
-        allOrgs={allOrgs}
-        taxonomyPermissions={taxonomyPermissions}
-        onMoved={onMoved}
-        onOpenSettings={onOpenSettings}
-        onOpenBranding={onOpenBranding}
-        onSetModule={onSetModule}
-        hasChildren={hasChildren}
-        childCount={node.children.length}
-        expanded={expanded}
-        selected={node.org.id === selectedOrgId}
-        onSelectOrg={onSelectOrg}
-        onToggleExpand={() => setExpanded(!expanded)}
-      />
-      {expanded &&
-        node.children.map((c) => (
-          <OrgTree
-            key={c.org.id}
-            node={c}
-            depth={depth + 1}
-            allOrgs={allOrgs}
-            taxonomyPermissions={taxonomyPermissions}
-            selectedOrgId={selectedOrgId}
-            onSelectOrg={onSelectOrg}
-            onMoved={onMoved}
-            onOpenSettings={onOpenSettings}
-            onOpenBranding={onOpenBranding}
-            onSetModule={onSetModule}
-          />
-        ))}
-    </>
-  );
+  return <>
+    <OrgRow {...props} org={node.org} depth={depth} expanded={expanded}
+      childCount={node.children.length} onToggleExpand={filtered ? undefined : () => setExpanded(!expanded)} />
+    {!filtered && expanded && node.children.map(child =>
+      <OrgTree key={child.org.id} {...props} node={child} depth={depth + 1} filtered={false} />)}
+  </>;
 }
 
-function OrganizationBannerIconButton({
-  org,
-  onClick,
-}: {
-  org: OrgDto;
-  onClick: () => void;
-}) {
-  const bannerSrc = useResolvedImageSrc(org.bannerUrl);
-  const label = org.bannerUrl
-    ? 'Organisationsbanner bearbeiten (Banner gesetzt)'
-    : 'Organisationsbanner bearbeiten';
-
-  return (
-    <IconButton
-      size="icon-compact"
-      variant="secondary"
-      className="org-tree-icon-button relative overflow-hidden"
-      aria-label={label}
-      title={label}
-      style={org.bannerUrl && org.brandColor ? { backgroundColor: `${org.brandColor}2b` } : undefined}
-      onClick={onClick}
-    >
-      {bannerSrc ? (
-        <span
-          aria-hidden="true"
-          className="absolute inset-0 bg-cover bg-center opacity-40"
-          style={{ backgroundImage: `url("${bannerSrc}")` }}
-        />
-      ) : null}
-      {org.bannerUrl ? (
-        <span
-          aria-hidden="true"
-          className="absolute right-1 top-1 h-1.5 w-1.5 rounded-full shadow-sm"
-          style={{ backgroundColor: org.brandColor || 'var(--viridian)' }}
-        />
-      ) : null}
-      <ImagePlus aria-hidden="true" className="relative z-10" />
-    </IconButton>
-  );
+function OrgActions({ org, close, branding, move, remove, onLocale, onSetModule, savingLocale }:
+  Pick<DirectoryProps, 'onSetModule' | 'onLocale' | 'savingLocale'> & {
+    org: OrgDto; close: () => void; branding?: () => void; move?: () => void; remove?: () => void;
+  }) {
+  const { t } = useTranslation('common');
+  const { user } = useAuth();
+  const [section, setSection] = useState<'actions' | 'lang' | 'modules'>('actions');
+  const back = <MenuItem key="back" autoFocus onClick={() => setSection('actions')}><ChevronLeft />{t('orgDirectory.back')}</MenuItem>;
+  if (section === 'modules') return <>{back}<div className="p-3">
+    <OrganizationModuleControls org={org} onChange={onSetModule} />
+  </div></>;
+  const current = org.defaultLocale || 'de';
+  if (section === 'lang') return <>{back}<p>{t('orgDirectory.newUsers')}</p>
+    {APP_LOCALES.map(locale => <MenuItem key={locale} aria-pressed={current === locale}
+      disabled={savingLocale} onClick={() => { close(); onLocale(org, locale); }}>
+      {t(`language.options.${locale}`)}{current === locale && <Check className="ml-auto text-viridian" />}
+    </MenuItem>)}
+  </>;
+  return <>
+    {branding && <MenuItem key="branding" autoFocus onClick={() => { close(); branding(); }}><ImagePlus />{t('orgDirectory.logo')}</MenuItem>}
+    {user?.role === 'superadmin' && <MenuItem onClick={() => setSection('modules')}><Layers />{t('orgDirectory.modules')}</MenuItem>}
+    {branding && <MenuItem onClick={() => setSection('lang')}><Languages />{t('orgDirectory.language')}
+      <span className="ml-auto text-xs">{t(`language.options.${current}`)}</span><ChevronRight />
+    </MenuItem>}
+    {move && <MenuItem onClick={() => { close(); move(); }}><ArrowRightLeft />{autoT('ui_af0e56812bc6')}</MenuItem>}
+    {remove && <MenuItem className="user-remove" onClick={() => { close(); remove(); }}><Trash2 />{t('orgDirectory.remove')}</MenuItem>}
+  </>;
 }
 
 function OrgRow({
-  org,
-  depth,
-  allOrgs,
-  taxonomyPermissions,
-  onMoved,
-  onOpenSettings,
-  onOpenBranding,
-  onSetModule,
-  hasChildren,
-  childCount,
-  expanded,
-  selected,
-  onSelectOrg,
-  onToggleExpand,
-}: {
-  org: OrgDto;
-  depth: number;
-  allOrgs: OrgDto[];
-  taxonomyPermissions: Record<string, boolean> | null;
-  onMoved: () => void;
-  onOpenSettings: (org: OrgDto) => void;
-  onOpenBranding: (org: OrgDto) => void;
-  onSetModule: (orgId: string, module: OrganizationModule, enabled: boolean) => Promise<void>;
-  hasChildren: boolean;
-  childCount: number;
-  expanded: boolean;
-  selected: boolean;
-  onSelectOrg: (org: OrgDto) => void;
-  onToggleExpand: () => void;
+  org, depth, allOrgs, byId, onMoved, onOpenSettings, onOpenBranding, onSetModule,
+  childCount, expanded, onToggleExpand, onLocale, savingLocale,
+}: DirectoryProps & {
+  org: OrgDto; depth: number; childCount: number; expanded: boolean; onToggleExpand?: () => void;
 }) {
+  const { t } = useTranslation('common');
   const { user } = useAuth();
   const { showToast } = useToast();
-  const canConfigureTaxonomy =
-    !!user &&
-    (user.role === 'superadmin' ||
-      (user.role === 'org_admin' &&
-        taxonomyPermissions?.[org.id] === true &&
-        (org.id === user.orgId || org.parentId === user.orgId)));
-  const canConfigureBranding =
-    !!user && (user.role === 'superadmin' || (user.role === 'org_admin' && org.id === user.orgId));
-  const [orgUsers, setOrgUsers] = useState<{
-    admins: { name: string }[];
-    users: { name: string }[];
-  } | null>(null);
+  const superadmin = user?.role === 'superadmin';
+  const canConfigure = superadmin || (user?.role === 'org_admin' && org.id === user.orgId);
+  const parent = org.parentId ? byId.get(org.parentId) : undefined;
+  const source = sourceOf(org, byId);
+  const [memberCount, setMemberCount] = useState<number | null>(null);
   const [copyMsg, setCopyMsg] = useState<string | null>(null);
   const [open, setOpen] = useState(false);
   const [members, setMembers] = useState<Array<{
@@ -2213,7 +1312,6 @@ function OrgRow({
     preview: null,
     targetParentId: null,
   });
-  const byId = useMemo(() => Object.fromEntries(allOrgs.map((o) => [o.id, o] as const)), [allOrgs]);
 
   // Compute valid parents (exclude self and descendants)
   const validParents = useMemo(() => {
@@ -2231,19 +1329,19 @@ function OrgRow({
       }));
     withDepth.sort((a, b) => a.depth - b.depth || a.o.name.localeCompare(b.o.name, 'de'));
     return withDepth;
-  }, [allOrgs, byId, org.id, org.path]);
+  }, [allOrgs, byId, org.id, org.path, org.parentId]);
 
   const canMoveOrg = canAccessOrgMove(user?.role) && validParents.length > 0;
   const defaultMoveTargetId = validParents[0]?.o.id ?? null;
 
-  function getDepthByChain(o: OrgDto, map: Record<string, OrgDto>): number {
+  function getDepthByChain(o: OrgDto, map: Map<string, OrgDto>): number {
     let d = 0;
     let cur: OrgDto | undefined = o;
     const safe = new Set<string>();
     while (cur?.parentId && !safe.has(cur.parentId)) {
       d++;
       safe.add(cur.parentId);
-      cur = map[cur.parentId];
+      cur = map.get(cur.parentId);
     }
     return d;
   }
@@ -2254,19 +1352,7 @@ function OrgRow({
       try {
         // Use listUsersByOrg to fetch users for this specific org, ignoring scope
         const list = await listUsersByOrg(org.id, false);
-        const admins = list
-          .filter((u: { role: string; name?: string; email?: string }) => u.role === 'org_admin')
-          .map((u: { name?: string; email?: string }) => ({ name: u.name || u.email || '' }));
-        const users = list
-          // The tree's person badge represents all regular organisation members.
-          // Editors are displayed as "Benutzer" in the members dialog as well,
-          // so excluding them here made the badge disagree with that dialog.
-          .filter(
-            (u: { role: string; name?: string; email?: string }) =>
-              u.role !== 'org_admin' && u.role !== 'superadmin',
-          )
-          .map((u: { name?: string; email?: string }) => ({ name: u.name || u.email || '' }));
-        if (mounted) setOrgUsers({ admins, users });
+        if (mounted) setMemberCount(list.length);
       } catch {
         /* ignore */
       }
@@ -2292,7 +1378,9 @@ function OrgRow({
     setMembers(null);
     setOpen(true);
     try {
-      setMembers(await listUsersByOrg(org.id, false));
+      const list = await listUsersByOrg(org.id, false);
+      setMembers(list);
+      setMemberCount(list.length);
     } catch {
       setMembers([]);
       showToast(autoT('ui_c41069f95501'), { type: 'error' });
@@ -2319,218 +1407,38 @@ function OrgRow({
   };
 
   return (
-    <li
-      className={`org-tree-item transition-colors ${selected ? 'org-tree-item-selected' : ''}`}
-      style={{ marginLeft: depth * 12 }}
-    >
-      {/* Mobile: Stacked layout */}
-      <div className="flex flex-col gap-1.5 px-3 py-2 sm:hidden">
-        {/* Row 1: Toggle + Org Name (full width) */}
-        <div className="flex items-center gap-2">
-          <button
-            className={`org-tree-toggle w-5 h-5 flex-shrink-0 flex items-center justify-center rounded transition-colors ${!hasChildren ? 'invisible' : ''}`}
-            onClick={onToggleExpand}
-          >
-            {hasChildren &&
-              (expanded ? (
-                <ChevronDown className="w-4 h-4" />
-              ) : (
-                <ChevronRight className="w-4 h-4" />
-              ))}
-          </button>
-          <div className="min-w-0 flex-1">
-            <button
-              className="block w-full truncate text-left font-semibold text-[var(--text-primary)] transition-colors hover:text-viridian"
-              onClick={openMembers}
-              title={autoT('ui_4424bfed8ec2')}
-            >
-              {org.name}
-            </button>
-            <div className="mt-1 flex flex-wrap gap-1.5">
-              <span
-                className={`org-tree-level-badge ${depth === 0 ? 'org-tree-level-badge-root' : 'org-tree-level-badge-child'}`}
-              >
-                {depth === 0 ? (
-                  <Building2 className="h-3.5 w-3.5" />
-                ) : (
-                  <GitBranch className="h-3.5 w-3.5" />
-                )}
-                {depth === 0 ? autoT('ui_e96857c58f71') : `Ebene ${depth}`}
-              </span>
-              <span className="org-tree-child-badge">
-                <Users className="h-3.5 w-3.5" />
-                {childCount} {autoT('ui_5be3b245eac6')}
-              </span>
-            </div>
+    <li>
+      <div className="org-line">
+        <div className="org-name" data-nested={!!depth} style={{ paddingInlineStart: `${Math.min(depth, 4) * 1.8}rem` }}>
+          <span className="org-symbol" data-child={!!org.parentId}>{org.parentId ? <House /> : <Building2 />}</span>
+          <div className="min-w-0">
+            <Button className="org-link" variant="ghost" onClick={openMembers}>{org.name}</Button>
+            {childCount > 0 && onToggleExpand ?
+              <Button variant="ghost" className="org-link org-desc" onClick={onToggleExpand} aria-expanded={expanded}>
+                {expanded ? <ChevronDown /> : <ChevronRight />}{t('orgDirectory.direct', { count: childCount })}
+              </Button> :
+              <span className="org-desc">{parent ? t('orgDirectory.childOf', { name: parent.name })
+                : t(org.parentId ? 'orgDirectory.child' : 'orgDirectory.root')}</span>}
           </div>
         </div>
-        {/* Row 2: Counts + Actions */}
-        <div className="flex items-center gap-2 pl-7">
-          <Tooltip label={autoT('ui_52a675eed361')} names={orgUsers?.admins.map((a) => a.name)}>
-            <span className="org-tree-count-pill inline-flex items-center gap-1 rounded px-2 py-1 text-xs cursor-default">
-              <Shield className="w-3.5 h-3.5" /> {orgUsers?.admins.length ?? '–'}
-            </span>
-          </Tooltip>
-          <Tooltip label={autoT('ui_bd26f3d230af')} names={orgUsers?.users.map((u) => u.name)}>
-            <span className="org-tree-count-pill inline-flex items-center gap-1 rounded px-2 py-1 text-xs cursor-default">
-              <UserIcon className="w-3.5 h-3.5" /> {orgUsers?.users.length ?? '–'}
-            </span>
-          </Tooltip>
-          {canConfigureTaxonomy && (
-            <button
-              className="org-tree-icon-button org-tree-settings-button inline-flex items-center justify-center w-8 h-8 rounded"
-              title={autoT('ui_645f55452cd1')}
-              onClick={() => {
-                onSelectOrg(org);
-                onOpenSettings(org);
-              }}
-            >
-              <Settings2 className="w-4 h-4" />
-            </button>
-          )}
-          {canConfigureBranding && (
-            <OrganizationBannerIconButton
-              org={org}
-              onClick={() => {
-                onSelectOrg(org);
-                onOpenBranding(org);
-              }}
-            />
-          )}
-          {user?.role === 'superadmin' && <OrganizationModulesMenu org={org} onChange={onSetModule} />}
-          {canMoveOrg && (
-            <button
-              className="org-tree-icon-button inline-flex items-center justify-center w-8 h-8 rounded"
-              title={autoT('ui_fc30edb15ff7')}
-              onClick={() => {
-                onSelectOrg(org);
-                openMovePicker();
-              }}
-            >
-              <ArrowRightLeft className="w-4 h-4" />
-            </button>
-          )}
-          {user?.role === 'superadmin' && (
-            <DeleteIconButton
-              size="icon-compact"
-              className="shrink-0"
-              aria-label={autoT('ui_3974dc710086')}
-              title={autoT('ui_3974dc710086')}
-              onClick={() => {
-                onSelectOrg(org);
-                setDeleteModalOpen(true);
-              }}
-            />
-          )}
+        <Button className="org-members" variant="ghost" aria-label={t('orgDirectory.usersFor', { name: org.name })} onClick={openMembers}>
+          <Users />{memberCount ?? '–'}<span>{autoT('ui_bd26f3d230af')}</span>
+        </Button>
+        <span className="org-source">
+          {source.type === 'from' ? <CornerDownRight /> : <Settings2 />}
+          {source.type === 'unknown' ? '–' : source.type === 'from' ? t('orgDirectory.from', { name: source.name }) :
+            t(`orgDirectory.${source.type}`)}
+        </span>
+        <div className="org-actions">
+          {canConfigure && <Button variant="secondary" size="sm" onClick={() => onOpenSettings(org)}
+            aria-label={t('orgDirectory.rulesFor', { name: org.name })}><Workflow />{t('orgDirectory.inheritance')}</Button>}
+          {(canConfigure || canMoveOrg) && <ActionMenu name={org.name} label={t('userManagement.actions', { name: org.name })}>
+            {close => <OrgActions org={org} close={close} onLocale={onLocale} savingLocale={savingLocale}
+              branding={canConfigure ? () => onOpenBranding(org) : undefined}
+              move={canMoveOrg ? openMovePicker : undefined} onSetModule={onSetModule}
+              remove={superadmin ? () => setDeleteModalOpen(true) : undefined} />}
+          </ActionMenu>}
         </div>
-      </div>
-
-      {/* Desktop: Single row layout */}
-      <div className="hidden sm:flex items-center gap-2 px-3 py-2">
-        {/* Expand/Collapse Toggle */}
-        <button
-          className={`org-tree-toggle w-5 h-5 flex items-center justify-center rounded transition-colors ${!hasChildren ? 'invisible' : ''}`}
-          onClick={onToggleExpand}
-        >
-          {hasChildren &&
-            (expanded ? <ChevronDown className="w-4 h-4" /> : <ChevronRight className="w-4 h-4" />)}
-        </button>
-
-        {/* Org Name */}
-        <button
-          className="min-w-0 flex-1 text-left transition-colors hover:text-viridian"
-          onClick={openMembers}
-          title={autoT('ui_4424bfed8ec2')}
-        >
-          <span className="block truncate font-semibold text-[var(--text-primary)]">
-            {org.name}
-          </span>
-        </button>
-
-        <div className="hidden min-w-[12rem] flex-wrap justify-end gap-1.5 lg:flex">
-          <span
-            className={`org-tree-level-badge ${depth === 0 ? 'org-tree-level-badge-root' : 'org-tree-level-badge-child'}`}
-          >
-            {depth === 0 ? (
-              <Building2 className="h-3.5 w-3.5" />
-            ) : (
-              <GitBranch className="h-3.5 w-3.5" />
-            )}
-            {depth === 0 ? autoT('ui_e96857c58f71') : `Ebene ${depth}`}
-          </span>
-          <span className="org-tree-child-badge">
-            <Users className="h-3.5 w-3.5" />
-            {childCount} {autoT('ui_5be3b245eac6')}
-          </span>
-        </div>
-
-        {/* User Counts */}
-        <div className="flex items-center gap-2 text-xs">
-          <Tooltip label={autoT('ui_52a675eed361')} names={orgUsers?.admins.map((a) => a.name)}>
-            <span className="org-tree-count-pill inline-flex items-center gap-1 rounded px-2 py-1 cursor-default">
-              <Shield className="w-3.5 h-3.5" /> {orgUsers?.admins.length ?? '–'}
-            </span>
-          </Tooltip>
-          <Tooltip label={autoT('ui_bd26f3d230af')} names={orgUsers?.users.map((u) => u.name)}>
-            <span className="org-tree-count-pill inline-flex items-center gap-1 rounded px-2 py-1 cursor-default">
-              <UserIcon className="w-3.5 h-3.5" /> {orgUsers?.users.length ?? '–'}
-            </span>
-          </Tooltip>
-        </div>
-
-        {canConfigureTaxonomy && (
-          <button
-            className="org-tree-action-button org-tree-settings-button inline-flex items-center justify-center gap-2 rounded px-2.5 py-2 text-xs font-medium"
-            title={autoT('ui_645f55452cd1')}
-            onClick={() => {
-              onSelectOrg(org);
-              onOpenSettings(org);
-            }}
-          >
-            <Settings2 className="w-4 h-4" />
-            <span className="hidden xl:inline">{autoT('ui_53b85ac95f23')}</span>
-          </button>
-        )}
-
-        {canConfigureBranding && (
-          <OrganizationBannerIconButton
-            org={org}
-            onClick={() => {
-              onSelectOrg(org);
-              onOpenBranding(org);
-            }}
-          />
-        )}
-
-        {user?.role === 'superadmin' && <OrganizationModulesMenu org={org} onChange={onSetModule} />}
-
-        {/* Move Dropdown */}
-        {canMoveOrg && (
-          <button
-            className="org-tree-action-button inline-flex items-center gap-2 px-3 py-2 rounded-lg text-xs font-medium"
-            title={autoT('ui_fc30edb15ff7')}
-            onClick={() => {
-              onSelectOrg(org);
-              openMovePicker();
-            }}
-          >
-            <ArrowRightLeft className="w-4 h-4" />
-            <span>{autoT('ui_af0e56812bc6')}</span>
-          </button>
-        )}
-
-        {/* Delete Button (nur für Superadmin) */}
-        {user?.role === 'superadmin' && (
-          <DeleteIconButton
-            size="icon-compact"
-            aria-label={autoT('ui_3974dc710086')}
-            title={autoT('ui_3974dc710086')}
-            onClick={() => {
-              onSelectOrg(org);
-              setDeleteModalOpen(true);
-            }}
-          />
-        )}
       </div>
 
       {/* Benutzer Modal */}

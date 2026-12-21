@@ -125,7 +125,12 @@ export class UsersController {
       effectiveOrgId: orgId,
       visibleCount: users.length,
     });
-    return users.map(toManagedUser);
+    if (req.user.role !== 'superadmin') return users.map(toManagedUser);
+    const additional = await this.service.additionalMemberships(users.map(user => user.id), orgId);
+    return users.map(user => ({
+      ...toManagedUser(user),
+      additionalMemberships: additional.get(user.id) ?? [],
+    }));
   }
 
   /**

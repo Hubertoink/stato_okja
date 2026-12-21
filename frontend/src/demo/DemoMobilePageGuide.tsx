@@ -3,7 +3,8 @@ import { createPortal } from 'react-dom';
 import './demo.css';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation } from 'react-router-dom';
-import { CheckCircle2, Lightbulb, X } from 'lucide-react';
+import { CheckCircle2, Lightbulb } from 'lucide-react';
+import { ModalCloseButton } from '@/components/ui/Button';
 import { useIsMobile } from '@/lib/useIsMobile';
 import { demoModeEnabled } from './config';
 import { setDemoMobileGuideMuted, useDemoMobileGuideMuted } from './mobileGuideState';
@@ -200,14 +201,7 @@ export default function DemoMobilePageGuide() {
         aria-modal="true"
         aria-labelledby="demo-mobile-page-guide-title"
       >
-        <button
-          type="button"
-          className="demo-mobile-page-guide-close"
-          aria-label={autoT('ui_1dbfee7b12cc')}
-          onClick={closeGuide}
-        >
-          <X aria-hidden="true" className="h-4 w-4" />
-        </button>
+        <ModalCloseButton aria-label={autoT('ui_1dbfee7b12cc')} onClick={closeGuide} />
         <div className="demo-mobile-page-guide-kicker">{autoT('ui_cf75bbfef7c2')}</div>
         <h3 id="demo-mobile-page-guide-title" className="demo-mobile-page-guide-title">
           {guide.title}

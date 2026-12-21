@@ -7,7 +7,7 @@ import { type StaffMember, type StaffRole } from '@/lib/staff';
 import { useEditorShortcuts } from '@/lib/useEditorShortcuts';
 import { autoT } from '@/i18n/auto';
 import Modal from '@/components/Modal';
-import { CloseButton, IconButton } from '@/components/ui/Button';
+import { IconButton } from '@/components/ui/Button';
 import { Input, Select, Textarea } from '@/components/ui/Field';
 
 export const STAFF_ROLE_LABEL: Partial<Record<StaffRole, string>> = {
@@ -41,7 +41,7 @@ export function TagFormModal({
   });
 
   return (
-    <Modal open onClose={onCancel} maxWidth="lg" showCloseButton={false}
+    <Modal open onClose={onCancel} maxWidth="lg" closeLabel={autoT('ui_07af7cb30fca')}
       title={initial?.id ? autoT('ui_c7f5b6bae389') : autoT('ui_dacb43d1a177')}
     >
       <div className="space-y-3">
@@ -72,14 +72,6 @@ export function TagFormModal({
         </div>
       </div>
       <div data-scroll-footer className="settings-modal-actions entity-form-actions -mx-4 md:-mx-6 px-4 md:px-6">
-        <div className="flex-1 flex items-center">
-          <Tooltip text={autoT('ui_07af7cb30fca')}>
-            <CloseButton
-              onClick={onCancel}
-              aria-label={autoT('ui_07af7cb30fca')}
-            />
-          </Tooltip>
-        </div>
         <div className="flex-1 flex items-center justify-end">
           <Tooltip text={autoT('ui_70b73bbc118d')}>
             <IconButton
@@ -120,7 +112,7 @@ export function CategoryFormModal({
   });
 
   return (
-    <Modal open onClose={onCancel} maxWidth="lg" showCloseButton={false}
+    <Modal open onClose={onCancel} maxWidth="lg" closeLabel={autoT('ui_07af7cb30fca')}
       title={initial?.id ? autoT('ui_a396ad29224c') : autoT('ui_f65f5413c438')}
     >
       <div className="space-y-3">
@@ -163,14 +155,6 @@ export function CategoryFormModal({
         </div>
       </div>
       <div data-scroll-footer className="settings-modal-actions entity-form-actions -mx-4 md:-mx-6 px-4 md:px-6">
-        <div className="flex-1 flex items-center">
-          <Tooltip text={autoT('ui_07af7cb30fca')}>
-            <CloseButton
-              onClick={onCancel}
-              aria-label={autoT('ui_07af7cb30fca')}
-            />
-          </Tooltip>
-        </div>
         <div className="flex-1 flex items-center justify-end">
           <Tooltip text={autoT('ui_70b73bbc118d')}>
             <IconButton
@@ -229,7 +213,7 @@ export function StaffFormModal({
   });
 
   return (
-    <Modal open onClose={onCancel} maxWidth="lg" showCloseButton={false}
+    <Modal open onClose={onCancel} maxWidth="lg" closeLabel={autoT('ui_07af7cb30fca')}
       title={initial?.id ? autoT('ui_362bc3480705') : autoT('ui_561b3cbf4717')}
     >
       <div className="space-y-4">
@@ -302,12 +286,6 @@ export function StaffFormModal({
       </div>
       {saveError && <p role="alert" className="text-[var(--status-danger-text)]">{saveError}</p>}
       <div data-scroll-footer className="settings-modal-actions entity-form-actions -mx-4 md:-mx-6 px-4 md:px-6">
-        <Tooltip text={autoT('ui_07af7cb30fca')}>
-          <CloseButton
-            onClick={onCancel}
-            aria-label={autoT('ui_07af7cb30fca')}
-          />
-        </Tooltip>
         <Tooltip text={autoT('ui_70b73bbc118d')} disabled={saving}>
           <IconButton
             onClick={handleSave}

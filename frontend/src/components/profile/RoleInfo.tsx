@@ -1,7 +1,7 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
-import { Button, CloseButton } from '@/components/ui/Button';
+import { Button, ModalCloseButton } from '@/components/ui/Button';
 import { useAnchoredPopoverPosition } from '@/components/ui/useAnchoredPopoverPosition';
 import type { Role } from '@/lib/auth';
 import './role-info.css';
@@ -73,9 +73,9 @@ export default function RoleInfo({ role }: { role: Role }) {
                 setOpen(false);
             }}
           >
-            <div className="flex items-center justify-between gap-3">
+            <div className="flex min-h-8 items-center justify-between gap-3 pr-12">
               <strong id={`${id}-title`}>{label}</strong>
-              <CloseButton aria-label={t('roleInfo.close')} onClick={close} size="icon-compact" />
+              <ModalCloseButton aria-label={t('roleInfo.close')} onClick={close} />
             </div>
             <p id={`${id}-description`} className="mt-2 text-sm">
               {t(`roleInfo.${role}`)}

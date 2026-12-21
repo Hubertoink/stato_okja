@@ -10,7 +10,7 @@ import ProtectedImage from '@/components/ProtectedImage';
 import { useTranslation } from 'react-i18next';
 import { compareLocalized } from '@/i18n/formatters';
 import { useModalHistory } from '@/components/Modal';
-import { CloseButton } from '@/components/ui/Button';
+import { ModalCloseButton } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Field';
 import { ProjectStarIndicator } from '@/components/ui/ProjectStar';
 
@@ -80,10 +80,10 @@ export default function ProjectPickerModal({
         if (event.target === event.currentTarget) dismiss();
       }}
     >
-      <div className="modal-panel-roomy bg-white w-full md:max-w-4xl rounded-t-2xl md:rounded-lg pt-4 md:pt-6 px-4 md:px-6 pb-0 flex flex-col overflow-hidden bottom-sheet-animate">
-        <div className="flex items-center justify-between mb-3">
+      <div className="relative modal-panel-roomy bg-white w-full md:max-w-4xl rounded-t-2xl md:rounded-lg pt-4 md:pt-6 px-4 md:px-6 pb-0 flex flex-col overflow-hidden bottom-sheet-animate">
+        <div className="flex items-center justify-between mb-3 min-h-8 pr-12">
           <h3 className="text-xl font-semibold text-viridian">{t('projectPicker.title')}</h3>
-          <CloseButton
+          <ModalCloseButton
             onClick={dismiss}
             aria-label={t('actions.close')}
           />

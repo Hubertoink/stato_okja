@@ -33,7 +33,8 @@ dialog::backdrop { background: var(--overlay-backdrop); }
   flex: none;
   align-items: center;
   gap: 10px;
-  padding: 7px 16px 7px 20px;
+  min-height: 46px;
+  padding-left: 20px;
   border-bottom: 1px solid var(--border-subtle);
   background: color-mix(in srgb, var(--interactive-soft) 28%, var(--surface-elevated));
 }
@@ -78,18 +79,19 @@ dialog .primary:hover:enabled { background: color-mix(in srgb, var(--viridian) 8
 dialog .close {
   display: grid;
   place-items: center;
-  width: 32px;
-  min-height: 32px;
+  flex: 0 0 46px;
+  height: 40px;
+  align-self: flex-start;
   margin-inline-start: auto;
   padding: 0;
-  border-color: transparent;
-  border-radius: 50%;
+  border: 0;
+  border-radius: 0 0 0 8px;
   background: transparent;
   color: var(--text-secondary, var(--text-muted));
 }
-dialog .close svg { width: 16px; height: 16px; }
-dialog .close:hover:enabled {
-  border-color: var(--status-danger-border);
-  background: var(--status-danger-bg);
-  color: var(--status-danger-text);
+dialog .close:focus-visible { outline: 2px solid currentColor; outline-offset: -4px; }
+dialog .close:hover:enabled,
+dialog .close:active:enabled {
+  background: #e81123;
+  color: white;
 }

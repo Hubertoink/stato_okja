@@ -9,6 +9,24 @@ und dieses Projekt hält sich an [Semantic Versioning](https://semver.org/lang/d
 
 ## [Unreleased]
 
+## [1.27.5] - 2026-12-21
+
+### Organisationen und Benutzer
+
+- Die Organisationsübersicht lässt sich nach Haupt- und Unterorganisationen filtern. Die Zahl im jeweiligen Filter zeigt, wie viele Organisationen dazugehören.
+- In den Vererbungsregeln zeigt eine Vorschau vor dem Speichern, welche Einträge die Unterorganisation übernimmt und welche sie selbst verwaltet. Tags und Kohorten lassen sich einzeln an- und abwählen. Beim Wechsel der Bereiche bleibt das Fenster auf dem Desktop gleich groß.
+- In der Benutzerverwaltung stehen die Aktionen für ein Konto in einem gemeinsamen Menü. Superadmins sehen bei mehreren Mitgliedschaften die Rolle je Organisation.
+
+### Statistik und Bedienung
+
+- Die Kennzahlen in der Statistik zeigen den Wochenverlauf für die gefilterten Daten. Die Werte einzelner Wochen lassen sich direkt im Diagramm ablesen.
+- Dialoge lassen sich in der Weboberfläche und in der Windows-App einheitlich oben rechts schließen.
+
+### Hinweise zum Update
+
+- Vor dem Update Datenbank und Uploads sichern. Für den Wechsel von 1.27.4 auf 1.27.5 ist keine neue Datenbankmigration erforderlich.
+- Die Windows-App zeigt die neue Organisationsverwaltung und die Wochenverläufe nach dem Update des verbundenen Servers.
+
 ## [1.27.4] - 2026-12-20
 
 ### Navigation und Statistik

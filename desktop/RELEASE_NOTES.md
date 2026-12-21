@@ -2,8 +2,8 @@ StatO Desktop für Windows verbindet sich mit einer bestehenden StatO-Installati
 
 ### Version __VERSION__
 
-- Der Windows-Installer und die Update-Dateien tragen die Versionsnummer __VERSION__. Die App verwendet weiterhin Electron 45.7.0.
-- Nach dem Update des verbundenen StatO-Servers werden beim Scrollen weitere Menüpunkte hinter den festen Bereichen der Seitenleiste sichtbar. Die Teamstatistik gruppiert Personen nach ihrer Rolle und das PNG-Exportmenü öffnet sich ohne Verschieben.
+- Die Schaltfläche zum Schließen sitzt in den Dialogen der Windows-App oben rechts und wird beim Überfahren mit der Maus rot.
+- Nach dem Update des verbundenen StatO-Servers zeigt die Organisationsverwaltung vor dem Speichern, welche Einträge eine Unterorganisation übernimmt. Die Benutzerverwaltung bündelt die Kontoaktionen und in der Statistik lassen sich die Kennzahlen wochenweise vergleichen.
 
 ### Installation und einmaliger Umstieg
 

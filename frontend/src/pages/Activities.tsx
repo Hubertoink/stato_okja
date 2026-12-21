@@ -969,8 +969,8 @@ export default function Activities() {
         placement="bottom"
         className="demo-hover-hint-anchor-top"
       >
-        <div className="activities-desktop-table-shell modern-card hidden md:block overflow-x-auto md:overflow-visible">
-        <table className="activities-desktop-table w-full min-w-[700px]">
+        <div className="activities-desktop-table-shell modern-card hidden md:block md:overflow-clip">
+        <table className="activities-desktop-table w-full">
           <thead className="activities-desktop-table-header bg-azure-web">
             <tr>
               <th className="activities-col-date px-3 lg:px-6 py-3 text-left text-sm font-semibold text-gray-700 whitespace-nowrap">
@@ -1023,7 +1023,7 @@ export default function Activities() {
                 <td className="activities-col-type px-3 lg:px-6 py-4 text-sm">
                   <ActivityTypeBadge type={a.type} label={activityTypeLabels[a.type] || a.type} />
                 </td>
-                <td className="activities-col-title px-3 lg:px-6 py-4 text-sm max-w-[150px] lg:max-w-none">
+                <td className="activities-col-title px-3 lg:px-6 py-4 text-sm max-w-[150px] lg:max-w-[24vw]">
                   <div className="font-medium text-gray-900 truncate">{a.title || '-'}</div>
                   <div className="text-xs text-gray-600 truncate">{a.project?.title || '-'}</div>
                 </td>
@@ -1053,7 +1053,7 @@ export default function Activities() {
                     return '-';
                   })()}
                 </td>
-                <td className="activities-col-meta px-3 lg:px-6 py-4 text-sm hidden xl:table-cell">
+                <td className="activities-col-meta [overflow-wrap:anywhere] px-3 lg:px-6 py-4 text-sm hidden xl:table-cell">
                   <div className="flex flex-wrap gap-2 mb-2">
                     {(a.categories || []).map((c) => (
                       <span

@@ -103,6 +103,19 @@ describe('Modal', () => {
     expect(onClose).toHaveBeenCalledTimes(1);
   });
 
+  it.each(['default', 'form', 'information'] as const)('uses the corner close action in %s dialogs', (variant) => {
+    render(
+      <Modal open onClose={vi.fn()} title="Form" variant={variant} closeLabel="Abbrechen" closeDisabled>
+        <p>Inhalt</p>
+      </Modal>,
+    );
+
+    const close = screen.getByRole('button', { name: 'Abbrechen' });
+    expect(close).toHaveClass('modal-close-button');
+    expect(close).toBeDisabled();
+    expect(close.querySelector('svg')).toHaveAttribute('aria-hidden', 'true');
+  });
+
   it('keeps the structured header when its close button is hidden', () => {
     render(
       <Modal

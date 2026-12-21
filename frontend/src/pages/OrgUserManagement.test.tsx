@@ -1,13 +1,14 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { UserRow } from './OrgUserManagement';
-import { resendUserInvitation } from '@/lib/users';
+import { groupDirectoryUsers, resendUserInvitation, updateUserApi } from '@/lib/users';
 import { DEFAULT_PUBLIC_CONFIG } from '@/lib/publicConfig';
 import type { UserDto } from '@/lib/users';
 
 vi.mock('@/lib/users', async (importOriginal) => ({
   ...await importOriginal<typeof import('@/lib/users')>(),
   resendUserInvitation: vi.fn(),
+  updateUserApi: vi.fn(),
 }));
 
 describe('pending invitations in the user list', () => {
@@ -19,7 +20,11 @@ describe('pending invitations in the user list', () => {
     onReload={onReload} onAssign={vi.fn()} onDelete={vi.fn()} resetConfig={DEFAULT_PUBLIC_CONFIG} showToast={showToast}
   />);
   beforeEach(() => vi.clearAllMocks());
+  function openMenu() {
+    fireEvent.click(screen.getByRole('button', { name: 'Aktionen für Mara' }));
+  }
   function sendAgain() {
+    openMenu();
     fireEvent.click(screen.getByRole('button', { name: 'Erneut einladen' }));
     expect(resendUserInvitation).not.toHaveBeenCalled();
     fireEvent.change(screen.getByLabelText('Persönliche Nachricht (optional)'), { target: { value: ' Hallo Mara! ' } });
@@ -41,6 +46,7 @@ describe('pending invitations in the user list', () => {
 
   it('does not show an invitation action for an activated account', () => {
     view(false, { ...pending, accountStatus: 'active' });
+    openMenu();
     expect(screen.queryByText('Einladung offen')).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Erneut einladen' })).not.toBeInTheDocument();
   });
@@ -55,9 +61,46 @@ describe('pending invitations in the user list', () => {
       isMobile={isMobile} deleteAccount={globalDirectory}
       onReload={onReload} onAssign={vi.fn()} onDelete={vi.fn()} resetConfig={DEFAULT_PUBLIC_CONFIG} showToast={showToast}
     />);
+    if (globalDirectory) openMenu();
     expect(screen.getByText('Superadmin')).toBeInTheDocument();
     expect(screen.queryByText('Benutzer')).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /^(Rolle|Rolle ändern|Benutzerkonto löschen|Organisationszugang entziehen)$/ })).not.toBeInTheDocument();
+  });
+
+  it('groups global access rows, searches additional organisations and saves to the selected one', async () => {
+    const [person, standalone] = groupDirectoryUsers([
+      { ...pending, org: { id: 'org-1', name: 'Nord' } },
+      { ...pending, orgId: 'west', org: { id: 'west', name: 'West' }, role: 'org_admin' },
+      { ...pending, id: 'b', orgId: null },
+    ]);
+    expect(standalone.additionalMemberships).toEqual([]);
+    render(<UserRow userData={person} currentUser={{ id: 'viewer', role: 'superadmin' }}
+      isMobile={false} deleteAccount query="west" onReload={onReload} onAssign={vi.fn()} onDelete={vi.fn()}
+      resetConfig={DEFAULT_PUBLIC_CONFIG} showToast={showToast} />);
+    expect(screen.getByText('West')).toBeVisible();
+    expect(screen.getByText('Admin')).toBeVisible();
+    fireEvent.click(screen.getByRole('button', { name: 'Weitere Organisationen von Mara' }));
+    expect(screen.queryByText('West')).not.toBeInTheDocument();
+    openMenu();
+    expect(screen.getByRole('button', { name: 'Benutzerkonto löschen' })).toBeVisible();
+    fireEvent.click(screen.getByRole('button', { name: 'Rolle ändern' }));
+    fireEvent.change(screen.getByRole('combobox', { name: 'Organisation' }), { target: { value: 'west' } });
+    const role = screen.getByRole('combobox', { name: 'Neue Rolle' });
+    expect(role).toHaveValue('org_admin');
+    fireEvent.change(role, { target: { value: 'user' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Rolle ändern' }));
+    await waitFor(() => expect(updateUserApi).toHaveBeenCalledExactlyOnceWith('pending', { orgId: 'west', role: 'user' }));
+  });
+
+  it('keeps extra organisations and account actions out of the admin view', () => {
+    view(false, { ...pending, additionalMemberships: [{ orgId: 'b', orgName: 'West', role: 'editor' }] });
+    expect(screen.queryByText('West')).toBeNull();
+    expect(screen.queryByText('+1')).toBeNull();
+    openMenu();
+    expect(screen.getByRole('button', { name: 'Zugang entziehen' })).toBeVisible();
+    expect(screen.queryByRole('button', { name: /Organisationen verwalten|Passwort zurücksetzen|Benutzerkonto löschen/ })).toBeNull();
+    fireEvent.keyDown(document.activeElement!, { key: 'Escape' });
+    expect(screen.queryByRole('dialog')).toBeNull();
   });
 
   it('keeps resend available and reports delivery errors', async () => {

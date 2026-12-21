@@ -72,7 +72,26 @@ export function IconButton({
   );
 }
 
-/** Shared dismiss action for dialogs, drawers and overlays. */
+/** Window-style dismiss action. The containing panel or header anchors the corner. */
+export function ModalCloseButton({
+  className = '',
+  'aria-label': label,
+  ...props
+}: Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'children'> & { 'aria-label': string }) {
+  return (
+    <IconButton
+      aria-label={label}
+      title={label}
+      className={`modal-close-button ${className}`}
+      variant="ghost"
+      {...props}
+    >
+      <X aria-hidden="true" />
+    </IconButton>
+  );
+}
+
+/** Inline dismiss and reset actions keep their own hit area. */
 export function CloseButton({
   'aria-label': ariaLabel,
   className = '',

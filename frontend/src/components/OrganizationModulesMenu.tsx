@@ -17,7 +17,6 @@ export default function OrganizationModulesMenu({ org, onChange }: {
   onChange: (orgId: string, module: OrganizationModule, enabled: boolean) => Promise<void>;
 }) {
   const [position, setPosition] = useState<{ top: number; left: number } | null>(null);
-  const [saving, setSaving] = useState(false);
   const trigger = useRef<HTMLButtonElement | null>(null);
   const panel = useRef<HTMLDivElement>(null);
   const id = useId();
@@ -61,16 +60,26 @@ export default function OrganizationModulesMenu({ org, onChange }: {
       className="fixed max-h-[calc(100dvh-1rem)] overflow-y-auto z-[80] w-72 max-w-[calc(100vw-1rem)] rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-elevated)] p-4 text-[var(--text-primary)] shadow-xl"
       style={position} onClick={(event) => event.stopPropagation()}>
       <p className="mb-3 truncate text-sm font-semibold">Module · {org.name}</p>
-      <div className="space-y-3">
-        {modules.map(({ id: module, label }) => <Toggle key={module} label={label} className="w-full"
-          checked={org[`${module}Enabled`] === true} disabled={saving}
-          ariaLabel={`${label} für ${org.name}`}
-          onChange={(enabled) => {
-            setSaving(true);
-            void onChange(org.id, module, enabled).finally(() => setSaving(false));
-          }} />)}
-      </div>
-      <p className="mt-4 text-xs text-[var(--text-secondary)]">Gilt nur für diese Organisation. Beim Deaktivieren bleiben alle Daten erhalten.</p>
+      <OrganizationModuleControls org={org} onChange={onChange} />
     </div>, document.body)}
+  </>;
+}
+
+export function OrganizationModuleControls({ org, onChange }: {
+  org: OrgDto;
+  onChange: (orgId: string, module: OrganizationModule, enabled: boolean) => Promise<void>;
+}) {
+  const [saving, setSaving] = useState(false);
+  return <>
+    <div className="space-y-3">
+      {modules.map(({ id: module, label }) => <Toggle key={module} label={label} className="w-full"
+        checked={org[`${module}Enabled`] === true} disabled={saving}
+        ariaLabel={`${label} für ${org.name}`}
+        onChange={(enabled) => {
+          setSaving(true);
+          void onChange(org.id, module, enabled).finally(() => setSaving(false));
+        }} />)}
+    </div>
+    <p className="mt-4 text-xs text-[var(--text-secondary)]">Gilt nur für diese Organisation. Beim Deaktivieren bleiben alle Daten erhalten.</p>
   </>;
 }

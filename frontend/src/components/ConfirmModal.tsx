@@ -3,7 +3,7 @@ import { useBodyScrollLock } from '@/lib/useBodyScrollLock';
 import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 import { useModalHistory } from '@/components/Modal';
-import { CloseButton } from '@/components/ui/Button';
+import { ModalCloseButton } from '@/components/ui/Button';
 
 export default function ConfirmModal({
   open,
@@ -53,10 +53,10 @@ export default function ConfirmModal({
         if (event.target === event.currentTarget) dismiss();
       }}
     >
-      <div className="bg-white w-full md:max-w-md rounded-t-2xl md:rounded-lg p-4 md:p-6 max-h-[80vh] overflow-y-auto bottom-sheet-animate">
-        <div className="flex items-center justify-between mb-2">
+      <div className="relative bg-white w-full md:max-w-md rounded-t-2xl md:rounded-lg p-4 md:p-6 max-h-[80vh] overflow-y-auto bottom-sheet-animate">
+        <div className="flex items-center justify-between mb-2 min-h-8 pr-12">
           <h3 className="text-lg font-semibold text-viridian">{title || t('dialog.title')}</h3>
-          <CloseButton
+          <ModalCloseButton
             onClick={dismiss}
             aria-label={t('actions.close')}
           />

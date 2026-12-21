@@ -2,7 +2,6 @@ import { FormEvent, useEffect, useId, useRef, useState } from 'react';
 import {
   AlertTriangle,
   Archive,
-  ArrowLeft,
   CheckCircle2,
   ChevronDown,
   Circle,
@@ -37,7 +36,7 @@ import LogbookDetailContent from '@/components/LogbookDetailContent';
 import { logbookStatusLabels } from '@/lib/logbookLabels';
 
 
-import { ArchiveIconButton, Button, CloseButton, IconButton } from '@/components/ui/Button';
+import { ArchiveIconButton, Button, ModalCloseButton, IconButton } from '@/components/ui/Button';
 import { FieldLabel, Textarea } from '@/components/ui/Field';
 import { Menu, MenuItem } from '@/components/ui/Menu';
 import { autoT } from '@/i18n/auto';
@@ -219,9 +218,8 @@ export default function LogbookEntryFlyout({
         data-mode={draft ? 'edit' : 'read'}
         className="logbook-detail-modal relative flex h-full w-full flex-col bg-[var(--surface-elevated)] text-[var(--text-primary)] shadow-2xl md:h-auto md:max-h-[88vh] md:max-w-5xl md:rounded-2xl"
       >
-        <header className="logbook-reading-toolbar flex items-center justify-between gap-2 border-b border-[var(--border-subtle)] px-3 py-3 md:px-6">
+        <header className="logbook-reading-toolbar relative flex items-center justify-between gap-2 border-b border-[var(--border-subtle)] pl-3 pr-16 py-3 md:pl-6">
           <div className="flex min-w-0 items-center gap-1">
-            <IconButton className="md:hidden" variant="ghost" onClick={dismiss} aria-label={autoT('ui_44424b18700e')}><ArrowLeft /></IconButton>
             <h2 id={titleId} title={entry?.title} className="truncate text-base font-bold text-[var(--text-primary)] md:text-lg">{entry?.title || autoT('ui_20cde07dafc6')}</h2>
           </div>
           <div className="flex shrink-0 items-center gap-2">
@@ -282,8 +280,7 @@ export default function LogbookEntryFlyout({
                 <Edit3 className="h-5 w-5" />
               </IconButton>
             )}
-            <CloseButton
-              className="hidden md:inline-flex"
+            <ModalCloseButton
               onClick={dismiss}
               aria-label={autoT('ui_44424b18700e')}
             />
@@ -379,7 +376,7 @@ export default function LogbookEntryFlyout({
           <Button type="submit" form={editFormId} disabled={saving}><Save className="h-4 w-4" />{saving ? autoT('ui_129ed064a520') : autoT('ui_70b73bbc118d')}</Button>
         </footer>}
         {canManage && !draft && entry && (
-          <footer className="logbook-detail-footer flex shrink-0 items-center justify-start border-t border-[var(--border-subtle)] px-3 py-3 md:px-6">
+          <footer className="logbook-detail-footer flex shrink-0 items-center justify-start border-t border-[var(--border-subtle)] pl-3 pr-16 py-3 md:pl-6">
             {!archived && <Button variant="warning" disabled={archive.isPending} onClick={() => setArchiveConfirmOpen(true)}>
               <Archive className="h-4 w-4" />{autoT('ui_b81f3298d960')}
             </Button>}

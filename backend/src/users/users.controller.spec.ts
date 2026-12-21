@@ -34,6 +34,7 @@ describe('UsersController global directory', () => {
     ]),
     findById: jest.fn(),
     findByMembershipOrg: jest.fn(),
+    additionalMemberships: jest.fn(),
     findMembership: jest.fn(),
     addMembership: jest.fn(),
     removeAccount: jest.fn(),
@@ -93,6 +94,30 @@ describe('UsersController global directory', () => {
       expect(result[0]).toMatchObject({ id: 'global-admin', isGlobalSuperadmin: true, role: 'user', org: organization });
       expect(result[1]).toMatchObject({ id: 'member', isGlobalSuperadmin: false, role: 'user', org: organization });
     }
+  });
+
+  it('only loads other accesses for superadmins, for the accounts in scope', async () => {
+    const user = { id: 'm', email: 'm@example.org', name: 'Member', role: 'editor', orgId: 'north' };
+    const extra = [{ orgId: 'west', orgName: 'West', role: 'user' }];
+    service.findByMembershipOrg.mockResolvedValue([user]);
+    service.additionalMemberships.mockResolvedValue(new Map([['m', extra]]));
+    const scoped = (role: string) => controller.list({ user: { role }, effectiveOrgId: 'north' });
+    expect((await scoped('org_admin'))[0]).not.toHaveProperty('additionalMemberships');
+    expect(service.additionalMemberships).not.toHaveBeenCalled();
+    expect(await scoped('superadmin')).toMatchObject([{ ...user, additionalMemberships: extra }]);
+    expect(service.additionalMemberships).toHaveBeenCalledWith(['m'], 'north');
+  });
+
+  it('excludes the selected organisation and exposes only organisation names, ids and roles', async () => {
+    const find = jest.fn().mockResolvedValue(['north', 'west'].map(orgId => ({
+      userId: 'm', orgId, role: 'editor', organization: { name: orgId, privateField: 'private' },
+    })));
+    const users = new UsersService({} as Repository<User>, { find } as unknown as Repository<OrganizationMembership>);
+    const extra = await users.additionalMemberships(['m'], 'north');
+    expect(find).toHaveBeenCalledWith(expect.objectContaining({
+      where: { userId: expect.objectContaining({ value: ['m'] }), status: 'active' },
+    }));
+    expect(extra.get('m')).toEqual([{ orgId: 'west', orgName: 'west', role: 'editor' }]);
   });
 
   it('distinguishes pending invitations from activated accounts without exposing credentials', async () => {

@@ -7,6 +7,8 @@ export interface OrgDto {
   name: string;
   parentId?: string | null;
   path?: string | null;
+  taxonomySettings?: Partial<OrgTaxonomySettingsSnapshot['settings']> | null;
+  childTaxonomyDefaults?: Partial<OrgChildTaxonomyDefaults> | null;
   defaultLocale?: AppLocale;
   bannerUrl?: string | null;
   brandColor?: string | null;
@@ -45,6 +47,7 @@ interface VisibleTaxonomyItem {
   sourceOrgName?: string | null;
   isInherited?: boolean;
   canManage?: boolean;
+  inheritToChildren?: boolean;
 }
 
 export interface OrgTaxonomySettingsSnapshot {

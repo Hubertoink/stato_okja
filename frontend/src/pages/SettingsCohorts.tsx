@@ -9,7 +9,7 @@ import { autoT } from '@/i18n/auto';
 import { canManageSettingsDestructiveActions, useAuth } from '@/lib/auth';
 import Modal from '@/components/Modal';
 import { Tooltip } from '@/components/ui/Tooltip';
-import { ArchiveIconButton, CloseButton, DeleteIconButton, IconButton, EditIconButton } from '@/components/ui/Button';
+import { ArchiveIconButton, DeleteIconButton, IconButton, EditIconButton } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Field';
 
 function CohortForm({ initial, onSubmit, onCancel }: { initial?: Partial<Cohort>; onSubmit: (d: Partial<Cohort>) => void; onCancel: () => void }) {
@@ -32,7 +32,7 @@ function CohortForm({ initial, onSubmit, onCancel }: { initial?: Partial<Cohort>
       open
       onClose={onCancel}
       maxWidth="lg"
-      showCloseButton={false}
+      closeLabel={autoT('ui_07af7cb30fca')}
       title={initial?.id ? autoT('ui_310943ff21e8') : autoT('ui_3422b6e6c87f')}
     >
       <div className="space-y-3">
@@ -56,11 +56,6 @@ function CohortForm({ initial, onSubmit, onCancel }: { initial?: Partial<Cohort>
         </div>
       </div>
       <div data-scroll-footer className="settings-modal-actions entity-form-actions -mx-4 md:-mx-6 px-4 md:px-6">
-        <div className="flex-1 flex items-center">
-          <Tooltip text={autoT('ui_07af7cb30fca')}>
-            <CloseButton onClick={onCancel} aria-label={autoT('ui_07af7cb30fca')} />
-          </Tooltip>
-        </div>
         <div className="flex-1 flex items-center justify-end">
           <Tooltip text={autoT('ui_70b73bbc118d')}>
             <IconButton onClick={handleSave} aria-label={autoT('ui_70b73bbc118d')}>

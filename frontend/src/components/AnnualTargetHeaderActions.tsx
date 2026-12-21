@@ -1,5 +1,5 @@
 import { Check, Copy, Flag, Pencil, RotateCcw } from 'lucide-react';
-import { CloseButton, IconButton } from '@/components/ui/Button';
+import { ModalCloseButton, IconButton } from '@/components/ui/Button';
 import { Tooltip } from '@/components/ui/Tooltip';
 import { targetCanClose, targetPeriod, type AnnualTarget } from '@/lib/annualTargets';
 import type { TargetAction } from './AnnualTargetActionDialog';
@@ -83,9 +83,7 @@ export default function AnnualTargetHeaderActions({
           )}
         </>
       )}
-      <Tooltip text="Schließen">
-        <CloseButton aria-label="Schließen" onClick={onClose} />
-      </Tooltip>
+      <ModalCloseButton aria-label="Schließen" onClick={onClose} />
     </div>
   );
 }

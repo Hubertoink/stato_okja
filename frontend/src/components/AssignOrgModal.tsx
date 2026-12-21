@@ -7,19 +7,25 @@ import { autoT } from '@/i18n/auto';
 import { Button, CloseButton } from '@/components/ui/Button';
 import { FieldLabel, Input, Select } from '@/components/ui/Field';
 
+type OrgRole = Exclude<Role, 'superadmin'>;
+
 export default function AssignOrgModal({
   open,
   onClose,
   userName,
   userId,
   onAssign,
+  currentOrgId,
+  protectRoles,
   onRemoveMembership,
 }: {
   open: boolean;
   onClose: () => void;
   userName: string;
   userId: string;
-  onAssign: (orgIds: string[], role: Exclude<Role, 'superadmin'>) => Promise<void> | void;
+  currentOrgId?: string;
+  protectRoles?: boolean;
+  onAssign: (changes: { orgId: string; role: OrgRole }[]) => Promise<void>;
   onRemoveMembership?: (orgId: string) => Promise<void> | void;
 }) {
   const [orgs, setOrgs] = useState<OrgDto[]>([]);
@@ -27,7 +33,9 @@ export default function AssignOrgModal({
   const [loading, setLoading] = useState(true);
   const [q, setQ] = useState('');
   const [selectedOrgIds, setSelectedOrgIds] = useState<string[]>([]);
-  const [selectedRole, setSelectedRole] = useState<Exclude<Role, 'superadmin'>>('user');
+  const [roleChanges, setRoleChanges] = useState<Record<string, OrgRole>>({});
+  const [saving, setSaving] = useState(false);
+  const [loadError, setLoadError] = useState(false);
   const [creating, setCreating] = useState(false);
   const [newName, setNewName] = useState('');
   const [newParentId, setNewParentId] = useState<string | ''>('');
@@ -45,8 +53,10 @@ export default function AssignOrgModal({
   const { user } = useAuth();
   useEffect(() => {
     if (!open) return;
+    let cancelled = false;
     (async () => {
       setLoading(true);
+      setLoadError(false);
       try {
         const [availableOrgs, existingMemberships] = await Promise.all([
           user?.role === 'superadmin'
@@ -57,18 +67,22 @@ export default function AssignOrgModal({
             }))),
           fetchUserMemberships(userId),
         ]);
+        if (cancelled) return;
         setOrgs(availableOrgs);
         setMemberships(existingMemberships);
+      } catch {
+        if (!cancelled) setLoadError(true);
       } finally {
-        setLoading(false);
+        if (!cancelled) setLoading(false);
       }
     })();
+    return () => { cancelled = true; };
   }, [open, user?.id, user?.role, user?.memberships, userId]);
 
   useEffect(() => {
     if (!open) return;
     setSelectedOrgIds([]);
-    setSelectedRole('user');
+    setRoleChanges({});
     setQ('');
   }, [open]);
 
@@ -110,9 +124,25 @@ export default function AssignOrgModal({
     [recent, orgs, memberships],
   );
 
+  const currentRoles = new Map(memberships
+    .filter(item => item.status === 'active')
+    .map(item => [item.orgId, item.role]));
+  const changes = orgs.flatMap(({ id: orgId }) => {
+    const current = currentRoles.get(orgId);
+    if (orgId === currentOrgId || (current && protectRoles)) return [];
+    if (!current && !selectedOrgIds.includes(orgId)) return [];
+    const role = roleChanges[orgId] ?? current ?? 'user';
+    return current === role ? [] : [{ orgId, role }];
+  });
+
   async function handleAssign() {
-    if (!selectedOrgIds.length) return;
-    await onAssign(selectedOrgIds, selectedRole);
+    if (saving || !changes.length) return;
+    setSaving(true);
+    try {
+      await onAssign(changes);
+    } finally {
+      setSaving(false);
+    }
     // persist recent
     if (selectedOrgIds.length) {
       const next = [...selectedOrgIds, ...recent.filter((x) => !selectedOrgIds.includes(x))].slice(0, 5);
@@ -138,6 +168,11 @@ export default function AssignOrgModal({
     try {
       await onRemoveMembership(membership.orgId);
       setMemberships((current) => current.filter((item) => item.orgId !== membership.orgId));
+      setRoleChanges(current => {
+        const next = { ...current };
+        delete next[membership.orgId];
+        return next;
+      });
       setMembershipPendingRemoval(null);
     } catch (error: unknown) {
       const message = (error as { response?: { data?: { message?: unknown } } })?.response?.data?.message;
@@ -174,16 +209,19 @@ export default function AssignOrgModal({
     <>
       <Modal
         open={open}
-        onClose={onClose}
+        onClose={() => { if (!saving && !removingOrgId) onClose(); }}
+        closeDisabled={saving || !!removingOrgId}
         title={`Organisationszugänge verwalten – ${userName}`}
-        maxWidth="md"
+        maxWidth="xl"
       >
-      <div className="space-y-3">
+      {loadError ? <p role="alert">Organisationszugänge konnten nicht geladen werden. Bitte erneut öffnen.</p> : (
+      <fieldset disabled={saving || loading || !!removingOrgId} className="min-w-0 space-y-3">
         <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-2)] p-3 text-sm text-[var(--text-secondary)]">
-          Wähle eine oder mehrere Organisationen aus, um Zugänge hinzuzufügen. Das rote X entzieht nur den jeweiligen Organisationszugang – Konto und weitere Zugänge bleiben erhalten.
+          Wähle die Organisationen und die jeweilige Rolle aus. Über das X kannst du einzelne Zugänge nach Bestätigung entziehen.
+          {currentOrgId && ' Den aktuellen Zugang verwaltest du im Aktionsmenü der Benutzerliste.'}
         </div>
-        <FieldLabel>Organisationen verwalten</FieldLabel>
         <Input
+          aria-label={autoT('ui_94116b877ab6')}
           value={q}
           onChange={(e) => setQ(e.target.value)}
           placeholder={autoT('ui_94116b877ab6')}
@@ -270,35 +308,50 @@ export default function AssignOrgModal({
           {!loading &&
             filtered.map((o) => {
               const membership = memberships.find((item) => item.orgId === o.id && item.status === 'active');
+              const selected = selectedOrgIds.includes(o.id);
               const isAssigned = Boolean(membership);
+              const breadcrumb = breadcrumbFor(o);
               return (
                 <div
                   key={o.id}
-                  className={`flex items-center gap-2 px-3 py-2 transition-colors ${isAssigned ? 'bg-[var(--surface-2)] opacity-75' : 'hover:bg-[var(--interactive-soft)] active:bg-[var(--interactive-soft-strong)]'}`}
+                  className={`flex flex-wrap items-center gap-2 px-3 py-2 transition-colors ${isAssigned ? 'bg-[var(--surface-2)]' : 'hover:bg-[var(--interactive-soft)] active:bg-[var(--interactive-soft-strong)]'}`}
                 >
-                  <label className={`flex min-w-0 flex-1 items-center gap-2 ${isAssigned ? 'cursor-default' : 'cursor-pointer'}`}>
+                  <label className={`flex min-w-0 basis-40 grow items-center gap-2 ${isAssigned ? 'cursor-default' : 'cursor-pointer'}`}>
                     <input
                       type="checkbox"
                       className="accent-viridian"
-                      checked={isAssigned || selectedOrgIds.includes(o.id)}
-                      disabled={isAssigned}
+                      checked={isAssigned || selected}
+                      disabled={isAssigned || currentOrgId === o.id}
                       onChange={() => setSelectedOrgIds((current) => current.includes(o.id) ? current.filter((id) => id !== o.id) : [...current, o.id])}
                     />
                     <div className="min-w-0 truncate">
                       <div className="text-sm font-medium text-[var(--text-primary)]">
                         {o.name}
-                        {membership && (
-                          <span className="ml-2 text-xs font-normal text-[var(--text-muted)]">
-                            bereits zugewiesen · {membership.role === 'org_admin' ? 'Organisationsadmin' : membership.role === 'editor' ? 'Editor' : 'Benutzer'}
-                          </span>
-                        )}
                       </div>
-                      <div className="truncate text-xs text-[var(--text-muted)]">
-                        {breadcrumbFor(o)}
-                      </div>
+                      {breadcrumb !== o.name && (
+                        <div className="truncate text-xs text-[var(--text-muted)]" title={breadcrumb}>
+                          {breadcrumb}
+                        </div>
+                      )}
                     </div>
                   </label>
-                  {membership && onRemoveMembership && (
+                  {(isAssigned || selected) && (
+                    <Select
+                      className="!w-auto max-w-full"
+                      aria-label={`Rolle für ${o.name}`}
+                      value={roleChanges[o.id] ?? membership?.role ?? 'user'}
+                      disabled={o.id === currentOrgId || (isAssigned && protectRoles)}
+                      onChange={event => {
+                        const role = event.target.value as OrgRole;
+                        setRoleChanges(current => ({ ...current, [o.id]: role }));
+                      }}
+                    >
+                      <option value="user">Benutzer</option>
+                      <option value="editor">Editor</option>
+                      <option value="org_admin">Admin</option>
+                    </Select>
+                  )}
+                  {membership && onRemoveMembership && o.id !== currentOrgId && (
                     <CloseButton
                       aria-label={`Zugang zu ${membership.orgName} entfernen`}
                       title={`Zugang zu ${membership.orgName} entfernen`}
@@ -312,24 +365,16 @@ export default function AssignOrgModal({
             })}
         </div>
 
-        <div>
-          <FieldLabel className="mb-1">Rolle in den zusätzlichen Organisationen</FieldLabel>
-          <Select value={selectedRole} onChange={(event) => setSelectedRole(event.target.value as Exclude<Role, 'superadmin'>)}>
-            <option value="user">Benutzer</option>
-            <option value="editor">Editor</option>
-            <option value="org_admin">Organisationsadmin</option>
-          </Select>
-        </div>
-
         <div className="-mx-4 mt-3 sticky bottom-0 flex items-center justify-end gap-2 border-t border-[var(--border-subtle)] bg-[var(--surface-elevated)] px-4 py-2 pb-safe md:-mx-6 md:px-6">
           <Button size="sm" variant="secondary" onClick={onClose}>
             {autoT('ui_07af7cb30fca')}
           </Button>
-          <Button size="sm" disabled={!selectedOrgIds.length} onClick={handleAssign}>
-            {selectedOrgIds.length === 1 ? 'Zusätzlichen Zugang hinzufügen' : `${selectedOrgIds.length} zusätzliche Zugänge hinzufügen`}
+          <Button size="sm" disabled={!changes.length || saving} onClick={handleAssign}>
+            {saving ? 'Wird gespeichert …' : 'Zugänge speichern'}
           </Button>
         </div>
-      </div>
+      </fieldset>
+      )}
       </Modal>
       <Modal
         open={Boolean(membershipPendingRemoval)}

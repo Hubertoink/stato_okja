@@ -316,7 +316,7 @@
   .annual-target-header-actions {
     gap: 0.25rem;
   }
-  .annual-target-header-actions button {
+  .annual-target-header-actions button:not(.modal-close-button) {
     width: 2rem;
     height: 2rem;
   }

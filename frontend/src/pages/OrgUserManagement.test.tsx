@@ -1,15 +1,53 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { UserRow } from './OrgUserManagement';
-import { groupDirectoryUsers, resendUserInvitation, updateUserApi } from '@/lib/users';
+import OrgUserManagement, { UserRow } from './OrgUserManagement';
+import { fetchUsers, groupDirectoryUsers, resendUserInvitation, updateUserApi } from '@/lib/users';
 import { DEFAULT_PUBLIC_CONFIG } from '@/lib/publicConfig';
 import type { UserDto } from '@/lib/users';
 
+vi.mock('@/lib/auth', () => ({ useAuth: () => ({ user: { id: 'admin', role: 'org_admin', orgId: 'org-1' } }) }));
+vi.mock('@/lib/orgScope', () => ({ useOrgScope: () => ({ scope: 'org-1' }) }));
+vi.mock('@/components/Toast', () => ({ useToast: () => ({ showToast: vi.fn() }) }));
+vi.mock('@/lib/orgs', async importOriginal => ({
+  ...await importOriginal<typeof import('@/lib/orgs')>(),
+  listAccessibleOrgs: async () => [{ id: 'org-1', name: 'Hochi' }],
+}));
+vi.mock('@/lib/publicConfig', async importOriginal => {
+  const config = await importOriginal<typeof import('@/lib/publicConfig')>();
+  return { ...config, fetchPublicConfig: async () => config.DEFAULT_PUBLIC_CONFIG };
+});
 vi.mock('@/lib/users', async (importOriginal) => ({
   ...await importOriginal<typeof import('@/lib/users')>(),
+  fetchUsers: vi.fn(),
   resendUserInvitation: vi.fn(),
   updateUserApi: vi.fn(),
 }));
+
+it('combines status pills with header search and clears the query independently', async () => {
+  vi.mocked(fetchUsers).mockResolvedValueOnce([
+    { id: '1', name: 'Mara', email: 'mara@example.org', role: 'editor', accountStatus: 'invited' },
+    { id: '2', name: 'Tom', email: 'tom@example.org', role: 'user', accountStatus: 'active' },
+  ]);
+  render(<OrgUserManagement />);
+  expect(await screen.findByRole('button', { name: 'Alle (2)', pressed: true })).toBeVisible();
+  expect(screen.getByText('Hochi')).toBeVisible();
+  expect(screen.queryByRole('searchbox')).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: 'Eingeladen (1)' }));
+  expect(screen.queryByText('Tom')).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: 'Suche öffnen' }));
+  const input = screen.getByRole('searchbox', { name: 'Name, E-Mail, Organisation' });
+  fireEvent.change(input, { target: { value: 'tom@' } });
+  fireEvent.keyDown(input, { key: 'Escape' });
+  expect(screen.queryByRole('searchbox')).toBeNull();
+  expect(screen.getByText('Suche: tom@')).toBeVisible();
+  expect(screen.getByRole('button', { name: 'Eingeladen (0)', pressed: true })).toBeVisible();
+  fireEvent.click(screen.getByRole('button', { name: 'Filter entfernen' }));
+  expect(screen.getByRole('button', { name: 'Eingeladen (1)', pressed: true })).toBeVisible();
+  expect(screen.getByText('Mara')).toBeVisible();
+  fireEvent.click(screen.getByRole('button', { name: 'Aktiv (1)' }));
+  expect(screen.getByText('Tom')).toBeVisible();
+  expect(screen.queryByText('Mara')).toBeNull();
+});
 
 describe('pending invitations in the user list', () => {
   const onReload = vi.fn();

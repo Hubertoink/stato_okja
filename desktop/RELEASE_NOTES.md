@@ -2,8 +2,8 @@ StatO Desktop für Windows verbindet sich mit einer bestehenden StatO-Installati
 
 ### Version __VERSION__
 
-- Die Schaltfläche zum Schließen sitzt in den Dialogen der Windows-App oben rechts und wird beim Überfahren mit der Maus rot.
-- Nach dem Update des verbundenen StatO-Servers zeigt die Organisationsverwaltung vor dem Speichern, welche Einträge eine Unterorganisation übernimmt. Die Benutzerverwaltung bündelt die Kontoaktionen und in der Statistik lassen sich die Kennzahlen wochenweise vergleichen.
+- Nach dem Update des verbundenen StatO-Servers finden Sie die Filter „Alle“, „Aktiv“ und „Eingeladen“ direkt unter der Überschrift „Benutzer verwalten“.
+- Über die Lupe neben der Schaltfläche zum Einladen oder Anlegen suchen Sie nach Name, E-Mail oder Organisation. Den Suchbegriff können Sie entfernen, ohne den Statusfilter zurückzusetzen.
 
 ### Installation und einmaliger Umstieg
 

@@ -40,7 +40,7 @@ import {
   Users,
   Settings2,
   ArrowRightLeft,
-  Network, Workflow, Plus, House, CornerDownRight, ContactRound, Pencil, LockKeyhole, Info,
+  Network, Workflow, House, CornerDownRight, ContactRound, Pencil, LockKeyhole, Info,
   ChevronLeft, Check, Layers, Languages, Trash2,
   Save as SaveIcon,
   X as XIcon,
@@ -64,7 +64,7 @@ import { getPasswordValidationMessage } from '@/lib/passwordPolicy';
 import { getEmailValidationMessage } from '@/lib/emailValidation';
 import { autoT } from '@/i18n/auto';
 import { APP_LOCALES, type AppLocale } from '@/i18n/locales';
-import { Button, CreateButton, IconButton } from '@/components/ui/Button';
+import { Button, IconButton } from '@/components/ui/Button';
 import { EditorActions } from '@/components/ui/EditorFrame';
 import './OrgUserManagement.css';
 import './AdminOrgSetup.css';
@@ -75,9 +75,7 @@ import {
 } from '@/lib/organizationRules';
 import { extractAccentColorFromImage } from '@/lib/imageAccentColor';
 import { Input, Select } from '@/components/ui/Field';
-import { PageHeader } from '@/components/ui/PageHeader';
-import { HeaderSearchAction } from '@/components/ui/HeaderActions';
-import { FilterChip } from '@/components/ui/FilterChip';
+import { DirectoryHeader } from '@/components/DirectoryHeader';
 import { getSelectableTaxonomyChipStyle } from '@/lib/taxonomyChipStyles';
 import {
   downloadBlob,
@@ -708,11 +706,6 @@ export default function AdminOrgSetup() {
   const [orgs, setOrgs] = useState<OrgDto[]>([]);
   const [filter, setFilter] = useState<'all' | 'roots' | 'children'>('all');
   const [query, setQuery] = useState('');
-  const [searchOpen, setSearchOpen] = useState(false);
-  const clearSearch = () => {
-    setQuery('');
-    setSearchOpen(false);
-  };
   const [loading, setLoading] = useState(true);
   const isSuperadmin = user?.role === 'superadmin';
   const [settingsOrg, setSettingsOrg] = useState<OrgDto | null>(null);
@@ -966,50 +959,23 @@ export default function AdminOrgSetup() {
           <a className="mt-3 inline-block underline" href="/dashboard">Zum Dashboard</a>
         </section>
       )}
-      <PageHeader mobileInlineActions className="mb-4"
-        title={<span className="flex items-center gap-2">
-          <Network aria-hidden="true" className="hidden md:block" />{autoT('ui_4048d8ed39f2')}
-        </span>}
-        actions={
-          <DemoHoverHint title={autoT('ui_4048d8ed39f2')} description={autoT('ui_cc1f1be5005f')} placement="bottom" align="end">
-            <div className="flex justify-end gap-2">
-              <HeaderSearchAction
-                clearLabel={t('activities:search.clear')}
-                closeLabel={t('activities:search.close')}
-                openLabel={t('activities:search.open')}
-                placeholder={t('orgDirectory.search')}
-                open={searchOpen}
-                value={query}
-                onClear={clearSearch}
-                onOpenChange={setSearchOpen}
-                onValueChange={setQuery}
-              />
-              <IconButton className="rounded-full md:hidden" aria-label={autoT('ui_e769bc597b64')} onClick={openCreate}>
-                <Plus />
-              </IconButton>
-              <CreateButton className="hidden md:inline-flex" onClick={openCreate}>
-                {autoT('ui_e769bc597b64')}
-              </CreateButton>
-            </div>
-          </DemoHoverHint>
-        }
-        secondaryActions={
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="overview-filters" role="group" aria-label={t('orgDirectory.filter')}>
-              {(['all', 'roots', 'children'] as const).map(key => (
-                <Button key={key} size="sm" variant={filter === key ? 'primary' : 'secondary'}
-                  aria-pressed={filter === key} onClick={() => setFilter(key)}>
-                  {t(`orgDirectory.${key}`)} ({key === 'all' ? orgs.length : key === 'roots' ? roots : orgs.length - roots})
-                </Button>
-              ))}
-            </div>
-            {search && <FilterChip onRemove={clearSearch}>
-              <span className="max-w-[min(22rem,55vw)] truncate" title={query.trim()}>
-                {t('activities:search.label', { value: query.trim() })}
-              </span>
-            </FilterChip>}
-          </div>
-        }
+      <DirectoryHeader
+        title={autoT('ui_4048d8ed39f2')}
+        icon={Network}
+        demoHint={autoT('ui_cc1f1be5005f')}
+        createLabel={autoT('ui_e769bc597b64')}
+        onCreate={openCreate}
+        placeholder={t('orgDirectory.search')}
+        query={query}
+        onQueryChange={setQuery}
+        filterLabel={t('orgDirectory.filter')}
+        filters={[
+          { key: 'all', label: t('orgDirectory.all'), count: orgs.length },
+          { key: 'roots', label: t('orgDirectory.roots'), count: roots },
+          { key: 'children', label: t('orgDirectory.children'), count: orgs.length - roots },
+        ]}
+        filter={filter}
+        onFilterChange={setFilter}
       />
 
       <DemoHoverHint title={autoT('ui_d215130fe3a4')} description={autoT('ui_d390d709c7cd')}>

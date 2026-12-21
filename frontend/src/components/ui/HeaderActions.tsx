@@ -60,6 +60,7 @@ export function HeaderSearchAction({
               autoFocus
               className="mt-0 py-2 pl-9 pr-10"
               onChange={(event) => onValueChange(event.target.value)}
+              aria-label={placeholder}
               placeholder={placeholder}
               type="search"
               value={value}

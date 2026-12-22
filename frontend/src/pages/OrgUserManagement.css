@@ -137,6 +137,10 @@
 
 .user-actions-anchor { display: flex; justify-content: flex-end; }
 .user-actions-popover {
+  /* Keep autofocus from scrolling the page before the anchor is measured. */
+  position: fixed;
+  top: 0;
+  left: 0;
   z-index: 80;
   width: 17.5rem;
   padding: .375rem;

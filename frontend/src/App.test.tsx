@@ -7,7 +7,6 @@ const auth = vi.hoisted(() => ({ user: null as null | { role: string; mustChange
 const modules = vi.hoisted(() => ({ data: { logbook: true, surveys: true }, isPending: false, isError: false }));
 vi.mock('./lib/organizationModules', () => ({ useOrganizationModules: () => modules }));
 vi.mock('./lib/auth', () => ({ useAuth: () => auth, AuthProvider: ({ children }: { children: ReactNode }) => children }));
-vi.mock('./lib/devToolsConfig', () => ({ canAccessDevTools: () => true }));
 vi.mock('./lib/orgScope', () => ({ OrgScopeProvider: ({ children }: { children: ReactNode }) => children }));
 vi.mock('./components/Toast', () => ({ ToastProvider: ({ children }: { children: ReactNode }) => children }));
 vi.mock('./components/PostLoginPrefetch', () => ({ default: ({ children }: { children: ReactNode }) => children }));
@@ -18,7 +17,7 @@ vi.mock('./components/Layout', async () => {
 });
 vi.mock('./pages/Login', () => ({ default: () => <p>Login required</p> }));
 vi.mock('./pages/Dashboard', () => ({ default: () => <p>Dashboard content</p> }));
-vi.mock('./pages/SettingsTestData', () => ({ default: () => <p>Dev Tools content</p> }));
+vi.mock('./pages/AdminDashboard', () => ({ default: () => <p>Administration overview</p> }));
 vi.mock('./pages/SuperAdminSystemData', () => ({ default: () => <p>Data management content</p> }));
 vi.mock('./pages/MyProfile', () => ({ default: () => <p>Profile content</p> }));
 vi.mock('./pages/Logbook', () => ({ default: () => <p>Logbook content</p> }));
@@ -82,14 +81,25 @@ describe('application routing after the router upgrade', () => {
     expect(await screen.findByText(content)).toBeInTheDocument();
   });
 
-  it('switches between superadmin data routes when only the pathname changes', async () => {
+  it.each(['/activities/42/edit', '/calendar', '/projects', '/statistics/targets', '/logbook',
+    '/processes', '/surveys/42', '/operations', '/master-data', '/admin/dev-tools'])(
+    'redirects superadmins from %s to the administration overview', async path => {
+      auth.user = { role: 'superadmin' };
+      window.history.replaceState(null, '', path);
+      render(<App />);
+      expect(await screen.findByText('Administration overview')).toBeInTheDocument();
+      expect(window.location.pathname).toBe('/dashboard');
+    },
+  );
+
+  it('keeps system data accessible while blocking test data generation', async () => {
     auth.user = { role: 'superadmin' };
     window.history.replaceState(null, '', '/admin/system-data');
     render(<App />);
     expect(await screen.findByText('Data management content')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('link', { name: 'Dev' }));
-    expect(await screen.findByText('Dev Tools content')).toBeInTheDocument();
-    expect(window.location.pathname).toBe('/admin/dev-tools');
+    expect(await screen.findByText('Administration overview')).toBeInTheDocument();
+    expect(window.location.pathname).toBe('/dashboard');
     fireEvent.click(screen.getByRole('link', { name: 'Data' }));
     expect(await screen.findByText('Data management content')).toBeInTheDocument();
     expect(window.location.pathname).toBe('/admin/system-data');

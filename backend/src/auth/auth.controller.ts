@@ -9,7 +9,7 @@ import { AuthService, type AuthenticatedSessionResponse } from './auth.service';
 import { JwtAuthGuard } from './jwt.guard';
 import { Roles } from './roles.decorator';
 import { RolesGuard } from './roles.guard';
-import { OrgScopeGuard } from './org-scope.guard';
+import { Administration, OrgScopeGuard } from './org-scope.guard';
 import { OrgsService } from '../orgs/orgs.service';
 import type { AdminResetActionMode } from './auth.service';
 import { getAuthRateLimitOverride } from '../config/rate-limit.config';
@@ -313,6 +313,7 @@ export class AuthController {
   @UseGuards(JwtAuthGuard, OrgScopeGuard, RolesGuard)
   @Roles('superadmin','org_admin')
   @Throttle(AUTH_RATE_LIMIT)
+  @Administration()
   @Post('invite')
   async invite(
     @Body() body: InviteUserDto,
@@ -354,6 +355,7 @@ export class AuthController {
   @UseGuards(JwtAuthGuard, OrgScopeGuard, RolesGuard)
   @Roles('superadmin', 'org_admin')
   @Throttle(AUTH_RATE_LIMIT)
+  @Administration()
   @Post('users/:id/resend-invite')
   @ApiBody({ type: InvitationMessageDto, required: false })
   resendInvite(
@@ -367,6 +369,7 @@ export class AuthController {
   @UseGuards(JwtAuthGuard, OrgScopeGuard, RolesGuard)
   @Roles('superadmin','org_admin')
   @Throttle(AUTH_RATE_LIMIT)
+  @Administration()
   @Post('local-user')
   async createLocalUser(
     @Body() body: CreateLocalUserDto,
@@ -374,10 +377,7 @@ export class AuthController {
   ) {
     const role = this.parseInviteRole(body?.role);
     const actor = req.user;
-    // In the global superadmin area there is deliberately no active scope.
-    // In that case the explicitly selected target organisation is valid.
-    // Once a superadmin has switched into an organisation, that active scope
-    // remains authoritative just like it is for organisation admins.
+    // Superadmins select the target in the form. Tenant admins use their active membership.
     const requestedOrgId = actor.role === 'superadmin'
       ? req.effectiveOrgId ?? body.orgId ?? null
       : req.effectiveOrgId ?? null;

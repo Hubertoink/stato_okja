@@ -1,3 +1,4 @@
+import CreateUserModal from '@/components/CreateUserModal';
 import { InvitationMessageField } from '@/components/InvitationMessageField';
 import { invitationFeedback } from '@/lib/invitationFeedback';
 import { OrganizationModuleControls } from '@/components/OrganizationModulesMenu';
@@ -44,7 +45,7 @@ import {
   ChevronLeft, Check, Layers, Languages, Trash2,
   Save as SaveIcon,
   X as XIcon,
-  Mail,
+  UserPlus,
   Download,
   FileUp,
   FileText,
@@ -988,7 +989,7 @@ export default function AdminOrgSetup() {
               </div>
               <ul>
                 {visible.map(n => <OrgTree key={n.org.id} node={n} depth={0}
-                  allOrgs={orgs} byId={byId} onMoved={reloadOrgs} onOpenSettings={setSettingsOrg}
+                  publicConfig={publicConfig} allOrgs={orgs} byId={byId} onMoved={reloadOrgs} onOpenSettings={setSettingsOrg}
                   onOpenBranding={setBrandingOrg} onSetModule={handleModule} onLocale={handleDefaultLocaleChange}
                   savingLocale={savingDefaultLocale} />)}
               </ul>
@@ -1184,6 +1185,7 @@ export default function AdminOrgSetup() {
 
 type OrgTreeNode = { org: OrgDto; children: OrgTreeNode[] };
 type DirectoryProps = {
+  publicConfig: PublicConfig;
   allOrgs: OrgDto[];
   byId: Map<string, OrgDto>;
   onMoved: () => void;
@@ -1244,7 +1246,7 @@ function OrgActions({ org, close, branding, move, remove, onLocale, onSetModule,
 }
 
 function OrgRow({
-  org, depth, allOrgs, byId, onMoved, onOpenSettings, onOpenBranding, onSetModule,
+  org, depth, publicConfig, allOrgs, byId, onMoved, onOpenSettings, onOpenBranding, onSetModule,
   childCount, expanded, onToggleExpand, onLocale, savingLocale,
 }: DirectoryProps & {
   org: OrgDto; depth: number; childCount: number; expanded: boolean; onToggleExpand?: () => void;
@@ -1259,18 +1261,14 @@ function OrgRow({
   const typeLabel = t(org.parentId ? 'orgDirectory.child' : 'orgDirectory.root');
   const childLabel = t('orgDirectory.direct', { count: childCount });
   const [memberCount, setMemberCount] = useState<number | null>(null);
-  const [copyMsg, setCopyMsg] = useState<string | null>(null);
-  const [open, setOpen] = useState(false);
+  const [memberDialog, setMemberDialog] = useState<'list' | 'create' | null>(null);
   const [members, setMembers] = useState<Array<{
     id: string;
     email: string;
     name: string;
     role: string;
   }> | null>(null);
-  const [inviteMessage, setInviteMessage] = useState('');
-  const [inviteEmail, setInviteEmail] = useState('');
   const [deleteModalOpen, setDeleteModalOpen] = useState(false);
-  const [inviteBusy, setInviteBusy] = useState(false);
   const [movePicker, setMovePicker] = useState<{ open: boolean; targetParentId: string | null }>({
     open: false,
     targetParentId: org.parentId ?? null,
@@ -1347,10 +1345,8 @@ function OrgRow({
     : 'Obere Ebene';
 
   const openMembers = async () => {
-    setInviteEmail('');
-    setInviteMessage('');
     setMembers(null);
-    setOpen(true);
+    setMemberDialog('list');
     try {
       const list = await listUsersByOrg(org.id, false);
       setMembers(list);
@@ -1412,7 +1408,7 @@ function OrgRow({
             t(`orgDirectory.${source.type}`)}
         </span>
         <div className="org-actions">
-          {canConfigure && <Button variant="secondary" size="sm" onClick={() => onOpenSettings(org)}
+          {!superadmin && canConfigure && <Button variant="secondary" size="sm" onClick={() => onOpenSettings(org)}
             aria-label={t('orgDirectory.rulesFor', { name: org.name })}><Workflow />{t('orgDirectory.inheritance')}</Button>}
           {(canConfigure || canMoveOrg) && <ActionMenu name={org.name} label={t('userManagement.actions', { name: org.name })}>
             {close => <OrgActions org={org} close={close} onLocale={onLocale} savingLocale={savingLocale}
@@ -1425,8 +1421,8 @@ function OrgRow({
 
       {/* Benutzer Modal */}
       <Modal
-        open={open}
-        onClose={() => setOpen(false)}
+        open={memberDialog === 'list'}
+        onClose={() => setMemberDialog(null)}
         title={autoT('ui_82d8ea07df8e', { value0: org.name })}
         maxWidth="md"
       >
@@ -1450,6 +1446,10 @@ function OrgRow({
                       <span className="inline-flex items-center gap-1">
                         <Shield className="w-3 h-3" /> {autoT('ui_4e7afebcfbae')}
                       </span>
+                    ) : m.role === 'editor' ? (
+                      <span className="inline-flex items-center gap-1">
+                        <Pencil className="w-3 h-3" /> {t('roles.editor')}
+                      </span>
                     ) : m.role === 'superadmin' ? (
                       <span className="text-viridian font-medium">{autoT('ui_8fc2130c51bf')}</span>
                     ) : (
@@ -1463,54 +1463,30 @@ function OrgRow({
             ))}
           </ul>
         )}
-        <div className="mt-4 pt-4 border-t border-gray-200">
-          <InvitationMessageField value={inviteMessage} onChange={setInviteMessage} />
-          <label className="text-sm font-medium text-gray-700 mt-3 mb-2 block">
-            {autoT('ui_be454fe3dbfd')}
-          </label>
-          <div className="flex gap-2">
-            <input
-              type="email"
-              inputMode="email"
-              placeholder={autoT('ui_ce8fdbcbfea8')}
-              className="border rounded-lg px-3 py-2 text-sm flex-1"
-              value={inviteEmail}
-              onChange={(e) => setInviteEmail(e.target.value)}
-            />
-            <Button
-              title={autoT('ui_18ababb1960c')}
-              disabled={inviteBusy || !/[^\s@]+@[^\s@]+\.[^\s@]+/.test(inviteEmail)}
-              onClick={async () => {
-                try {
-                  setInviteBusy(true);
-                  const invitation = await inviteUserApi({
-                    email: inviteEmail.trim(),
-                    message: inviteMessage,
-                    role: 'user',
-                    orgId: org.id,
-                  });
-                  const message = invitationFeedback(invitation);
-                  setInviteEmail('');
-                  setInviteMessage('');
-                  setCopyMsg(message);
-                  setTimeout(() => setCopyMsg(null), 1500);
-                  showToast(message, { type: 'success' });
-                  onMoved();
-                } catch (error: unknown) {
-                  const message = (error as { response?: { data?: { message?: string | string[] } } }).response?.data?.message;
-                  showToast(Array.isArray(message) ? message.join(' ') : message || autoT('ui_cc6688313c0a'), { type: 'error' });
-                } finally {
-                  setInviteBusy(false);
-                }
-              }}
-            >
-              <Mail className="w-4 h-4" />
-              <span className="hidden sm:inline">{autoT('ui_871d0f64660b')}</span>
+        {canConfigure && (
+          <div className="mt-4 border-t border-[var(--border-subtle)] pt-4">
+            <Button className="w-full" onClick={() => setMemberDialog('create')}>
+              <UserPlus className="h-4 w-4" />
+              {publicConfig.userProvisioningMode === 'local'
+                ? autoT('ui_d18b3ef3514d')
+                : autoT('ui_be454fe3dbfd')}
             </Button>
           </div>
-          {copyMsg && <div className="text-xs text-viridian mt-1">{copyMsg}</div>}
-        </div>
+        )}
       </Modal>
+
+      {memberDialog === 'create' && canConfigure && (
+        <CreateUserModal
+          orgs={allOrgs}
+          initialOrgId={org.id}
+          publicConfig={publicConfig}
+          onClose={() => setMemberDialog('list')}
+          onCreated={() => {
+            setMemberDialog(null);
+            onMoved();
+          }}
+        />
+      )}
 
       <Modal
         open={movePicker.open}

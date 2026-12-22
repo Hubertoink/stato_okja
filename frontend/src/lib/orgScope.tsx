@@ -55,11 +55,10 @@ function userIdFromStoredToken(): string | null {
   }
 }
 
-// Read persisted scope synchronously to avoid initial flash to global for superadmin
+// Read persisted scope synchronously before mounting tenant screens
 const initialStoredScope: OrgScopeValue = (() => {
   try {
     // Best effort: if we have a stored auth token, decode userId (sub) and read the per-user scope key.
-    // This prevents a flash back to global on refresh for superadmins.
     const uid = userIdFromStoredToken();
     const primaryKey = uid ? storageKeyFor(uid) : LEGACY_KEY;
     let raw = localStorage.getItem(primaryKey);
@@ -150,11 +149,9 @@ export function OrgScopeProvider({ children }: { children: React.ReactNode }) {
     if (current.current?.userId === user.id) parsed = current.current.scope;
 
     if (user.role === 'superadmin') {
-      // Superadmin: do NOT allow implicit "global" scope.
-      // If nothing is stored, default to null (superadmin area without tenant data).
-      const next = (typeof parsed === 'undefined') ? null : parsed;
-      activate(user.id, next);
-      try { localStorage.setItem(key, next === null ? 'null' : String(next)); } catch { /* ignore */ }
+      // Ignore tenant selections saved by earlier versions.
+      activate(user.id, null);
+      try { localStorage.setItem(key, 'null'); } catch { /* ignore */ }
       previousUserRef.current = { id: user.id, orgId: user.orgId ?? null, role: user.role };
       return;
     }
@@ -190,9 +187,9 @@ export function OrgScopeProvider({ children }: { children: React.ReactNode }) {
   }, [scope]);
 
   const setScope = useCallback((v: OrgScopeValue) => {
-    if (!user || v === current.current?.scope) return;
+    if (!user || user.role === 'superadmin' || v === current.current?.scope) return;
     activate(user.id, v);
-    if (user && typeof v === 'string' && user.role !== 'superadmin') {
+    if (typeof v === 'string') {
       const membership = user.memberships?.find((item) => item.orgId === v);
       if (membership) {
         updateSessionUser({

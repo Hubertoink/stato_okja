@@ -1,3 +1,4 @@
+import AdminKpiCard from '@/components/AdminKpiCard';
 import { useMemo } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { api } from '@/lib/api';
@@ -54,33 +55,6 @@ function formatBytes(bytes: number) {
   return `${gb.toFixed(2)} GB`;
 }
 
-// KPI Card component
-function KpiCard({
-  icon: Icon,
-  label,
-  value,
-  accent,
-}: {
-  icon: React.ElementType;
-  label: string;
-  value: number | string;
-  accent?: string;
-}) {
-  return (
-    <div className="min-w-0 rounded-xl border border-gray-100 bg-white p-3 shadow-sm sm:p-5 flex items-center gap-3 sm:items-start sm:gap-4">
-      <div
-        className={`shrink-0 rounded-lg p-2.5 sm:p-3 ${accent || 'bg-viridian/10 text-viridian'}`}
-      >
-        <Icon className="h-5 w-5 sm:h-6 sm:w-6" />
-      </div>
-      <div className="min-w-0">
-        <div className="text-xs font-medium text-gray-500 sm:text-sm">{label}</div>
-        <div className="mt-0.5 text-xl font-bold text-gray-900 sm:text-2xl">{value}</div>
-      </div>
-    </div>
-  );
-}
-
 export default function SuperAdminAudit() {
   const { user } = useAuth();
 
@@ -135,25 +109,25 @@ export default function SuperAdminAudit() {
         <>
           {/* KPI Cards */}
           <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
-            <KpiCard
+            <AdminKpiCard
               icon={Building2}
               label={autoT('ui_4048d8ed39f2')}
               value={data.global.totalOrgs}
               accent="bg-blue-100 text-blue-600"
             />
-            <KpiCard
+            <AdminKpiCard
               icon={Users}
               label={autoT('ui_bd26f3d230af')}
               value={data.global.totalUsers}
               accent="bg-emerald-100 text-emerald-600"
             />
-            <KpiCard
+            <AdminKpiCard
               icon={CalendarDays}
               label={autoT('ui_b6bf5f1a2033')}
               value={data.global.totalActivities}
               accent="bg-amber-100 text-amber-600"
             />
-            <KpiCard
+            <AdminKpiCard
               icon={FolderKanban}
               label={autoT('ui_3930f79f07e5')}
               value={data.global.totalProjects}
@@ -162,19 +136,19 @@ export default function SuperAdminAudit() {
           </div>
 
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4">
-            <KpiCard
+            <AdminKpiCard
               icon={LogIn}
               label={autoT('ui_86af4201fc3a')}
               value={data.global.loginsLast7Days}
               accent="bg-sky-100 text-sky-600"
             />
-            <KpiCard
+            <AdminKpiCard
               icon={UserCheck}
               label={autoT('ui_9be8d4388e20')}
               value={data.global.activeUsersLast30Days}
               accent="bg-teal-100 text-teal-600"
             />
-            <KpiCard
+            <AdminKpiCard
               icon={HardDrive}
               label={autoT('ui_5b8043b052a9')}
               value={formatBytes(totalStorage)}

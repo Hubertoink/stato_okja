@@ -144,22 +144,26 @@ export default function LegalAdministration() {
               </div>
             );
           })}
-          {files.terms ? (
-            <p className="system-data-banner system-data-banner-warning rounded-xl px-4 py-3 text-sm">
-              Durch den Import der Nutzungsbedingungen müssen bestehende Nutzer:innen der neuen
-              Version erneut zustimmen.
-            </p>
-          ) : null}
-          <button
-            type="button"
-            className="dashboard-accent-solid-button min-h-11 rounded-lg px-4 text-sm font-semibold disabled:cursor-not-allowed disabled:opacity-50"
-            disabled={!hasSelection || importMutation.isPending}
-            onClick={importFiles}
-          >
-            {importMutation.isPending
-              ? 'Texte werden importiert …'
-              : 'Ausgewählte Texte importieren'}
-          </button>
+          {hasSelection && (
+            <div className="space-y-3 pt-4">
+              {files.terms && (
+                <p className="system-data-banner system-data-banner-warning rounded-xl px-4 py-3 text-sm">
+                  Durch den Import der Nutzungsbedingungen müssen bestehende Nutzer:innen der neuen
+                  Version erneut zustimmen.
+                </p>
+              )}
+              <button
+                type="button"
+                className="dashboard-accent-solid-button min-h-11 rounded-lg px-4 text-sm font-semibold disabled:cursor-not-allowed disabled:opacity-50"
+                disabled={importMutation.isPending}
+                onClick={importFiles}
+              >
+                {importMutation.isPending
+                  ? 'Texte werden importiert …'
+                  : 'Ausgewählte Texte importieren'}
+              </button>
+            </div>
+          )}
         </div>
       </section>
     </div>

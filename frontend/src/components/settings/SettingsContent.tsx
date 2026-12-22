@@ -4,7 +4,6 @@ import MobileNavigationSettings from './MobileNavigationSettings';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import NavigationSettings from './NavigationSettings';
-import ViewDensitySettings from './ViewDensitySettings';
 import SettingsCategories from '@/pages/SettingsCategories';
 import SettingsTags from '@/pages/SettingsTags';
 import SettingsVisitorFeatures from '@/pages/SettingsVisitorFeatures';
@@ -33,7 +32,6 @@ export default function SettingsContent({ tab }: { tab: SettingsTab }) {
           <AppearanceSettings />
           <NavigationSettings />
           {user?.role !== 'superadmin' && <MobileNavigationSettings />}
-          <ViewDensitySettings />
         </div>
       );
     case 'categories':

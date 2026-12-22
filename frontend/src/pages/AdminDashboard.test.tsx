@@ -22,5 +22,6 @@ it('shows management counts, live status and only administration shortcuts', asy
   expect(screen.getAllByRole('link').map(link => link.getAttribute('href'))).toEqual([
     '/admin/users', '/admin/orgs', '/admin/legal', '/admin/audit', '/admin/system-data',
   ]);
+  expect(screen.queryByRole('button', { name: 'Aktualisieren' })).not.toBeInTheDocument();
   expect(get).toHaveBeenCalledTimes(3);
 });

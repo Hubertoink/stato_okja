@@ -91,8 +91,8 @@ const PAGE_GUIDES: Record<string, DemoMobilePageGuide> = {
   settings: {
     key: 'settings', title: 'Persönliche Einstellungen',
     scenario: 'Passe StatO an deine Arbeitsweise an.',
-    options: ['Zwischen oberer Navigation und Seitenleiste wählen', 'Die Ansichtsgröße einstellen', 'Profil, Sprache und Design anpassen'],
-    tryThis: 'Vergleiche die normale und die kompakte Ansicht.',
+    options: ['Zwischen oberer Navigation und Seitenleiste wählen', 'Farbige Symbole in der Seitenleiste ein- oder ausschalten', 'Profil, Sprache und Design anpassen'],
+    tryThis: 'Probiere die Seitenleiste und die obere Navigation aus.',
   },
   'master-data': {
     key: 'master-data', title: 'Stammdaten: Die gemeinsame Grundlage',

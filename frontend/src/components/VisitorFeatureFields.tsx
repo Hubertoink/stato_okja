@@ -1,5 +1,6 @@
 import { useId } from 'react';
-import { Info } from 'lucide-react';
+import { useTranslation } from 'react-i18next';
+import { ChartNoAxesColumn, Info } from 'lucide-react';
 import ActivityCohortCountField from './ActivityCohortCountField';
 import { Button, CloseButton } from './ui/Button';
 import { FieldError } from './ui/Field';
@@ -23,6 +24,7 @@ type Props = {
 };
 
 export function VisitorFeatureFields({ total, type, projectId, value, onChange, tapMode }: Props) {
+  const { t } = useTranslation('activities');
   const definitions = useVisitorFeatures();
   const entries = value || [];
   const visible = (definitions.data || []).filter(
@@ -46,17 +48,41 @@ export function VisitorFeatureFields({ total, type, projectId, value, onChange, 
       </FieldError>
     );
   if (!definitions.isSuccess || (!visible.length && !missing.length)) return null;
+  if (!onChange) {
+    return (
+      <section className="activity-detail-features" aria-label={t('detail.features')}>
+        <h2><ChartNoAxesColumn className="h-4 w-4" aria-hidden="true" />{t('detail.features')}</h2>
+        <dl>
+          {visible.map(feature => {
+            const entry = entries.find(item => item.featureId === feature.id);
+            if (!entry) return null;
+            const values = featureValues(feature, entry.counts, total);
+            return (
+              <div key={feature.id} className="activity-detail-feature">
+                <dt>{feature.name}{!feature.active && ' (' + t('detail.archived') + ')'}</dt>
+                {feature.kind === 'count' ? (
+                  <dd className="activity-detail-value">{values[0]}</dd>
+                ) : (
+                  <dd className="activity-detail-distribution">
+                    {featureLabels(feature).map((label, index) => (
+                      <span key={index}>
+                        {index === feature.options.length ? t('detail.unspecified') : label}
+                        <b className="activity-detail-value">{values[index]}</b>
+                      </span>
+                    ))}
+                  </dd>
+                )}
+              </div>
+            );
+          })}
+        </dl>
+        {missing.map(entry => <p key={entry.featureId}>{t('detail.missingFeature')}</p>)}
+      </section>
+    );
+  }
   const remove = (id: string) => entries.filter((item) => item.featureId !== id);
   return (
-    <section
-      aria-label="Besuchermerkmale"
-      className={
-        onChange
-          ? 'my-2 space-y-2 text-sm'
-          : 'my-3 space-y-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-1)] p-3 text-sm'
-      }
-    >
-      {!onChange && <h4 className="font-medium">Besuchermerkmale</h4>}
+    <section aria-label={t('detail.features')} className="my-2 space-y-2 text-sm">
       {visible.map((feature) => {
         const entry = entries.find((item) => item.featureId === feature.id);
         const matches =
@@ -71,12 +97,11 @@ export function VisitorFeatureFields({ total, type, projectId, value, onChange, 
             entry={entry}
             matches={matches}
             onChange={
-              onChange &&
-              ((counts) => {
+              (counts) => {
                 const next = remove(feature.id);
                 if (counts) next.push({ featureId: feature.id, counts });
                 onChange(next);
-              })
+              }
             }
           />
         );
@@ -84,11 +109,9 @@ export function VisitorFeatureFields({ total, type, projectId, value, onChange, 
       {missing.map((entry) => (
         <div key={entry.featureId} className="mt-2 text-sm">
           Merkmal nicht mehr verfügbar.
-          {onChange && (
-            <Button variant="ghost" onClick={() => onChange(remove(entry.featureId))}>
-              Zurücksetzen
-            </Button>
-          )}
+          <Button variant="ghost" onClick={() => onChange(remove(entry.featureId))}>
+            Zurücksetzen
+          </Button>
         </div>
       ))}
     </section>

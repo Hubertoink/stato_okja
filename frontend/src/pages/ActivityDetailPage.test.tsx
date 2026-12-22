@@ -7,11 +7,17 @@ import ActivityDetailPage from './ActivityDetailPage';
 vi.mock('@/components/AnnualTargetCards', () => ({ default: () => null }));
 
 const fixture = vi.hoisted(() => ({
-  activity: { id: 'a1', title: 'Sports Night', type: 'project_open', date: '2026-09-10', durationMinutes: 120, countMale: 7, countFemale: 10, countDiverse: 1, notes: 'Gut besucht', staff: [{ id: 's1', name: 'Mara Nguyen' }], projectId: 'p1', project: { title: 'Sportangebot', color: '#008877' }, categories: [{ id: 'c1', name: 'Sport' }], tags: [], executionStatus: 'completed' },
+  activity: { id: 'a1', title: 'Sports Night', type: 'project_open', date: '2026-09-10', durationMinutes: 120, visitorFeatures: [{ featureId: 'one', counts: [5] }], countMale: 7, countFemale: 10, countDiverse: 1, notes: 'Gut besucht', staff: [{ id: 's1', name: 'Mara Nguyen' }], projectId: 'p1', project: { title: 'Sportangebot', color: '#008877' }, categories: [{ id: 'c1', name: 'Sport' }], tags: [], executionStatus: 'completed' },
   logbook: true,
 }));
 vi.mock('@/lib/activities', () => ({ useActivity: () => ({ data: fixture.activity }) }));
-vi.mock('@/lib/useIsMobile', () => ({ useIsMobile: () => true }));
+vi.mock('@/lib/visitorFeatures', async original => ({
+  ...(await original<typeof import('@/lib/visitorFeatures')>()),
+  useVisitorFeatures: () => ({
+    isSuccess: true,
+    data: [{ id: 'one', name: 'Erstbesuche', active: true, kind: 'count', options: ['Anzahl'] }],
+  }),
+}));
 vi.mock('@/lib/organizationModules', () => ({ useOrganizationModules: () => ({ data: { logbook: fixture.logbook } }) }));
 vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => key }) }));
 vi.mock('@/components/ProtectedImage', () => ({ default: () => null }));
@@ -40,6 +46,17 @@ describe('mobile activity detail', () => {
     expect(screen.getByText('Gut besucht')).toBeInTheDocument();
     expect(screen.getAllByText('Sport')).toHaveLength(1);
   });
+  it('groups recorded characteristics with attendance and hides both for planned dates', () => {
+    const view = showDetail();
+    const participants = screen.getByRole('region', { name: 'detail.participants' });
+    expect(participants).toContainElement(screen.getByText('Erstbesuche'));
+    expect(participants).toContainElement(screen.getByText('5'));
+    view.unmount();
+    fixture.activity.executionStatus = 'planned';
+    showDetail();
+    expect(screen.queryByText('Erstbesuche')).not.toBeInTheDocument();
+    expect(screen.queryByRole('region', { name: 'detail.participants' })).not.toBeInTheDocument();
+  });
   it('passes the list history key and filters back to the overview', () => {
     showDetail();
     fireEvent.click(screen.getByRole('button', { name: 'common:actions.back' }));
@@ -64,6 +81,6 @@ describe('mobile activity detail', () => {
   it('respects disabled logbook access', () => {
     fixture.logbook = false;
     showDetail();
-    expect(screen.queryByRole('button', { name: 'Logbucheintrag' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'detail.logbook' })).not.toBeInTheDocument();
   });
 });

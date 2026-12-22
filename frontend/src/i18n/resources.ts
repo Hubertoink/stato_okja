@@ -20,7 +20,7 @@ export const resources = {
         system: 'Systemstatus', server: 'Server', online: 'Erreichbar', offline: 'Nicht erreichbar',
         version: 'Serverversion', database: 'Datenbank', twoFactor: 'Zwei-Faktor-Anmeldung',
         provisioning: 'Benutzer anlegen', local: 'Lokales Passwort', email: 'E-Mail-Einladung',
-        active: 'Aktiv', inactive: 'Inaktiv', refresh: 'Aktualisieren', failed: 'Einige Angaben konnten nicht geladen werden.',
+        active: 'Aktiv', inactive: 'Inaktiv', failed: 'Einige Angaben konnten nicht geladen werden.',
       },
       shell: { activeOrganization: 'Aktive Organisation', organizationContext: 'Organisationskontext', switchOrganization: 'Zu einer anderen Organisation wechseln', globalOrganization: 'Superadmin-Bereich', retryOrganizations: 'Organisationen erneut laden', navigation: 'Navigation', administration: 'Verwaltung', legal: 'Rechtstexte', expand: 'Seitenleiste ausklappen', collapse: 'Seitenleiste einklappen' },
       chartExport: {
@@ -602,6 +602,8 @@ export const resources = {
       },
       actions: {
         new: 'Aktivität dokumentieren',
+        info: 'Info',
+        menu: 'Aktionen für {{name}}',
         edit: 'Bearbeiten',
         open: 'Aktivität öffnen',
         retry: 'Erneut laden',
@@ -697,6 +699,14 @@ export const resources = {
       },
       detail: {
         documentInLogbook: 'Im Logbuch dokumentieren',
+        loadError: 'Aktivität konnte nicht geladen werden.',
+        features: 'Besuchermerkmale',
+        archived: 'archiviert',
+        unspecified: 'Keine Angabe',
+        missingFeature: 'Merkmal nicht mehr verfügbar.',
+        logbook: 'Logbucheintrag',
+        noStaff: 'Keine Mitarbeitenden zugeordnet.',
+        noNotes: 'Keine Notizen vorhanden.',
         clockSuffix: 'Uhr',
         minutes: '{{count}} Min.',
         participants: 'Teilnehmende',
@@ -1004,18 +1014,6 @@ export const resources = {
         saved: 'Dashboard-Anordnung gespeichert.', error: 'Die Anordnung konnte nicht gespeichert werden. Bitte erlaube lokalen Browserspeicher.',
         sections: { openingHours: 'Öffnungszeiten', quickActions: 'Schnellaktionen', surveys: 'Aktive Umfragen', logbook: 'Logbuch', dailyLog: 'Tageslog', trend: 'Verlauf und Kennzahlen', annualTargets: 'Jahresziele', customKpis: 'Eigene Kennzahlen', recentActions: 'Letzte Aktionen' },
       },
-      viewDensity: {
-        title: 'Ansichtsmodus',
-        description: 'Wähle, wie groß Schrift und Bedienelemente auf deinem Desktop dargestellt werden.',
-        normal: 'Normal',
-        normalDescription: 'Größere Schrift und großzügige Abstände für entspanntes Lesen.',
-        compact: 'Kompakt',
-        compactDescription: 'Kleinere Schrift und Abstände für mehr Inhalt auf einen Blick.',
-        deviceHint: 'Gilt für dein Benutzerkonto auf Desktop-Geräten mit Maus oder Trackpad. Touch-Ansichten und Ausdrucke bleiben unverändert.',
-        saving: 'Ansichtsmodus wird gespeichert…',
-        saved: 'Ansichtsmodus gespeichert.',
-        error: 'Der Ansichtsmodus konnte nicht gespeichert werden. Deine bisherige Auswahl bleibt erhalten. Bitte versuche es erneut.',
-      },
       areas: 'Einstellungsbereiche',
       areasDescription:
         'Die Einstellungsbereiche sind die gemeinsame Stammdatenbasis des Dokumentationstools. Hier werden Begriffe, Orte, Gruppen und Zeitregeln gepflegt, auf die Erfassung, Kalender und Auswertungen zurückgreifen.',
@@ -1036,7 +1034,7 @@ export const resources = {
         openingHours: 'Öffnungszeiten',
       },
       descriptions: {
-        appearance: 'Passe die Ansichtsgröße an deine Arbeitsweise an. Die Auswahl gilt für dein Benutzerkonto.',
+        appearance: 'Passe das Design und die Navigation an deine Arbeitsweise an.',
         categories:
           'Kategorien geben der Dokumentation eine feste fachliche Struktur. Sie machen sichtbar, welche Schwerpunkte eine Aktivität abdeckt, und halten Erfassung und Auswertung vergleichbar.',
         templates:
@@ -1343,7 +1341,7 @@ export const resources = {
         system: 'System status', server: 'Server', online: 'Reachable', offline: 'Unreachable',
         version: 'Server version', database: 'Database', twoFactor: 'Two-factor sign-in',
         provisioning: 'User setup', local: 'Local password', email: 'Email invitation',
-        active: 'Enabled', inactive: 'Disabled', refresh: 'Refresh', failed: 'Some information could not be loaded.',
+        active: 'Enabled', inactive: 'Disabled', failed: 'Some information could not be loaded.',
       },
       shell: { activeOrganization: 'Active organization', organizationContext: 'Organization context', switchOrganization: 'Switch to another organization', globalOrganization: 'Superadmin area', retryOrganizations: 'Reload organizations', navigation: 'Navigation', administration: 'Administration', legal: 'Legal texts', expand: 'Expand sidebar', collapse: 'Collapse sidebar' },
       chartExport: {
@@ -1902,7 +1900,7 @@ export const resources = {
         participants: 'Participants: {{value}}',
         duration: 'Duration: {{value}} min',
       },
-      actions: { new: 'New activity', edit: 'Edit', open: 'Open activity', retry: 'Try again' },
+      actions: { new: 'New activity', info: 'Info', menu: 'Actions for {{name}}', edit: 'Edit', open: 'Open activity', retry: 'Try again' },
       table: {
         sortDate: 'Sort by date',
         date: 'Date',
@@ -1994,6 +1992,14 @@ export const resources = {
       },
       detail: {
         documentInLogbook: 'Document in logbook',
+        loadError: 'Could not load activity.',
+        features: 'Visitor characteristics',
+        archived: 'archived',
+        unspecified: 'Unspecified',
+        missingFeature: 'Characteristic no longer available.',
+        logbook: 'Logbook entry',
+        noStaff: 'No staff assigned.',
+        noNotes: 'No notes available.',
         clockSuffix: '',
         minutes: '{{count}} min',
         participants: 'Participants',
@@ -2300,18 +2306,6 @@ export const resources = {
         saved: 'Dashboard layout saved.', error: 'Could not save the layout. Please enable local browser storage.',
         sections: { openingHours: 'Opening hours', quickActions: 'Quick actions', surveys: 'Active surveys', logbook: 'Logbook', dailyLog: 'Daily log', trend: 'Trends and metrics', annualTargets: 'Annual targets', customKpis: 'Custom metrics', recentActions: 'Recent actions' },
       },
-      viewDensity: {
-        title: 'View mode',
-        description: 'Choose the size of text and controls on your desktop.',
-        normal: 'Normal',
-        normalDescription: 'Larger text and generous spacing for comfortable reading.',
-        compact: 'Compact',
-        compactDescription: 'Smaller text and spacing to see more at a glance.',
-        deviceHint: 'Applies to your account on desktop devices with a mouse or trackpad. Touch layouts and printed pages stay unchanged.',
-        saving: 'Saving view mode…',
-        saved: 'View mode saved.',
-        error: 'Could not save your view mode. Your previous selection is unchanged. Please try again.',
-      },
       areas: 'Settings sections',
       areasDescription:
         'The settings sections contain the shared master data for the documentation system. Terms, locations, groups and time rules used by data entry, calendars and reports are maintained here.',
@@ -2332,7 +2326,7 @@ export const resources = {
         openingHours: 'Opening hours',
       },
       descriptions: {
-        appearance: 'Choose the view size that suits you. Your selection applies to your account.',
+        appearance: 'Customize the appearance and navigation to suit your workflow.',
         categories:
           'Categories give documentation a consistent professional structure. They show which topics an activity covers and keep data entry and reporting comparable.',
         templates:

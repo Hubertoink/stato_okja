@@ -4,7 +4,7 @@ import { useAuth, type AuthUser } from '@/lib/auth';
 import { api, getAuthSessionGeneration } from '@/lib/api';
 import { Input } from '@/components/ui/Field';
 type NavigationLayout = 'sidebar' | 'top';
-import './ViewDensitySettings.css';
+import './NavigationSettings.css';
 
 export default function NavigationSettings() {
   const { t } = useTranslation('settings');
@@ -45,11 +45,11 @@ export default function NavigationSettings() {
         <p id={`${id}-help`} className="mt-2 text-sm text-[var(--text-secondary)]">
           {t('navigationLayout.description')}
         </p>
-        <div className="view-density-options">
+        <div className="navigation-layout-options">
           {(['sidebar', 'top'] as const).map((option) => (
             <label
               key={option}
-              className={`view-density-option ${layout === option ? 'view-density-option-selected' : ''}`}
+              className={`navigation-layout-option ${layout === option ? 'navigation-layout-option-selected' : ''}`}
             >
               <div className="flex items-start gap-3">
                 <Input

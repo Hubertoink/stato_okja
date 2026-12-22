@@ -29,7 +29,6 @@ import './styles/theme-overrides.css';
 
 import { applyStoredBackground } from './lib/background';
 import { applyStoredThemePreference, applyTheme, listenForSystemThemeChanges } from './lib/theme';
-import { applyStoredViewDensity } from './lib/viewDensity';
 import { attachQueryClientMetrics } from './lib/devMetrics';
 import { demoModeEnabled, demoUser } from './demo/config';
 import { configureKeyboardViewport } from './lib/keyboardViewport';
@@ -61,7 +60,6 @@ if (demoModeEnabled) {
   applyStoredThemePreference();
 }
 listenForSystemThemeChanges();
-applyStoredViewDensity();
 
 if (demoModeEnabled) {
   document.title = 'Stato - Demo';

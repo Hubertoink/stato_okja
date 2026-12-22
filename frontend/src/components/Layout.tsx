@@ -395,7 +395,7 @@ export default function Layout() {
             ) : null}
             <div className="desktop-header-brand-copy hidden md:block leading-tight min-w-0">
               <div className="flex min-w-0 items-baseline gap-2">
-                <h1 className="text-xl md:text-2xl font-extrabold tracking-tight truncate">
+                <h1 className="font-extrabold tracking-tight truncate">
                   {autoT('ui_3abd120bdece')}
                 </h1>
                 {branding.orgName ? (

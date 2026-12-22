@@ -8,6 +8,14 @@
     transition: padding 180ms ease;
   }
 
+  .desktop-header-brand-copy {
+    font-size: medium;
+  }
+
+  .desktop-header-brand-copy h1 {
+    font-size: 1.5em;
+  }
+
   .mobile-header-brand > img {
     transition: width 180ms ease, height 180ms ease;
   }

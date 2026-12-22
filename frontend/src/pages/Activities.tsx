@@ -24,7 +24,6 @@ import ProjectPickerModal from './ProjectPickerModal';
 import ActivityQuickAdd from './CalendarQuickAddModal';
 import { useProjects, type Project } from '@/lib/projects';
 import {
-  Pencil,
   X,
   XCircle,
   Tag as TagIcon,
@@ -32,7 +31,7 @@ import {
   ArrowDownWideNarrow,
   ArrowUpNarrowWide,
 } from 'lucide-react';
-import { useActivity } from '@/lib/activities';
+import ActivityListDialog, { ActivityActions, ActivityRow, type ActivitySelection } from './ActivityListDialog';
 import ActivitiesFilterDrawer from '@/components/ActivitiesFilterDrawer';
 import ExportProgressModal from '@/components/ExportProgressModal';
 import { colorForActivityType } from '@/lib/colors';
@@ -137,7 +136,7 @@ export default function Activities() {
   const [order, setOrder] = useState<'asc' | 'desc'>(() => initialActivitiesFilters.order);
   const pageSize = 50;
   const [quickAdd, setQuickAdd] = useState<{ project: Project } | null>(null);
-  const editScrollYRef = useRef<{ y: number; element: HTMLElement | null } | null>(null);
+  const dialogScrollRef = useRef<{ y: number; element: HTMLElement | null } | null>(null);
   const { data: cohorts = [] } = useCohorts({ active: true });
   const { data: categories = [] } = useCategories({ active: true });
   const { data: tags = [] } = useTags({ active: true });
@@ -260,27 +259,23 @@ export default function Activities() {
   useEffect(() => {
     if (paged && !activitiesPending && page > pageCount) setPage(pageCount);
   }, [paged, activitiesPending, page, pageCount]);
-  const [editId, setEditId] = useState<string | null>(null);
-  const { data: editing } = useActivity(editId || undefined);
-  const openEditActivity = (activityId: string) => {
+  const [selection, setSelection] = useState<ActivitySelection | null>(null);
+  const openActivity = (target: ActivitySelection) => {
     const element = document.scrollingElement as HTMLElement | null;
-    editScrollYRef.current = {
+    dialogScrollRef.current = {
       y: Math.max(window.scrollY || window.pageYOffset || 0, element?.scrollTop || 0),
       element,
     };
-    setEditId(activityId);
-  };
-  const closeEditActivity = () => {
-    setEditId(null);
+    setSelection(target);
   };
 
-  // Restore after the editor has actually been removed from the tree. The
+  // Restore after the dialog has actually been removed from the tree. The
   // history-backed modal and the body-scroll lock both finish their cleanup
   // asynchronously, so restoring directly inside onClose can be overwritten.
   useLayoutEffect(() => {
-    if (editId !== null || !editScrollYRef.current) return;
-    const { y, element } = editScrollYRef.current;
-    editScrollYRef.current = null;
+    if (selection !== null || !dialogScrollRef.current) return;
+    const { y, element } = dialogScrollRef.current;
+    dialogScrollRef.current = null;
     const restore = () => {
       window.scrollTo({ top: y, left: 0, behavior: 'auto' });
       if (element) element.scrollTop = y;
@@ -292,7 +287,7 @@ export default function Activities() {
       window.setTimeout(restore, 80);
     });
     return () => window.cancelAnimationFrame(frame);
-  }, [editId]);
+  }, [selection]);
   const firstWords = (s?: string | null, n: number = 20) => {
     if (!s) return '';
     const words = s.trim().split(/\s+/).filter(Boolean);
@@ -1007,128 +1002,135 @@ export default function Activities() {
           </thead>
           <tbody className={`divide-y divide-gray-200 ${activitiesPending ? "pending-data-rows" : ""}`} aria-hidden={activitiesPending || undefined} aria-busy={activitiesPending}>
             {activitiesPending && activities.length === 0 && <LoadingTableRows />}
-            {activities.map((a) => (
-              <tr key={a.id} className="bg-white hover:bg-azure-web">
-                <td className="activities-col-date px-3 lg:px-6 py-4 text-sm whitespace-nowrap">
-                  {(() => {
-                    const isToday = (a.date || '').slice(0, 10) === todayIso;
-                    return (
-                      <span className={isToday ? "font-semibold text-viridian" : "text-gray-700"}>
-                        <span className="block text-xs font-medium text-gray-500">{formatActivityWeekday(a.date)}</span>
-                        <span className="block">{formatActivityDate(a.date)}</span>
-                      </span>
-                    );
-                  })()}
-                </td>
-                <td className="activities-col-type px-3 lg:px-6 py-4 text-sm">
-                  <ActivityTypeBadge type={a.type} label={activityTypeLabels[a.type] || a.type} />
-                </td>
-                <td className="activities-col-title px-3 lg:px-6 py-4 text-sm max-w-[150px] lg:max-w-[24vw]">
-                  <div className="font-medium text-gray-900 truncate">{a.title || '-'}</div>
-                  <div className="text-xs text-gray-600 truncate">{a.project?.title || '-'}</div>
-                </td>
-                <td className="activities-col-participants px-3 lg:px-6 py-4 text-sm whitespace-nowrap">
-                  {!isCompletedActivity(a.executionStatus) ? (
-                    <ActivityExecutionStatusBadge status={a.executionStatus} />
-                  ) : (
-                    <>
-                      <span className="font-medium">{a.countTotal ?? 0}</span>
-                      <span className="text-gray-500 text-xs ml-1 hidden lg:inline">{autoT('ui_c2a30a5a251c')}{a.countMale ?? 0}{autoT('ui_115f6e7d14bf')}{a.countFemale ?? 0}{autoT('ui_7578fb7a5a2f')}{a.countDiverse ?? 0})
-                      </span>
-                    </>
-                  )}
-                </td>
-                <td className="activities-col-duration px-3 lg:px-6 py-4 text-sm hidden lg:table-cell">
-                  {(() => {
-                    if (a.durationMinutes) return `${a.durationMinutes} min`;
-                    const parse = (t?: string | null) => {
-                      if (!t) return undefined;
-                      const [h, m] = t.split(':').map((v) => parseInt(v, 10));
-                      if (Number.isNaN(h) || Number.isNaN(m)) return undefined;
-                      return h * 60 + m;
-                    };
-                    const s = parse(a.startTime);
-                    const e = parse(a.endTime);
-                    if (s !== undefined && e !== undefined && e >= s) return `${e - s} min`;
-                    return '-';
-                  })()}
-                </td>
-                <td className="activities-col-meta [overflow-wrap:anywhere] px-3 lg:px-6 py-4 text-sm hidden xl:table-cell">
-                  <div className="flex flex-wrap gap-2 mb-2">
-                    {(a.categories || []).map((c) => (
-                      <span
-                        key={c.id}
-                        className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs text-white"
-                        style={{ backgroundColor: getBadgeBackgroundColor(c.color) }}
-                        title={c.name}
-                      >
-                        {c.name}
-                      </span>
-                    ))}
-                    {(a.tags || []).map((t) => (
-                      <span
-                        key={t.id}
-                        className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs text-white"
-                        style={{ backgroundColor: getBadgeBackgroundColor(t.color, '#64748b') }}
-                        title={t.name}
-                      >
-                        <TagIcon className="w-3 h-3" /> {t.name}
-                      </span>
-                    ))}
-                    {(a.tags || []).length === 0 && (a.categories || []).length === 0 && (
-                      <span className="text-xs text-gray-400">–</span>
-                    )}
-                  </div>
-                  <ActivityPeopleBadges activity={a} contributors={contributorById} />
-                  {a.notes && (
-                    <div
-                      className="mt-2 text-xs text-gray-600 flex items-start gap-1"
-                      title={a.notes || undefined}
+            {activities.map((a) => {
+              const name = a.title?.trim() || a.project?.title || activityTypeLabels[a.type] || a.type;
+              const label = name + ' · ' + formatActivityDate(a.date);
+              const openDetail = () => openActivity({ id: a.id, mode: 'info' });
+              return (
+                <ActivityRow key={a.id} onOpen={openDetail}>
+                  <td className="activities-col-date px-3 lg:px-6 py-4 text-sm whitespace-nowrap">
+                    {(() => {
+                      const isToday = (a.date || '').slice(0, 10) === todayIso;
+                      return (
+                        <span className={isToday ? "font-semibold text-viridian" : "text-gray-700"}>
+                          <span className="block text-xs font-medium text-gray-500">{formatActivityWeekday(a.date)}</span>
+                          <span className="block">{formatActivityDate(a.date)}</span>
+                        </span>
+                      );
+                    })()}
+                  </td>
+                  <td className="activities-col-type px-3 lg:px-6 py-4 text-sm">
+                    <ActivityTypeBadge type={a.type} label={activityTypeLabels[a.type] || a.type} />
+                  </td>
+                  <td className="activities-col-title px-3 lg:px-6 py-4 text-sm max-w-[150px] lg:max-w-[24vw]">
+                    <button
+                      type="button"
+                      className="block w-full text-left"
+                      aria-label={t('actions.open') + ' · ' + label}
+                      aria-haspopup="dialog"
+                      onClick={openDetail}
                     >
-                      <StickyNote className="w-3.5 h-3.5 mt-[2px] text-gray-500" />
-                      <span>{firstWords(a.notes, 20)}</span>
+                      <span className="block font-medium text-gray-900 truncate">{a.title || '-'}</span>
+                      <span className="block text-xs text-gray-600 truncate">{a.project?.title || '-'}</span>
+                    </button>
+                  </td>
+                  <td className="activities-col-participants px-3 lg:px-6 py-4 text-sm whitespace-nowrap">
+                    {!isCompletedActivity(a.executionStatus) ? (
+                      <ActivityExecutionStatusBadge status={a.executionStatus} />
+                    ) : (
+                      <>
+                        <span className="font-medium">{a.countTotal ?? 0}</span>
+                        <span className="text-gray-500 text-xs ml-1 hidden lg:inline">{autoT('ui_c2a30a5a251c')}{a.countMale ?? 0}{autoT('ui_115f6e7d14bf')}{a.countFemale ?? 0}{autoT('ui_7578fb7a5a2f')}{a.countDiverse ?? 0})
+                        </span>
+                      </>
+                    )}
+                  </td>
+                  <td className="activities-col-duration px-3 lg:px-6 py-4 text-sm hidden lg:table-cell">
+                    {(() => {
+                      if (a.durationMinutes) return `${a.durationMinutes} min`;
+                      const parse = (t?: string | null) => {
+                        if (!t) return undefined;
+                        const [h, m] = t.split(':').map((v) => parseInt(v, 10));
+                        if (Number.isNaN(h) || Number.isNaN(m)) return undefined;
+                        return h * 60 + m;
+                      };
+                      const s = parse(a.startTime);
+                      const e = parse(a.endTime);
+                      if (s !== undefined && e !== undefined && e >= s) return `${e - s} min`;
+                      return '-';
+                    })()}
+                  </td>
+                  <td className="activities-col-meta [overflow-wrap:anywhere] px-3 lg:px-6 py-4 text-sm hidden xl:table-cell">
+                    <div className="flex flex-wrap gap-2 mb-2">
+                      {(a.categories || []).map((c) => (
+                        <span
+                          key={c.id}
+                          className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs text-white"
+                          style={{ backgroundColor: getBadgeBackgroundColor(c.color) }}
+                          title={c.name}
+                        >
+                          {c.name}
+                        </span>
+                      ))}
+                      {(a.tags || []).map((t) => (
+                        <span
+                          key={t.id}
+                          className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs text-white"
+                          style={{ backgroundColor: getBadgeBackgroundColor(t.color, '#64748b') }}
+                          title={t.name}
+                        >
+                          <TagIcon className="w-3 h-3" /> {t.name}
+                        </span>
+                      ))}
+                      {(a.tags || []).length === 0 && (a.categories || []).length === 0 && (
+                        <span className="text-xs text-gray-400">–</span>
+                      )}
                     </div>
-                  )}
-                </td>
-                <td className="activities-col-action px-3 lg:px-6 py-4 text-sm relative overflow-hidden">
-                  {a.project?.imageUrl ? (
-                    <>
-                      <ProtectedImage
-                        src={a.project.imageUrl || undefined}
-                        alt=""
-                        aria-hidden
-                        className="absolute inset-0 w-full h-full object-cover object-right opacity-70"
-                      />
+                    <ActivityPeopleBadges activity={a} contributors={contributorById} />
+                    {a.notes && (
                       <div
-                        className="activity-image-fade absolute inset-0"
-                        aria-hidden
-                      />
-                    </>
-                  ) : a.project?.color ? (
-                    <>
-                      <div
-                        className="absolute inset-0 opacity-30"
-                        style={{ backgroundColor: a.project.color || undefined }}
-                        aria-hidden
-                      />
-                      <div
-                        className="activity-image-fade absolute inset-0"
-                        aria-hidden
-                      />
-                    </>
-                  ) : null}
-                  <button
-                    type="button"
-                    onClick={() => openEditActivity(a.id)}
-                    className="activity-edit-button relative z-10 p-2"
-                    title={t('actions.edit')}
-                    aria-label={t('actions.edit')}
-                  >
-                    <Pencil className="w-4 h-4" />
-                  </button>
-                </td>
-              </tr>
-            ))}
+                        className="mt-2 text-xs text-gray-600 flex items-start gap-1"
+                        title={a.notes || undefined}
+                      >
+                        <StickyNote className="w-3.5 h-3.5 mt-[2px] text-gray-500" />
+                        <span>{firstWords(a.notes, 20)}</span>
+                      </div>
+                    )}
+                  </td>
+                  <td className="activities-col-action px-3 lg:px-6 py-4 text-sm relative overflow-hidden">
+                    {a.project?.imageUrl ? (
+                      <>
+                        <ProtectedImage
+                          src={a.project.imageUrl || undefined}
+                          alt=""
+                          aria-hidden
+                          className="absolute inset-0 w-full h-full object-cover object-right opacity-70"
+                        />
+                        <div
+                          className="activity-image-fade absolute inset-0"
+                          aria-hidden
+                        />
+                      </>
+                    ) : a.project?.color ? (
+                      <>
+                        <div
+                          className="absolute inset-0 opacity-30"
+                          style={{ backgroundColor: a.project.color || undefined }}
+                          aria-hidden
+                        />
+                        <div
+                          className="activity-image-fade absolute inset-0"
+                          aria-hidden
+                        />
+                      </>
+                    ) : null}
+                    <div className="relative z-10 inline-flex">
+                      <ActivityActions id={a.id} label={label} onSelect={openActivity} />
+                    </div>
+                  </td>
+                </ActivityRow>
+              );
+            })}
             {activities.length === 0 && !activitiesPending && !activitiesIsError && (
               <tr>
                 <td colSpan={7} className="px-3 lg:px-6 py-6 text-center text-gray-500 text-sm">
@@ -1193,17 +1195,11 @@ export default function Activities() {
               role="button"
               tabIndex={0}
               aria-label={t('actions.open')}
-              onClick={() => {
-                if (isMobile)
-                  openMobileActivity(a.id);
-                else openEditActivity(a.id);
-              }}
+              onClick={() => openMobileActivity(a.id)}
               onKeyDown={(e) => {
                 if (e.key === 'Enter' || e.key === ' ') {
                   e.preventDefault();
-                  if (isMobile)
-                    openMobileActivity(a.id);
-                  else openEditActivity(a.id);
+                  openMobileActivity(a.id);
                 }
               }}
             >
@@ -1290,7 +1286,6 @@ export default function Activities() {
                   <span>{firstWords(a.notes, 20)}</span>
                 </div>
               )}
-              {/* Mobile actions intentionally hidden; tap card to edit */}
             </div>
           ))}
             </ActivityDayGroup>
@@ -1342,12 +1337,11 @@ export default function Activities() {
           project={quickAdd.project}
         />
       )}
-      {editId && editing && (
-        <ActivityQuickAdd
-          dateISO={editing.date}
-          onClose={closeEditActivity}
-          project={editing.project ?? undefined}
-          activity={editing}
+      {selection && (
+        <ActivityListDialog
+          selection={selection}
+          onEdit={() => setSelection({ id: selection.id, mode: 'edit' })}
+          onClose={() => setSelection(null)}
         />
       )}
       <ResponsiveFilterPanel

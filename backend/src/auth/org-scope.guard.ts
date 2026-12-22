@@ -1,15 +1,17 @@
-import { CanActivate, ExecutionContext, ForbiddenException, Injectable } from '@nestjs/common';
+import { CanActivate, ExecutionContext, ForbiddenException, Injectable, SetMetadata } from '@nestjs/common';
 import { OrgsService } from '../orgs/orgs.service';
+
+const ADMINISTRATION = Symbol('administration');
+
+/** Opt individual management endpoints into platform access. */
+export const Administration = () => SetMetadata(ADMINISTRATION, true);
 
 /**
  * OrgScopeGuard inspects the X-Org-Scope header and computes request.effectiveOrgId
  * which is then used by controllers/services to filter data.
  *
  * Semantics:
- * - Superadmin:
- *   - Header absent -> effectiveOrgId = null (no-org)  (global scope intentionally disabled)
- *   - Header 'null' or empty -> effectiveOrgId = null
- *   - Header '<uuid>' -> effectiveOrgId = that uuid (no subtree validation here)
+ * - Superadmins only access marked management endpoints, always without a tenant scope.
  * - Tenant users:
  *   - The selected organization must be an active membership of the user.
  *   - An absent scope header is rejected.
@@ -42,9 +44,10 @@ export class OrgScopeGuard implements CanActivate {
     const requested = parseHeader(value);
 
     if (user.role === 'superadmin') {
-      // Superadmin can scope arbitrarily; but global (undefined) is intentionally disabled.
-      // If no header is set, default to null (no-org) to avoid cross-tenant data aggregation.
-      request.effectiveOrgId = (typeof requested === 'undefined') ? null : requested;
+      if (!Reflect.getMetadata(ADMINISTRATION, context.getHandler())) {
+        throw new ForbiddenException('Dieser Bereich ist Organisationskonten vorbehalten.');
+      }
+      request.effectiveOrgId = null;
       return true;
     }
 

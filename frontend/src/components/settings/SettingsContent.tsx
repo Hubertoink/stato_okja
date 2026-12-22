@@ -1,3 +1,4 @@
+import { useAuth } from '@/lib/auth';
 import AppearanceSettings from './AppearanceSettings';
 import MobileNavigationSettings from './MobileNavigationSettings';
 import { Link } from 'react-router-dom';
@@ -17,6 +18,7 @@ import SettingsHolidays from '@/pages/SettingsHolidays';
 import type { SettingsTab } from './settingsSections';
 
 export default function SettingsContent({ tab }: { tab: SettingsTab }) {
+  const { user } = useAuth();
   const { t } = useTranslation('settings');
   switch (tab) {
     case 'appearance':
@@ -30,7 +32,7 @@ export default function SettingsContent({ tab }: { tab: SettingsTab }) {
           </Link>
           <AppearanceSettings />
           <NavigationSettings />
-          <MobileNavigationSettings />
+          {user?.role !== 'superadmin' && <MobileNavigationSettings />}
           <ViewDensitySettings />
         </div>
       );

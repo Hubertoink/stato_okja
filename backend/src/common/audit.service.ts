@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { IsNull, MoreThanOrEqual, Repository } from 'typeorm';
 import { join, basename } from 'path';
 import { statSync } from 'fs';
 import { AuditLog } from './entities/audit-log.entity';
@@ -97,6 +97,18 @@ export class AuditService {
       orgName: (rows.raw[idx] as { orgName?: string }).orgName || null,
       userName: e.userName || (rows.raw[idx] as { userNameJoin?: string | null }).userNameJoin || e.userName || null,
     }));
+  }
+
+  // The landing page only needs counts, without reading tenant records or scanning uploads.
+  async overview() {
+    const since = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000);
+    const [organizations, users, invited, logins] = await Promise.all([
+      this.orgs.count(),
+      this.users.count(),
+      this.users.countBy({ passwordHash: IsNull() }),
+      this.repo.countBy({ action: AuditAction.LOGIN, createdAt: MoreThanOrEqual(since) }),
+    ]);
+    return { organizations, users, invited, logins };
   }
 
   async metrics(params?: { orgLimit?: number }) {

@@ -21,13 +21,14 @@ export default function SidebarOrganization({
   const { user } = useAuth();
   const { scope, setScope, switching } = useOrgScope();
   const superadmin = user?.role === 'superadmin';
-  const organizations = useShellOrganizations(canSwitch);
+  const switchable = canSwitch && !superadmin;
+  const organizations = useShellOrganizations(switchable);
   const options = [...(organizations.data || [])].sort((a, b) => compareLocalized(a.name, b.name));
-  const currentName = activeOrgName || t('workflow.noOrganization');
-  const contextLabel = scope ? t('shell.activeOrganization') : t('shell.organizationContext');
+  const currentName = superadmin ? t('shell.globalOrganization') : activeOrgName || t('workflow.noOrganization');
+  const contextLabel = superadmin ? t('shell.administration') : scope ? t('shell.activeOrganization') : t('shell.organizationContext');
   return (
     <section className="sidebar-organization-section" aria-label={t('workflow.organization')}>
-      {canSwitch ? (
+      {switchable ? (
         <OrganizationDropdown
           label={t('workflow.chooseOrganization')}
           currentName={currentName}
@@ -37,7 +38,6 @@ export default function SidebarOrganization({
           disabled={switching || organizations.isPending || organizations.isError}
           onChange={(value) => setScope(value || null)}
           options={[
-            ...(superadmin ? [{ id: '', name: t('shell.globalOrganization') }] : []),
             ...(scope && !options.some((org) => org.id === scope)
               ? [{ id: scope, name: currentName }]
               : []),
@@ -52,11 +52,11 @@ export default function SidebarOrganization({
               <strong title={currentName}>{currentName}</strong>
               <small>{contextLabel}</small>
             </span>
-            {scope && <span className="sidebar-label sidebar-org-status" aria-hidden="true" />}
+            {!superadmin && scope && <span className="sidebar-label sidebar-org-status" aria-hidden="true" />}
           </div>
         </SidebarTooltip>
       )}
-      {organizations.isError && (
+      {switchable && organizations.isError && (
         <Button
           variant="ghost"
           className="sidebar-org-retry"

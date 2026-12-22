@@ -6,6 +6,7 @@ import {
   getOrgTaxonomySettings, listOrgs, listUsersByOrg, updateOrgDefaultLocale,
   updateOrgTaxonomySettings, type OrgTaxonomySettingsSnapshot as Snapshot,
 } from '@/lib/orgs';
+import { api } from '@/lib/api';
 import { resolved, sourceOf } from '@/lib/organizationRules';
 
 vi.mock('@/lib/auth', () => ({ useAuth: () => ({ user: { role: 'superadmin' } }) }));
@@ -64,6 +65,58 @@ beforeEach(() => {
 });
 
 describe('organisation directory', () => {
+  it('prefills the opened organisation and submits the chosen organisation and role', async () => {
+    const target = { id: 'c', name: 'West' };
+    vi.mocked(listOrgs).mockResolvedValue([...orgs, target]);
+    vi.mocked(listUsersByOrg).mockResolvedValue([]);
+    const email = 'alex@example.org';
+    const post = vi.spyOn(api, 'post').mockResolvedValueOnce({ data: {
+      invitationSent: true, emailQueued: true,
+      user: { id: 'new', name: 'alex', email, role: 'editor', orgId: target.id },
+    } });
+    render(<QueryClientProvider client={new QueryClient()}><AdminOrgSetup /></QueryClientProvider>);
+    fireEvent.click(await screen.findByRole('button', { name: 'Benutzer von Dudu' }));
+    expect(screen.queryByLabelText('E-Mail *')).not.toBeInTheDocument();
+    click('Neuen Benutzer einladen');
+    expect(screen.getAllByRole('dialog')).toHaveLength(1);
+    expect(screen.getByLabelText('Organisation *')).toHaveValue(child.id);
+    fireEvent.change(screen.getByLabelText('Organisation *'), { target: { value: target.id } });
+    click('Abbrechen');
+    click('Neuen Benutzer einladen');
+    expect(screen.getByLabelText('Organisation *')).toHaveValue(child.id);
+    fireEvent.change(screen.getByLabelText('Organisation *'), { target: { value: target.id } });
+    fireEvent.change(screen.getByLabelText('Rolle'), { target: { value: 'editor' } });
+    fireEvent.change(screen.getByLabelText('E-Mail *'), { target: { value: email } });
+    fireEvent.change(screen.getByLabelText(/Persönliche Nachricht/), { target: { value: 'Hallo!' } });
+    click('Einladung erstellen');
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    expect(post).toHaveBeenCalledWith('/auth/invite', {
+      email, name: 'alex', role: 'editor', orgId: target.id, message: 'Hallo!',
+    }, { headers: { 'X-Org-Scope': target.id } });
+    post.mockRestore();
+  });
+
+  it('keeps siblings visible when a branch closes and identifies parents in flat results', async () => {
+    vi.mocked(listOrgs).mockResolvedValue([
+      root, child, { id: 'c', name: 'West', parentId: 'b' },
+      { id: 'd', name: 'Nord', parentId: 'a' }, { id: 'e', name: 'Treff', parentId: 'c' },
+    ]);
+    vi.mocked(listUsersByOrg).mockResolvedValue([]);
+    render(<QueryClientProvider client={new QueryClient()}><AdminOrgSetup /></QueryClientProvider>);
+    const branch = (await screen.findByText('Dudu')).closest('li')!;
+    expect(within(branch).getByText('Gehört zu West')).toBeInTheDocument();
+    const toggle = within(branch).getAllByRole('button', { name: '1 Unterorganisation' })[0];
+    fireEvent.click(toggle);
+    expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    expect(screen.queryByText('West')).not.toBeInTheDocument();
+    expect(screen.getByText('Nord')).toBeVisible();
+    fireEvent.click(toggle);
+    expect(screen.getByText('Treff')).toBeVisible();
+    click('Unterorganisationen (4)');
+    expect(screen.getByText('Gehört zu Dudu')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: '1 Unterorganisation' })).not.toBeInTheDocument();
+  });
+
   it('shows the hierarchy pills above the directory and selects one level at a time', async () => {
     vi.mocked(listOrgs).mockResolvedValue(orgs);
     vi.mocked(listUsersByOrg).mockResolvedValue([]);

@@ -6,12 +6,12 @@ import type { OrgDto } from './orgs';
 export type OrganizationModule = 'processes' | 'logbook' | 'surveys';
 export type OrganizationModuleAccess = Record<OrganizationModule, boolean> & { orgId: string | null };
 
-export function useOrganizationModules() {
+export function useOrganizationModules(enabled = true) {
   const { scopeKey, ready } = useOrgScopedQueryState();
   return useQuery({
     queryKey: ['organization-modules', scopeKey],
     queryFn: async () => (await api.get<OrganizationModuleAccess>('/orgs/modules/access')).data,
-    enabled: ready,
+    enabled: ready && enabled,
     staleTime: 0,
     refetchInterval: 30_000,
     retry: false,

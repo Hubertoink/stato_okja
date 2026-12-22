@@ -15,7 +15,6 @@ import Login from './pages/Login';
 import { AuthProvider, useAuth } from './lib/auth';
 import { OrgScopeProvider } from './lib/orgScope';
 import PostLoginPrefetch from '@/components/PostLoginPrefetch';
-import { canAccessDevTools } from './lib/devToolsConfig';
 import TermsAcceptanceGate from '@/components/TermsAcceptanceGate';
 import { useTranslation } from 'react-i18next';
 import { autoT } from '@/i18n/auto';
@@ -55,6 +54,7 @@ function lazyWithReload<T extends React.ComponentType<unknown>>(
   );
 }
 
+const AdminDashboard = lazyWithReload(() => import('./pages/AdminDashboard'));
 const Dashboard = lazyWithReload(() => import('./pages/Dashboard'));
 const Activities = lazyWithReload(() => import('./pages/Activities'));
 const ActivityDetailPage = lazyWithReload(() => import('@/pages/ActivityDetailPage'));
@@ -71,7 +71,6 @@ const OrgUserManagement = lazyWithReload(() => import('./pages/OrgUserManagement
 const SuperAdminAudit = lazyWithReload(() => import('./pages/SuperAdminAudit'));
 const SuperAdminSystemData = lazyWithReload(() => import('./pages/SuperAdminSystemData'));
 const LegalAdministration = lazyWithReload(() => import('./pages/LegalAdministration'));
-const SettingsTestData = lazyWithReload(() => import('./pages/SettingsTestData'));
 const AcceptInvite = lazyWithReload(() => import('./pages/AcceptInvite'));
 const ResetRequest = lazyWithReload(() => import('./pages/ResetRequest'));
 const EmailChangeConfirmation = lazyWithReload(() => import('./pages/EmailChangeConfirmation'));
@@ -258,135 +257,141 @@ function AuthedRoutes() {
             path="dashboard"
             element={
               <RouteBoundary label={t('navigation.dashboard')}>
-                <Dashboard />
+                {user.role === 'superadmin' ? <AdminDashboard /> : <Dashboard />}
               </RouteBoundary>
             }
           />
-          <Route
-            path="activities"
-            element={
-              <RouteBoundary label={t('navigation.activities')}>
-                <Activities />
-              </RouteBoundary>
-            }
-          />
-          {/* Mobile-first flow: select project then create */}
-          <Route
-            path="activities/new/select-project"
-            element={
-              <RouteBoundary label={t('routes.projectSelection')}>
-                <ProjectPickerPage />
-              </RouteBoundary>
-            }
-          />
-          <Route
-            path="activities/new"
-            element={
-              <RouteBoundary label={t('routes.newActivity')}>
-                <ActivityCreatePage />
-              </RouteBoundary>
-            }
-          />
-          <Route
-            path="activities/:id"
-            element={
-              <RouteBoundary label={t('routes.activity')}>
-                <ActivityDetailPage />
-              </RouteBoundary>
-            }
-          />
-          <Route
-            path="activities/:id/edit"
-            element={
-              <RouteBoundary label={t('routes.editActivity')}>
-                <ActivityEditPage />
-              </RouteBoundary>
-            }
-          />
-          <Route
-            path="logbook"
-            element={
-              <RouteBoundary label={t('navigation.logbook')}>
-                <OrganizationModuleRoute module="logbook"><Logbook /></OrganizationModuleRoute>
-              </RouteBoundary>
-            }
-          />
-          <Route
-            path="logbook/new"
-            element={
-              <RouteBoundary label={t('routes.newLogbookEntry')}>
-                <OrganizationModuleRoute module="logbook"><LogbookEditorRoute /></OrganizationModuleRoute>
-              </RouteBoundary>
-            }
-          />
-          <Route
-            path="logbook/:id"
-            element={
-              <RouteBoundary label={t('routes.logbookEntry')}>
-                <OrganizationModuleRoute module="logbook"><LogbookEntryPage /></OrganizationModuleRoute>
-              </RouteBoundary>
-            }
-          />
-          <Route
-            path="logbook/:id/edit"
-            element={
-              <RouteBoundary label={t('routes.editLogbookEntry')}>
-                <OrganizationModuleRoute module="logbook"><LogbookEditorRoute /></OrganizationModuleRoute>
-              </RouteBoundary>
-            }
-          />
-          <Route
-            path="projects"
-            element={
-              <RouteBoundary label={t('navigation.projects')}>
-                <Projects />
-              </RouteBoundary>
-            }
-          />
-          <Route
-            path="processes"
-            element={
-              <RouteBoundary label={t('navigation.processes')}>
-                <Processes />
-              </RouteBoundary>
-            }
-          />
-          <Route
-            path="calendar"
-            element={
-              <RouteBoundary label={t('navigation.calendar')}>
-                <Calendar />
-              </RouteBoundary>
-            }
-          />
-          <Route
-            path="statistics/targets"
-            element={<RouteBoundary label="Jahresziele"><AnnualTargets /></RouteBoundary>}
-          />
-          <Route
-            path="statistics"
-            element={
-              <RouteBoundary label={t('navigation.statistics')}>
-                <Statistics />
-              </RouteBoundary>
-            }
-          />
-          <Route
-            path="surveys"
-            element={
-              <RouteBoundary label={t('navigation.surveys')}>
-                <OrganizationModuleRoute module="surveys"><Surveys /></OrganizationModuleRoute>
-              </RouteBoundary>
-            }
-          />
-          <Route
-            path="surveys/:id"
-            element={
-              <RouteBoundary label={t('routes.survey')}>
-                <OrganizationModuleRoute module="surveys"><SurveyDetail /></OrganizationModuleRoute>
-              </RouteBoundary>
-            }
-          />
+          {user.role !== 'superadmin' && (
+            <>
+              <Route
+                path="activities"
+                element={
+                  <RouteBoundary label={t('navigation.activities')}>
+                    <Activities />
+                  </RouteBoundary>
+                }
+              />
+              {/* Mobile-first flow: select project then create */}
+              <Route
+                path="activities/new/select-project"
+                element={
+                  <RouteBoundary label={t('routes.projectSelection')}>
+                    <ProjectPickerPage />
+                  </RouteBoundary>
+                }
+              />
+              <Route
+                path="activities/new"
+                element={
+                  <RouteBoundary label={t('routes.newActivity')}>
+                    <ActivityCreatePage />
+                  </RouteBoundary>
+                }
+              />
+              <Route
+                path="activities/:id"
+                element={
+                  <RouteBoundary label={t('routes.activity')}>
+                    <ActivityDetailPage />
+                  </RouteBoundary>
+                }
+              />
+              <Route
+                path="activities/:id/edit"
+                element={
+                  <RouteBoundary label={t('routes.editActivity')}>
+                    <ActivityEditPage />
+                  </RouteBoundary>
+                }
+              />
+              <Route
+                path="logbook"
+                element={
+                  <RouteBoundary label={t('navigation.logbook')}>
+                    <OrganizationModuleRoute module="logbook"><Logbook /></OrganizationModuleRoute>
+                  </RouteBoundary>
+                }
+              />
+              <Route
+                path="logbook/new"
+                element={
+                  <RouteBoundary label={t('routes.newLogbookEntry')}>
+                    <OrganizationModuleRoute module="logbook"><LogbookEditorRoute /></OrganizationModuleRoute>
+                  </RouteBoundary>
+                }
+              />
+              <Route
+                path="logbook/:id"
+                element={
+                  <RouteBoundary label={t('routes.logbookEntry')}>
+                    <OrganizationModuleRoute module="logbook"><LogbookEntryPage /></OrganizationModuleRoute>
+                  </RouteBoundary>
+                }
+              />
+              <Route
+                path="logbook/:id/edit"
+                element={
+                  <RouteBoundary label={t('routes.editLogbookEntry')}>
+                    <OrganizationModuleRoute module="logbook"><LogbookEditorRoute /></OrganizationModuleRoute>
+                  </RouteBoundary>
+                }
+              />
+              <Route
+                path="projects"
+                element={
+                  <RouteBoundary label={t('navigation.projects')}>
+                    <Projects />
+                  </RouteBoundary>
+                }
+              />
+              <Route
+                path="processes"
+                element={
+                  <RouteBoundary label={t('navigation.processes')}>
+                    <Processes />
+                  </RouteBoundary>
+                }
+              />
+              <Route
+                path="calendar"
+                element={
+                  <RouteBoundary label={t('navigation.calendar')}>
+                    <Calendar />
+                  </RouteBoundary>
+                }
+              />
+              <Route
+                path="statistics/targets"
+                element={<RouteBoundary label="Jahresziele"><AnnualTargets /></RouteBoundary>}
+              />
+              <Route
+                path="statistics"
+                element={
+                  <RouteBoundary label={t('navigation.statistics')}>
+                    <Statistics />
+                  </RouteBoundary>
+                }
+              />
+              <Route
+                path="surveys"
+                element={
+                  <RouteBoundary label={t('navigation.surveys')}>
+                    <OrganizationModuleRoute module="surveys"><Surveys /></OrganizationModuleRoute>
+                  </RouteBoundary>
+                }
+              />
+              <Route
+                path="surveys/:id"
+                element={
+                  <RouteBoundary label={t('routes.survey')}>
+                    <OrganizationModuleRoute module="surveys"><SurveyDetail /></OrganizationModuleRoute>
+                  </RouteBoundary>
+                }
+              />
+              <Route path="master-data" element={<RouteBoundary label={t('navigation.masterData')}><Settings /></RouteBoundary>} />
+              <Route path="operations" element={<RouteBoundary label={t('navigation.operations')}><Settings /></RouteBoundary>} />
+            </>
+          )}
           <Route
             path="me"
             element={
@@ -403,8 +408,6 @@ function AuthedRoutes() {
               </RouteBoundary>
             }
           />
-          <Route path="master-data" element={<RouteBoundary label={t('navigation.masterData')}><Settings /></RouteBoundary>} />
-          <Route path="operations" element={<RouteBoundary label={t('navigation.operations')}><Settings /></RouteBoundary>} />
           {/* Admin routes */}
           {(user.role === 'org_admin' || user.role === 'superadmin') && (
             <Route
@@ -412,16 +415,6 @@ function AuthedRoutes() {
               element={
                 <RouteBoundary label={t('userMenu.organizations')}>
                   <AdminOrgSetup />
-                </RouteBoundary>
-              }
-            />
-          )}
-          {canAccessDevTools(user.role) && (
-            <Route
-              path="admin/dev-tools"
-              element={
-                <RouteBoundary label={t('routes.devTools')}>
-                  <SettingsTestData />
                 </RouteBoundary>
               }
             />

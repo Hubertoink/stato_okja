@@ -98,13 +98,13 @@ export default function Sidebar({
               onNavigate={() => setExpanded(false)}
             />
           </nav>
-          <nav className="sidebar-admin" data-sidebar-section="operations" aria-label={t('navigation.masterData')}>
+          {user?.role !== 'superadmin' && <nav className="sidebar-admin" data-sidebar-section="operations" aria-label={t('navigation.masterData')}>
             <NavigationLinks
               sidebar
               items={items.filter((item) => ['/master-data', '/operations'].includes(item.to))}
               onNavigate={() => setExpanded(false)}
             />
-          </nav>
+          </nav>}
           {admins.length > 0 && (
             <nav className="sidebar-admin" data-sidebar-section="administration" aria-label={t('shell.administration')}>
               <p className="sidebar-label">{t('shell.administration')}</p>

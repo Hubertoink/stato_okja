@@ -40,6 +40,19 @@ describe('tenant scope at session bootstrap', () => {
     delete api.defaults.headers.common['X-Org-Scope'];
   });
 
+  it('discards stored tenant scope and refuses switches for a superadmin', async () => {
+    const record = vi.fn();
+    storeAuthToken('example-session');
+    localStorage.setItem('x_org_scope:account', 'second');
+    vi.spyOn(api, 'get').mockResolvedValue({ data: { ...account, role: 'superadmin' } });
+    render(<QueryClientProvider client={new QueryClient()}><AuthProvider><OrgScopeProvider>
+      <ScopedChild record={record} />
+    </OrgScopeProvider></AuthProvider></QueryClientProvider>);
+    fireEvent.click(await screen.findByRole('button'));
+    expect(record).toHaveBeenLastCalledWith('null', 'superadmin');
+    expect(localStorage.getItem('x_org_scope:account')).toBe('null');
+  });
+
   it.each([
     [null, 'home', 'user'],
     ['revoked', 'home', 'user'],

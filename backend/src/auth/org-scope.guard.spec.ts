@@ -1,5 +1,7 @@
 import { ForbiddenException, type ExecutionContext } from '@nestjs/common';
 import { OrgScopeGuard } from './org-scope.guard';
+import { ActivitiesController } from '../activities/activities.controller';
+import { OrgsController } from '../orgs/orgs.controller';
 import { OrgsService } from '../orgs/orgs.service';
 
 function createExecutionContext(request: Record<string, unknown>): ExecutionContext {
@@ -13,6 +15,27 @@ function createExecutionContext(request: Record<string, unknown>): ExecutionCont
 }
 
 describe('OrgScopeGuard', () => {
+  it.each([undefined, 'null', 'house-a'])('limits platform users to administrative handlers (%s)', async header => {
+    const guard = new OrgScopeGuard({} as OrgsService);
+    const request = {
+      headers: { 'x-org-scope': header },
+      user: { id: 'admin', role: 'superadmin' },
+      effectiveOrgId: 'stale',
+    };
+    const ctx = createExecutionContext(request);
+    for (const handler of [
+      ActivitiesController.prototype.findAll, ActivitiesController.prototype.create,
+      OrgsController.prototype.exportMasterData, OrgsController.prototype.updateOpeningHours,
+      OrgsController.prototype.taxonomySettings,
+    ]) {
+      ctx.getHandler = () => handler;
+      await expect(guard.canActivate(ctx)).rejects.toBeInstanceOf(ForbiddenException);
+    }
+    ctx.getHandler = () => OrgsController.prototype.create;
+    await expect(guard.canActivate(ctx)).resolves.toBe(true);
+    expect(request.effectiveOrgId).toBeNull();
+  });
+
   it('rejects a stored scope that is not an active membership', async () => {
     const orgs = {
       listActiveMemberships: jest.fn().mockResolvedValue([

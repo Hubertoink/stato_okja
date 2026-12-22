@@ -60,11 +60,12 @@ export async function getProcessAccess(): Promise<ProcessAccess> {
   return res.data;
 }
 
-export function useProcessOAccess() {
+export function useProcessOAccess(enabled = true) {
   const scopeKey = useOrgScopeKey();
   return useQuery({
     queryKey: ['processes', 'access', scopeKey],
     queryFn: getProcessAccess,
+    enabled,
     staleTime: 30_000,
     refetchInterval: 30_000,
     retry: false,

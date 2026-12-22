@@ -87,6 +87,8 @@
     z-index: 45;
   }
   .sidebar-brand {
+    /* Keep the wordmark at the browser's default scale on compact desktops. */
+    font-size: medium;
     display: flex;
     align-items: center;
     gap: 10px;
@@ -103,7 +105,7 @@
     flex-shrink: 0;
   }
   .sidebar-brand strong {
-    font-size: 1.3rem;
+    font-size: 1.3em;
   }
   .sidebar-toggle-row {
     display: flex;

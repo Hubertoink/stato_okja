@@ -1,0 +1,41 @@
+.user-actions-anchor button[aria-expanded=true] {
+  color: var(--viridian);
+  background: var(--interactive-soft);
+}
+
+.user-actions-anchor { display: flex; justify-content: flex-end; }
+.user-actions-popover {
+  /* Keep autofocus from scrolling the page before the anchor is measured. */
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 80;
+  width: 17.5rem;
+  padding: .375rem;
+  background: var(--surface-elevated);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-surface);
+  box-shadow: 0 14px 45px #18264a24, 0 2px 6px #1b284a12;
+}
+
+.user-actions-popover p {
+  padding: .5rem .75rem;
+  font-size: .75rem;
+  font-weight: 600;
+  color: var(--text-muted);
+  overflow-wrap: anywhere;
+}
+
+.user-actions button { min-height: 2.5rem; }
+.user-actions button:is(:hover, :focus-visible) { background: var(--interactive-soft); color: var(--viridian); }
+.user-actions svg { width: 1.0625rem; height: 1.0625rem; flex: none; }
+.user-actions .user-remove { color: var(--status-danger-text); }
+.user-actions .user-remove:not(:first-child) {
+  border-top: 1px solid var(--border-subtle);
+  margin-top: .3rem;
+}
+.user-actions .user-remove:is(:hover, :focus-visible) {
+  color: var(--status-danger-text);
+  background: var(--status-danger-bg);
+}
+.modal-panel-roomy .user-actions button { min-height: 3rem; }

@@ -164,33 +164,45 @@ html[data-keyboard-open='true'] .settings-modal-actions {
   border: 1px solid var(--border-subtle);
 }
 
-.activity-edit-button {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  border-radius: 9999px;
-  background: rgba(255, 255, 255, 0.96);
-  color: var(--viridian);
-  border: 1px solid var(--border-subtle);
-  transition:
-    background-color 150ms ease,
-    border-color 150ms ease,
-    color 150ms ease,
-    box-shadow 150ms ease,
-    transform 150ms ease;
-  box-shadow: 0 8px 18px rgba(15, 23, 42, 0.12);
+.activities-col-action .user-actions-anchor button:not(:hover, [aria-expanded=true]) {
+  background: var(--surface-1);
+  color: var(--text-secondary);
 }
 
-.activity-edit-button:hover {
+.calendar-entry-actions {
+  position: absolute;
+  z-index: 2;
+  left: 3px;
+  top: 4px;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 120ms ease;
+}
+
+.calendar-entry--month .calendar-entry-actions {
+  left: 1px;
+  top: 50%;
+  transform: translateY(-50%);
+}
+
+.calendar-entry:is(:hover, :focus-within) .calendar-entry-actions,
+.calendar-entry-actions:has([aria-expanded=true]) {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.calendar-entry-actions .user-actions-anchor button {
+  width: 22px;
+  height: 22px;
+  border-radius: 4px;
+  color: var(--viridian);
+  background: var(--surface-elevated);
+  box-shadow: var(--card-shadow);
+}
+
+.calendar-entry--month .user-actions-anchor button { width: 19px; height: 16px; }
+.calendar-entry-actions .user-actions-anchor button:is(:hover, [aria-expanded=true]) {
   background: var(--interactive-soft-strong);
-  border-color: var(--interactive-soft-border);
-  color: var(--viridian);
-  transform: translateY(-1px);
-}
-
-.activity-edit-button:focus-visible {
-  outline: none;
-  box-shadow: 0 0 0 4px var(--focus-ring);
 }
 
 .segmented-control {
@@ -352,19 +364,6 @@ html[data-keyboard-open='true'] .settings-modal-actions {
   background: rgba(255, 241, 242, 0.94);
   border-color: rgba(248, 113, 113, 0.32);
   color: #be123c;
-}
-
-:root[data-color-mode='dark'] .activity-edit-button {
-  background: var(--surface-elevated);
-  color: var(--viridian);
-  border-color: var(--interactive-soft-border);
-  box-shadow: 0 8px 18px rgba(0, 0, 0, 0.24);
-}
-
-:root[data-color-mode='dark'] .activity-edit-button:hover {
-  background: var(--interactive-soft-strong);
-  border-color: var(--interactive-soft-border);
-  color: var(--text-primary);
 }
 
 :root:is([data-theme='Midnight'], [data-theme='Coastal Vibes']) .calendar-closure-button {
@@ -724,9 +723,7 @@ html[data-keyboard-open='true'] .settings-modal-actions {
   text-align: center;
 }
 
-.calendar-day-list-table .activity-edit-button {
-  margin-inline: auto;
-}
+.calendar-day-list-table td.activities-col-action { padding-inline: 0; }
 
 @media (max-width: 1199px) {
   .calendar-day-list-table .activities-col-date {
@@ -989,6 +986,7 @@ html[data-keyboard-open='true'] .settings-modal-actions {
 
 .calendar-analysis-event {
   position: absolute;
+  cursor: pointer;
   z-index: 1;
   overflow: hidden;
   border: 1px solid rgba(15, 23, 42, 0.14);
@@ -1381,12 +1379,47 @@ html[data-keyboard-open='true'] .settings-modal-actions {
 .activity-detail-participants { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr); align-items: center; gap: 12px; text-align: center; }
 .activity-detail-participants .activity-mobile-genders { margin: 0; padding-left: 12px; border-left: 1px solid var(--border-subtle); }
 .activity-detail-participants .activity-mobile-genders b { font-size: 18px; }
+.activity-detail-participants > [role="alert"] { grid-column: 1 / -1; }
+.activity-detail-features {
+  grid-column: 1 / -1;
+  min-width: 0;
+  border-top: 1px solid var(--border-subtle);
+  padding-top: 12px;
+  font-size: 13px;
+  text-align: left;
+  overflow-wrap: anywhere;
+  color: var(--text-secondary);
+}
+.activity-detail-features h2 { color: var(--text-primary); }
+.activity-detail-feature { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 8px; }
+.activity-detail-feature + .activity-detail-feature { margin-top: 12px; }
+.activity-detail-value { font-size: 18px; font-weight: 600; color: var(--text-primary); font-variant-numeric: tabular-nums; }
+.activity-detail-distribution { grid-column: 1 / -1; display: grid; gap: 8px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 74px), 1fr)); }
+@media (max-width: 377px) {
+  .activity-detail-distribution:has(> :nth-child(4):last-child) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+.activity-detail-distribution span { display: flex; flex-direction: column; justify-content: space-between; text-align: center; font-size: 12px; }
 .activity-detail-staff { display: flex; flex-wrap: wrap; gap: 8px; }
 .activity-detail-staff-chip { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px 3px 3px; border-radius: 999px; background: var(--interactive-soft); font-size: 12px; max-width: 100%; overflow-wrap: anywhere; }
 .activity-detail-avatar { display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; flex-shrink: 0; border-radius: 50%; background: var(--surface-3); font-size: 10px; font-weight: 600; }
 .activity-detail-notes { white-space: pre-wrap; overflow-wrap: anywhere; color: var(--text-secondary); font-size: 13px; line-height: 1.5; }
 .activity-detail-actions { display: flex; flex-wrap: wrap; gap: 10px; }
 .activity-detail-actions > button { flex: 1 1 140px; min-width: 0; }
+
+/* Keep the standalone mobile detail page roomy and the desktop dialog compact. */
+.activity-info-content { padding-bottom: 12px; }
+.activity-info-content .activity-detail-mobile { gap: 8px; padding: 10px 0 0; }
+.activity-info-content .activity-detail-mobile > section { margin-bottom: 0; padding: 10px 14px; }
+.activity-info-content .activity-detail-hero { min-height: 0; }
+.activity-info-content .activity-mobile-header { padding-bottom: 10px; }
+.activity-info-content .activity-detail-hero h1 { font-size: 22px; margin-bottom: 2px; }
+.activity-info-content .activity-mobile-project { margin-bottom: 0; }
+.activity-info-content .activity-mobile-taxonomy:empty { display: none; }
+.activity-info-content .activity-detail-description { margin-top: 8px; }
+.activity-info-content .activity-detail-participants { gap: 8px; }
+.activity-info-content .activity-mobile-total strong { font-size: 26px; }
+.activity-info-content .activity-detail-features { padding-top: 8px; }
+.activity-info-content .activity-detail-mobile h2 { margin-bottom: 6px; }
 
 /* Mobile timeline with native sticky day headings. */
 @media (max-width: 767px) {

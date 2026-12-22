@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import { Ellipsis } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import Modal from './Modal';
+import './UserActions.css';
 import { IconButton } from './ui/Button';
 import { useAnchoredPopoverPosition } from './ui/useAnchoredPopoverPosition';
 

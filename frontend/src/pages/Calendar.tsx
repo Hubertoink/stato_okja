@@ -5,6 +5,8 @@ import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tansta
 import { useIsMobile } from '@/lib/useIsMobile';
 import type { Project } from '@/lib/projects';
 import ActivityQuickAdd from './CalendarQuickAddModal.tsx';
+import ActivityListDialog, { ActivityActions, ActivityRow, type ActivitySelection } from './ActivityListDialog';
+import { formatDate } from '@/i18n/formatters';
 import ProjectPickerModal from './ProjectPickerModal';
 import { useActivities, Activity } from '@/lib/activities';
 import { useContributors } from '@/lib/contributors';
@@ -26,7 +28,7 @@ import { useOrgScope, useOrgScopeKey } from '@/lib/orgScope';
 import { addDevMetricEvent, finishDevFlow, markDevFlow, startDevFlow } from '@/lib/devMetrics';
 import type React from 'react';
 import { createPortal } from 'react-dom';
-import { ArrowRight, Building2, CalendarDays, ChevronLeft, ChevronRight, Clock3, Pencil, Plus, Tag, UsersRound } from 'lucide-react';
+import { ArrowRight, Building2, CalendarDays, ChevronLeft, ChevronRight, Clock3, Plus, Tag, UsersRound } from 'lucide-react';
 import ProtectedImage from '@/components/ProtectedImage';
 import CalendarClosureModal from '@/components/CalendarClosureModal';
 import ActivityExecutionStatusBadge from '@/components/ActivityExecutionStatusBadge';
@@ -483,7 +485,7 @@ export default function Calendar() {
   const [cursor, setCursor] = useState<Date>(() => cursorFromSearch(location.search) ?? loadCalendarCursor());
   const [modal, setModal] = useState<{ date: string; project?: Project } | null>(null);
   const [picker, setPicker] = useState<{ date: string } | null>(null);
-  const [edit, setEdit] = useState<Activity | null>(null);
+  const [selection, setSelection] = useState<ActivitySelection | null>(null);
   const [selectedDateISO, setSelectedDateISO] = useState<string | null>(null);
   const [closureDate, setClosureDate] = useState<string | null>(null);
   const [expandedAnalysisActivityId, setExpandedAnalysisActivityId] = useState<string | null>(null);
@@ -495,7 +497,7 @@ export default function Calendar() {
       ? 'week'
       : view;
   const isMobileAnalysis = isMobile && calendarView === 'analysis';
-  const isCalendarInteractionOpen = Boolean(modal || picker || edit || closureDate);
+  const isCalendarInteractionOpen = Boolean(modal || picker || selection || closureDate);
   const showCalendarDayActions = calendarView !== 'analysis' && (!isMobile || calendarView === 'three-day') && !isCalendarInteractionOpen;
   
   // Tooltip state for activity hover
@@ -599,7 +601,7 @@ export default function Calendar() {
       });
       return;
     }
-    setEdit(activity);
+    setSelection({ id: activity.id, mode: 'info' });
   };
   const openAddActivityForDate = (iso: string) => {
     if (isMobile) navigate(`/activities/new/select-project?date=${iso}`);
@@ -1185,6 +1187,21 @@ export default function Calendar() {
     };
   }, []);
   
+  const actionLabel = (activity: Activity) => {
+    const name = activity.title?.trim() || activity.project?.title || typeLabel[activity.type] || activity.type;
+    return name + ' · ' + formatDate(activity.date, { dateStyle: 'short' });
+  };
+
+  const renderEntryActions = (activity: Activity) => !isMobile && (
+    <div
+      className="calendar-entry-actions"
+      onClick={event => event.stopPropagation()}
+      onMouseEnter={handleActivityStackMouseLeave}
+    >
+      <ActivityActions id={activity.id} label={actionLabel(activity)} onSelect={setSelection} />
+    </div>
+  );
+
   const renderEntries = (iso: string, maxRows = 3) => {
     const items = activitiesByDate.get(iso) || [];
     if (!items.length) return null;
@@ -1193,7 +1210,7 @@ export default function Calendar() {
     const hidden = hiddenItems.length;
     return (
       <div className="space-y-0.5" onMouseLeave={handleActivityStackMouseLeave}>
-        {visible.map((a: Activity, i: number) => {
+        {visible.map((a: Activity) => {
           const label = `${a.project?.title || typeLabel[a.type] || a.type}${a.title ? ` (${a.title})` : ''}`;
           const bgClass = isCancelledActivity(a.executionStatus)
             ? "bg-rose-600/35"
@@ -1204,7 +1221,7 @@ export default function Calendar() {
             ? `${ACTIVITY_EXECUTION_STATUS_SHORT_LABELS[a.executionStatus!]} · `
             : '';
           return (
-            <div key={i} className="group/activity relative">
+            <div key={a.id} className="calendar-entry calendar-entry--month relative">
               <button
                 type="button"
                 onClick={(e: React.MouseEvent<HTMLButtonElement>) => {
@@ -1212,7 +1229,7 @@ export default function Calendar() {
                   openActivity(a);
                 }}
                 onMouseEnter={(e) => handleActivityMouseEnter(e, a)}
-                className={`relative w-full h-4 rounded overflow-hidden border border-black/10 px-1 text-left text-[9px] leading-4 truncate md:h-5 md:pl-6 md:pr-1 md:text-[10px] md:leading-5 ${bgClass} ${planned ? 'calendar-event--planned' : ''}`}
+                className={`relative w-full h-4 rounded overflow-hidden border border-black/10 px-1 text-left text-[9px] leading-4 truncate md:h-5 md:pl-7 md:pr-1 md:text-[10px] md:leading-5 ${bgClass} ${planned ? 'calendar-event--planned' : ''}`}
                 aria-label={`${compactStatusPrefix}${label}`}
               >
                 {hasImg && a.project && (
@@ -1232,18 +1249,7 @@ export default function Calendar() {
                   {compactStatusPrefix}{label}
                 </span>
               </button>
-              <button
-                type="button"
-                className="pointer-events-none absolute left-0.5 top-1/2 z-20 hidden h-4 w-4 -translate-y-1/2 items-center justify-center rounded bg-white/92 text-viridian shadow-sm opacity-0 ring-1 ring-black/10 transition-opacity md:flex md:group-hover/activity:pointer-events-auto md:group-hover/activity:opacity-100 md:group-focus-within/activity:pointer-events-auto md:group-focus-within/activity:opacity-100"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  setEdit(a);
-                }}
-                aria-label={autoT('ui_a5726df86245', { value0: label })}
-                title={autoT('ui_104f3bfdc340')}
-              >
-                <Pencil className="h-2.5 w-2.5" />
-              </button>
+              {renderEntryActions(a)}
             </div>
           );
         })}
@@ -1279,7 +1285,7 @@ export default function Calendar() {
     if (!items.length) return null;
     return (
       <div className="mt-2 space-y-2" onMouseLeave={handleActivityStackMouseLeave}>
-        {items.map((a: Activity, i: number) => {
+        {items.map((a: Activity) => {
           const title = a.project?.title || typeLabel[a.type] || a.type;
           const subtitle = a.title ? a.title : undefined;
           const bgClass = isCancelledActivity(a.executionStatus)
@@ -1293,7 +1299,7 @@ export default function Calendar() {
           const planned = isPlannedActivity(a.executionStatus);
           const hasImg = Boolean(a.project?.imageUrl);
           return (
-            <div key={i} className="group/activity relative">
+            <div key={a.id} className="calendar-entry calendar-entry--week relative">
               <button
                 type="button"
                 onClick={(e: React.MouseEvent<HTMLButtonElement>) => {
@@ -1335,23 +1341,20 @@ export default function Calendar() {
                   </div>
                 )}
               </button>
-              <button
-                type="button"
-                className="pointer-events-none absolute left-1 top-2 z-20 hidden h-5 w-5 items-center justify-center rounded bg-white/92 text-viridian shadow-sm opacity-0 ring-1 ring-black/10 transition-opacity md:flex md:group-hover/activity:pointer-events-auto md:group-hover/activity:opacity-100 md:group-focus-within/activity:pointer-events-auto md:group-focus-within/activity:opacity-100"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  setEdit(a);
-                }}
-                aria-label={autoT('ui_66ebe55bf6b2', { value0: title, value1: subtitle ? ` (${subtitle})` : '' })}
-                title={autoT('ui_104f3bfdc340')}
-              >
-                <Pencil className="h-3 w-3" />
-              </button>
+              {renderEntryActions(a)}
             </div>
           );
         })}
       </div>
     );
+  };
+
+  const activateAnalysisEntry = (activity: Activity) => {
+    if (isMobile) {
+      setExpandedAnalysisActivityId(current => current === activity.id ? null : activity.id);
+    } else {
+      openActivity(activity);
+    }
   };
 
   return (
@@ -1795,16 +1798,18 @@ export default function Calendar() {
                           }}
                           title={`${time} · ${activityLabel}${subtitle}${planned ? ' · Geplant' : cancelled ? ' · Ausgefallen' : ''}`}
                           aria-label={`${time}, ${activityLabel}${subtitle}${planned ? ', geplant' : cancelled ? ', ausgefallen' : ''}`}
+                          role="button"
                           tabIndex={0}
-                          onClick={(event) => {
-                            if (!isMobile) return;
+                          aria-expanded={isMobile ? isExpanded : undefined}
+                          aria-haspopup={isMobile ? undefined : 'dialog'}
+                          onClick={event => {
                             event.stopPropagation();
-                            setExpandedAnalysisActivityId((current) => current === entry.activity.id ? null : entry.activity.id);
+                            activateAnalysisEntry(entry.activity);
                           }}
-                          onKeyDown={(event) => {
-                            if (!isMobile || (event.key !== 'Enter' && event.key !== ' ')) return;
+                          onKeyDown={event => {
+                            if (event.key !== 'Enter' && event.key !== ' ') return;
                             event.preventDefault();
-                            setExpandedAnalysisActivityId((current) => current === entry.activity.id ? null : entry.activity.id);
+                            activateAnalysisEntry(entry.activity);
                           }}
                         >
                           <div className="calendar-analysis-event-time calendar-analysis-event-time-compact">{eventTimeLabel}</div>
@@ -1897,7 +1902,7 @@ export default function Calendar() {
                     const diverse = activity.countDiverse ?? 0;
 
                     return (
-                      <tr key={activity.id} className="bg-white hover:bg-azure-web">
+                      <ActivityRow key={activity.id} onOpen={() => openActivity(activity)}>
                         <td className="activities-col-date whitespace-normal px-2 py-4 text-sm leading-snug text-gray-700 lg:px-4">
                           {time ? `${time} Uhr` : '-'}
                         </td>
@@ -1908,11 +1913,19 @@ export default function Calendar() {
                           </span>
                         </td>
                         <td className="activities-col-title min-w-0 px-2 py-4 text-sm lg:px-4">
-                          <div className="truncate font-medium text-gray-900">{title}</div>
-                          <div className="truncate text-xs text-gray-600">{projectTitle}</div>
-                          {activity.location?.name && (
-                            <div className="truncate text-xs text-gray-500">{activity.location.name}</div>
-                          )}
+                          <button
+                            type="button"
+                            className="block w-full text-left"
+                            aria-label={activitiesText('actions.open') + ' · ' + actionLabel(activity)}
+                            aria-haspopup="dialog"
+                            onClick={() => openActivity(activity)}
+                          >
+                            <span className="block truncate font-medium text-gray-900">{title}</span>
+                            <span className="block truncate text-xs text-gray-600">{projectTitle}</span>
+                            {activity.location?.name && (
+                              <span className="block truncate text-xs text-gray-500">{activity.location.name}</span>
+                            )}
+                          </button>
                         </td>
                         <td className="activities-col-meta px-2 py-4 text-sm lg:px-4">
                           <div className="flex flex-wrap gap-2">
@@ -1969,17 +1982,11 @@ export default function Calendar() {
                               <div className="activity-image-fade absolute inset-0" aria-hidden />
                             </>
                           ) : null}
-                          <button
-                            type="button"
-                            className="activity-edit-button relative z-10 p-2"
-                            onClick={() => setEdit(activity)}
-                            aria-label={autoT('ui_a5726df86245', { value0: title !== '-' ? title : projectTitle })}
-                            title={autoT('ui_104f3bfdc340')}
-                          >
-                            <Pencil className="h-4 w-4" />
-                          </button>
+                          <div className="relative z-10 inline-flex">
+                            <ActivityActions id={activity.id} label={actionLabel(activity)} onSelect={setSelection} />
+                          </div>
                         </td>
-                      </tr>
+                      </ActivityRow>
                     );
                   })}
                 </tbody>
@@ -2012,12 +2019,11 @@ export default function Calendar() {
           project={modal.project}
         />
       )}
-      {edit && (
-        <ActivityQuickAdd
-          dateISO={edit.date}
-          onClose={() => setEdit(null)}
-          project={edit.project ?? undefined}
-          activity={edit}
+      {selection && (
+        <ActivityListDialog
+          selection={selection}
+          onEdit={() => setSelection({ id: selection.id, mode: 'edit' })}
+          onClose={() => setSelection(null)}
         />
       )}
       {closureDate && effectiveOrgId && (
@@ -2034,7 +2040,7 @@ export default function Calendar() {
       
       {/* Custom tooltip for activity hover */}
       <ActivityTooltip
-        activity={tooltipActivity}
+        activity={isCalendarInteractionOpen ? null : tooltipActivity}
         position={tooltipPosition}
         typeLabel={typeLabel}
         fmtTimeRange={fmtTimeRange}

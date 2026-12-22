@@ -1,10 +1,9 @@
 import { useQuery } from '@tanstack/react-query';
-import { Building2, ChevronRight, LogIn, Mail, RefreshCw, Server, Users } from 'lucide-react';
+import { Building2, ChevronRight, LogIn, Mail, Server, Users } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import AdminKpiCard from '@/components/AdminKpiCard';
 import { administrationItems } from '@/components/shell/navigationItems';
-import { Button } from '@/components/ui/Button';
 import { api } from '@/lib/api';
 import { usePublicConfig } from '@/lib/publicConfig';
 
@@ -47,13 +46,7 @@ export default function AdminDashboard() {
 
   return (
     <div className="mx-auto max-w-6xl space-y-6 sm:px-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 className="text-xl sm:text-3xl font-bold text-viridian">{t('adminDashboard.title')}</h2>
-        <Button variant="secondary" aria-label={t('adminDashboard.refresh')} disabled={busy} onClick={() => queries.forEach(query => void query.refetch())}>
-          <RefreshCw aria-hidden="true" className={busy ? 'animate-spin' : ''} />
-          <span className="hidden sm:inline">{t('adminDashboard.refresh')}</span>
-        </Button>
-      </div>
+      <h2 className="text-xl sm:text-3xl font-bold text-viridian">{t('adminDashboard.title')}</h2>
       {queries.some(query => query.isError) && (
         <p role="alert" className="text-sm text-[var(--status-danger-text)]">{t('adminDashboard.failed')}</p>
       )}

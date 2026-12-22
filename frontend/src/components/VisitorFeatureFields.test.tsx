@@ -119,3 +119,16 @@ it('retains existing archived values as read-only until explicitly reset', () =>
   fireEvent.click(screen.getByLabelText('Zurücksetzen Archiv'));
   expect(screen.queryByText('(archiviert)')).toBeNull();
 });
+
+it('presents recorded counts and distributions with the unclassified remainder in read-only mode', () => {
+  render(<VisitorFeatureFields total={8} value={[
+    { featureId: 'one', counts: [0] },
+    { featureId: 'two', counts: [1, 2, 1] },
+  ]} />);
+  expect(screen.getAllByRole('term').map(node => node.textContent)).toEqual(['Erstbesuche', 'Anreise']);
+  const [single, distribution] = screen.getAllByRole('definition');
+  expect(single).toHaveTextContent('0');
+  expect(distribution).toHaveTextContent(/Bus1Rad2Zu Fuß1.*4$/);
+  expect(screen.queryByRole('button')).not.toBeInTheDocument();
+  expect(screen.queryByRole('spinbutton')).not.toBeInTheDocument();
+});

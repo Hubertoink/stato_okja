@@ -24,9 +24,6 @@ import ProjectPickerModal from './ProjectPickerModal';
 import ActivityQuickAdd from './CalendarQuickAddModal';
 import { useProjects, type Project } from '@/lib/projects';
 import {
-  Pencil,
-  Info,
-  Trash2,
   X,
   XCircle,
   Tag as TagIcon,
@@ -34,9 +31,7 @@ import {
   ArrowDownWideNarrow,
   ArrowUpNarrowWide,
 } from 'lucide-react';
-import { ActionMenu } from '@/components/UserActions';
-import { MenuItem } from '@/components/ui/Menu';
-import ActivityListDialog, { type ActivitySelection } from './ActivityListDialog';
+import ActivityListDialog, { ActivityActions, ActivityRow, type ActivitySelection } from './ActivityListDialog';
 import ActivitiesFilterDrawer from '@/components/ActivitiesFilterDrawer';
 import ExportProgressModal from '@/components/ExportProgressModal';
 import { colorForActivityType } from '@/lib/colors';
@@ -1010,19 +1005,9 @@ export default function Activities() {
             {activities.map((a) => {
               const name = a.title?.trim() || a.project?.title || activityTypeLabels[a.type] || a.type;
               const label = name + ' · ' + formatActivityDate(a.date);
-              const openDetail = () => openActivity({ id: a.id, mode: 'detail' });
+              const openDetail = () => openActivity({ id: a.id, mode: 'info' });
               return (
-                <tr
-                  key={a.id}
-                  className="bg-white hover:bg-azure-web cursor-pointer"
-                  onClick={event => {
-                    const target = event.target;
-                    // Menu events bubble through React even though the popover lives in a portal.
-                    if (target instanceof Element && event.currentTarget.contains(target) && !target.closest('button, a')) {
-                      openDetail();
-                    }
-                  }}
-                >
+                <ActivityRow key={a.id} onOpen={openDetail}>
                   <td className="activities-col-date px-3 lg:px-6 py-4 text-sm whitespace-nowrap">
                     {(() => {
                       const isToday = (a.date || '').slice(0, 10) === todayIso;
@@ -1140,24 +1125,10 @@ export default function Activities() {
                       </>
                     ) : null}
                     <div className="relative z-10 inline-flex">
-                      <ActionMenu name={label} label={t('actions.menu', { name: label })}>
-                        {close => (
-                          <>
-                            <MenuItem onClick={() => { close(); openActivity({ id: a.id, mode: 'info' }); }}>
-                              <Info />{t('actions.info')}
-                            </MenuItem>
-                            <MenuItem onClick={() => { close(); openActivity({ id: a.id, mode: 'edit' }); }}>
-                              <Pencil />{t('actions.edit')}
-                            </MenuItem>
-                            <MenuItem className="user-remove" onClick={() => { close(); openActivity({ id: a.id, mode: 'delete', label }); }}>
-                              <Trash2 />{t('quickAdd.delete')}
-                            </MenuItem>
-                          </>
-                        )}
-                      </ActionMenu>
+                      <ActivityActions id={a.id} label={label} onSelect={openActivity} />
                     </div>
                   </td>
-                </tr>
+                </ActivityRow>
               );
             })}
             {activities.length === 0 && !activitiesPending && !activitiesIsError && (

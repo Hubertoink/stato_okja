@@ -152,7 +152,8 @@ export default function Modal({
   closeDisabled?: boolean;
   /** Information and form modals keep their title and controls visible while their content scrolls. */
   variant?: 'default' | 'information' | 'form';
-  headerActions?: React.ReactNode;
+  /** Use replaceDialog to consume this dialog's history entry before opening another. */
+  headerActions?: React.ReactNode | ((replaceDialog: (openNext: () => void) => void) => React.ReactNode);
   /** Filter panels use a top sheet on phones; regular dialogs stay bottom-aligned. */
   mobilePlacement?: 'bottom' | 'top';
   /** Public pages deliberately keep their own presentation independent of a stored app theme. */
@@ -166,7 +167,10 @@ export default function Modal({
   const dialogRef = useRef<HTMLDivElement | null>(null);
   const returnFocusRef = useRef<HTMLElement | null>(null);
   const titleId = useId();
-  const { dismiss } = useModalHistory(onClose, open);
+  const { dismiss, dismissWithoutCallback } = useModalHistory(onClose, open);
+  const replaceDialog = (openNext: () => void) => {
+    if (!dismissWithoutCallback(openNext)) openNext();
+  };
   const handleFieldFocus = useFocusedFieldVisibility(dialogRef, open);
   // Lock background scroll when modal is open
   useBodyScrollLock(open);
@@ -261,7 +265,7 @@ export default function Modal({
           <EditorHeader
             title={title}
             titleId={titleId}
-            actions={headerActions}
+            actions={typeof headerActions === 'function' ? headerActions(replaceDialog) : headerActions}
             onClose={dismiss}
             closeLabel={closeLabel ?? t('actions.close')}
             closeDisabled={closeDisabled}

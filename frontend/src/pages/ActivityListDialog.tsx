@@ -1,16 +1,61 @@
-import { Pencil } from 'lucide-react';
+import { Info, Pencil, Trash2 } from 'lucide-react';
+import type { ReactNode } from 'react';
+import { ActionMenu } from '@/components/UserActions';
+import { MenuItem } from '@/components/ui/Menu';
 import { useTranslation } from 'react-i18next';
 import ConfirmModal from '@/components/ConfirmModal';
 import Modal from '@/components/Modal';
 import { useToast } from '@/components/Toast';
-import { Button } from '@/components/ui/Button';
+import { EditIconButton } from '@/components/ui/Button';
 import { useActivity, useRemoveActivity } from '@/lib/activities';
 import { ActivitySummary } from './ActivityDetailPage';
 import ActivityQuickAdd from './CalendarQuickAddModal';
 
 export type ActivitySelection =
-  | { id: string; mode: 'detail' | 'info' | 'edit' }
+  | { id: string; mode: 'info' | 'edit' }
   | { id: string; mode: 'delete'; label: string };
+
+export function ActivityActions({ id, label, onSelect }: {
+  id: string;
+  label: string;
+  onSelect: (selection: ActivitySelection) => void;
+}) {
+  const { t } = useTranslation('activities');
+  return (
+    <ActionMenu name={label} label={t('actions.menu', { name: label })}>
+      {close => (
+        <>
+          <MenuItem onClick={() => { close(); onSelect({ id, mode: 'info' }); }}>
+            <Info />{t('actions.info')}
+          </MenuItem>
+          <MenuItem onClick={() => { close(); onSelect({ id, mode: 'edit' }); }}>
+            <Pencil />{t('actions.edit')}
+          </MenuItem>
+          <MenuItem className="user-remove" onClick={() => { close(); onSelect({ id, mode: 'delete', label }); }}>
+            <Trash2 />{t('quickAdd.delete')}
+          </MenuItem>
+        </>
+      )}
+    </ActionMenu>
+  );
+}
+
+export function ActivityRow({ onOpen, children }: { onOpen: () => void; children: ReactNode }) {
+  return (
+    <tr
+      className="bg-white hover:bg-azure-web cursor-pointer"
+      onClick={event => {
+        const target = event.target;
+        // Portal events bubble through React, even for actions outside the row.
+        if (target instanceof Element && event.currentTarget.contains(target) && !target.closest('button, a')) {
+          onOpen();
+        }
+      }}
+    >
+      {children}
+    </tr>
+  );
+}
 
 export default function ActivityListDialog({ selection, onEdit, onClose }: {
   selection: ActivitySelection;
@@ -62,10 +107,9 @@ export default function ActivityListDialog({ selection, onEdit, onClose }: {
       maxWidth="3xl"
       title={t('common:routes.activity')}
       onClose={onClose}
-      headerActions={selection.mode === 'detail' && activity && (
-        <Button variant="secondary" size="sm" onClick={onEdit}>
-          <Pencil className="h-4 w-4" />{t('actions.edit')}
-        </Button>
+      contentClassName="activity-info-content"
+      headerActions={replaceDialog => activity && (
+        <EditIconButton aria-label={t('actions.edit')} title={t('actions.edit')} onClick={() => replaceDialog(onEdit)} />
       )}
     >
       <div className="activity-detail-mobile">

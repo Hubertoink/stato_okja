@@ -17,7 +17,7 @@ import { JwtAuthGuard } from '../auth/jwt.guard';
 import { Roles } from '../auth/roles.decorator';
 import { RolesGuard } from '../auth/roles.guard';
 import { OrgsService } from '../orgs/orgs.service';
-import { OrgScopeGuard } from '../auth/org-scope.guard';
+import { Administration, OrgScopeGuard } from '../auth/org-scope.guard';
 import { CreateUserDto } from './dto/create-user.dto';
 import { UpdateUserDto } from './dto/update-user.dto';
 import { toPublicUser } from '../common/public-response';
@@ -81,6 +81,7 @@ export class UsersController {
   }
 
   @Roles('superadmin')
+  @Administration()
   @Get('directory')
   async directory(
     @Req() req: { user: { role: string }; effectiveOrgId?: string | null | undefined },
@@ -108,6 +109,7 @@ export class UsersController {
   }
 
   @Roles('org_admin', 'superadmin')
+  @Administration()
   @Get()
   async list(
     @Req()
@@ -138,6 +140,7 @@ export class UsersController {
    * one. Tenant admins only receive the membership in their current scope.
    */
   @Roles('org_admin', 'superadmin')
+  @Administration()
   @Get(':id/memberships')
   async memberships(
     @Param('id') id: string,
@@ -156,6 +159,7 @@ export class UsersController {
   }
 
   @Roles('org_admin', 'superadmin')
+  @Administration()
   @Post()
   async create(
     @Body() body: CreateUserDto,
@@ -179,6 +183,7 @@ export class UsersController {
   }
 
   @Roles('org_admin', 'superadmin')
+  @Administration()
   @Patch(':id')
   async update(
     @Param('id') id: string,
@@ -209,6 +214,7 @@ export class UsersController {
    * to the active organisation; superadmins may manage explicit memberships.
    */
   @Roles('org_admin', 'superadmin')
+  @Administration()
   @Delete(':id/memberships/:orgId')
   async removeMembership(
     @Param('id') id: string,
@@ -225,6 +231,7 @@ export class UsersController {
 
   /** Explicit account deletion, separate from removing an organisation access. */
   @Roles('superadmin')
+  @Administration()
   @Delete(':id/account')
   async removeAccount(
     @Param('id') id: string,
@@ -239,6 +246,7 @@ export class UsersController {
   }
 
   @Roles('org_admin', 'superadmin')
+  @Administration()
   @Delete(':id')
   async remove(
     @Param('id') id: string,

@@ -212,8 +212,17 @@ export type InviteUserResult = {
   };
 };
 
+// The server prioritizes the request scope over the organisation in the form.
+function provisioningScope(orgId?: string | null) {
+  return orgId ? { headers: { 'X-Org-Scope': orgId } } : undefined;
+}
+
 export async function inviteUserApi(payload: { email: string; message?: string; name?: string; role?: 'org_admin' | 'editor' | 'user'; orgId?: string|null }): Promise<InviteUserResult> {
-  const res = await api.post<InviteUserResult>('/auth/invite', { ...payload, message: payload.message?.trim() || undefined });
+  const res = await api.post<InviteUserResult>(
+    '/auth/invite',
+    { ...payload, message: payload.message?.trim() || undefined },
+    provisioningScope(payload.orgId),
+  );
   return res.data;
 }
 
@@ -233,7 +242,7 @@ export async function createLocalUserApi(payload: {
   orgId: string;
   temporaryPassword: string;
 }): Promise<CreateLocalUserResult> {
-  const res = await api.post<CreateLocalUserResult>('/auth/local-user', payload);
+  const res = await api.post<CreateLocalUserResult>('/auth/local-user', payload, provisioningScope(payload.orgId));
   return res.data;
 }
 

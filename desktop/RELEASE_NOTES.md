@@ -2,8 +2,9 @@ StatO Desktop für Windows verbindet sich mit einer bestehenden StatO-Installati
 
 ### Version __VERSION__
 
-- Nach dem Update des verbundenen StatO-Servers finden Sie die Filter „Alle“, „Aktiv“ und „Eingeladen“ direkt unter der Überschrift „Benutzer verwalten“.
-- Über die Lupe neben der Schaltfläche zum Einladen oder Anlegen suchen Sie nach Name, E-Mail oder Organisation. Den Suchbegriff können Sie entfernen, ohne den Statusfilter zurückzusetzen.
+- Die Windows-App verwendet Electron 45.8.2.
+- Nach dem Serverupdate starten Superadmins in der Systemübersicht. Für die Arbeit in den Fachbereichen benötigen Sie ein separates Organisationskonto. Die Datenverwaltung bleibt vollständig verfügbar.
+- In der Benutzerliste einer Organisation können Sie beim Einladen die Rolle wählen. Die Organisation ist bereits vorausgewählt.
 
 ### Installation und einmaliger Umstieg
 

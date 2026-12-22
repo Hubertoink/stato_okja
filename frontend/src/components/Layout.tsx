@@ -46,6 +46,7 @@ import { useTranslation } from 'react-i18next';
 import { compareLocalized } from '@/i18n/formatters';
 import { autoT } from '@/i18n/auto';
 import { useIsMobile } from '@/lib/useIsMobile';
+import { administrationItems } from './shell/navigationItems';
 import Sidebar from '@/components/shell/Sidebar';
 import UserMenu from '@/components/shell/UserMenu';
 import NavigationLinks from '@/components/shell/NavigationLinks';
@@ -216,10 +217,11 @@ export default function Layout() {
     window.scrollTo({ top: 0, behavior: 'auto' });
     setOutletScope(scopeKey);
   }, [scopeKey, outletScope, location, navigate]);
-  const modules = useOrganizationModules();
+  const isSuperadmin = user?.role === 'superadmin';
+  const modules = useOrganizationModules(!isSuperadmin);
   const logbookEnabled = modules.data?.logbook === true;
   const surveysEnabled = modules.data?.surveys === true;
-  const processOAccess = useProcessOAccess();
+  const processOAccess = useProcessOAccess(!isSuperadmin);
   const processOEnabled = processOAccess.data?.enabled === true;
 
   const openQuickTally = () => setQuickTallyOpen(true);
@@ -256,12 +258,20 @@ export default function Layout() {
       operations: { to: '/operations', label: t('navigation.operations'), icon: Clock },
       settings: { to: '/settings', label: t('navigation.settings'), icon: Settings },
     };
-  const mobileBottomItems = mobileNavLayout.bottom.map((id) => mobileNavItems[id]);
-  const mobileMoreItems = [
-    ...availableMobileNavItemIds.filter(
-      (id) => !mobileNavLayout.bottom.includes(id),
-    ).map((id) => mobileNavItems[id]),
-  ];
+  const adminItems = administrationItems(user?.role, t);
+  const adminShortcuts = ['/admin/users', '/admin/orgs', '/admin/audit'];
+  const mobileBottomItems = isSuperadmin
+    ? [
+        { ...mobileNavItems.dashboard, label: t('adminDashboard.home') },
+        ...adminItems.filter(item => adminShortcuts.includes(item.to)).map(item =>
+          item.to === '/admin/orgs' ? { ...item, label: t('adminDashboard.shortOrgs') } : item),
+      ]
+    : mobileNavLayout.bottom.map((id) => mobileNavItems[id]);
+  const mobileMoreItems = isSuperadmin
+    ? [...adminItems.filter(item => !adminShortcuts.includes(item.to)), mobileNavItems.settings]
+    : availableMobileNavItemIds
+        .filter(id => !mobileNavLayout.bottom.includes(id))
+        .map(id => mobileNavItems[id]);
 
   useEffect(() => {
     const syncMobileLayout = () => setMobileNavLayout(getMobileNavLayout(user?.id, availableMobileNavItemIds));
@@ -281,8 +291,7 @@ export default function Layout() {
   const [createModalOpen, setCreateModalOpen] = useState(false);
   const [newOrgName, setNewOrgName] = useState('');
   const [parentForNewOrg, setParentForNewOrg] = useState<string | 'root' | ''>('');
-  const isSuperadmin = user?.role === 'superadmin';
-  const canSwitchOrganization = isSuperadmin || (user?.memberships?.length ?? 0) > 1;
+  const canSwitchOrganization = !isSuperadmin && (user?.memberships?.length ?? 0) > 1;
   const organizations = useShellOrganizations(!!scope || scopeModalOpen || createModalOpen);
   const orgList = organizations.data ?? [];
   const activeOrgBranding = orgList.find(org => org.id === scope);
@@ -333,7 +342,7 @@ export default function Layout() {
   const mobileViewport = useIsMobile(768, { touchIsMobile: false });
   const sidebarActive = !restrictToPasswordChange && !mobileViewport && user?.navigationLayout !== 'top';
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
-  const desktopItems = availableMobileNavItemIds.map(id => ({ ...mobileNavItems[id], label: t(`navigation.${id}`) }));
+  const desktopItems = isSuperadmin ? [mobileNavItems.dashboard, mobileNavItems.settings] : availableMobileNavItemIds.map(id => ({ ...mobileNavItems[id], label: t(`navigation.${id}`) }));
   const userMenuProps = {
     activeOrgName, orgSwitching, canSwitchOrganization,
     onSwitchOrganization: () => setScopeModalOpen(true),
@@ -415,7 +424,7 @@ export default function Layout() {
 
       {!restrictToPasswordChange && !sidebarActive && (
         <nav className={`nav-surface relative z-10 hidden md:block ${activeBannerSrc ? 'nav-surface-with-banner' : ''}`}>
-          <div className="container mx-auto px-4"><NavigationLinks items={desktopItems} /></div>
+          <div className="container mx-auto px-4"><NavigationLinks items={isSuperadmin ? [mobileNavItems.dashboard, ...adminItems, mobileNavItems.settings] : desktopItems} /></div>
         </nav>
       )}
       </div>
@@ -428,21 +437,15 @@ export default function Layout() {
         className={`app-main container mx-auto min-w-0 w-full flex-1 overflow-x-clip px-2 sm:px-3 md:px-4 py-8 pt-[4.25rem] md:pt-32 ${hideBottomNav ? 'pb-0' : 'pb-24'} md:pb-8`}
       >
         <OrganizationAssignmentGate>
-          {!restrictToPasswordChange && isSuperadmin && !scope && /^\/(dashboard|activities|projects|calendar|logbook|statistics|surveys|master-data|operations)(\/|$)/.test(location.pathname) ? (
-            <section className="mx-0 rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-1)] p-6 md:mx-2">
-              <h2 className="text-xl font-semibold">{t('workflow.noOrganization')}</h2>
-              <p className="my-3">{t('workflow.contextHelp')}</p>
-              <Button onClick={() => setScopeModalOpen(true)}>{t('workflow.chooseOrganization')}</Button>
-            </section>
-          ) : outletScope === scopeKey && <Outlet key={`${scopeKey}:${location.pathname}`} context={{ openQuickTally }} />}
+          {outletScope === scopeKey && <Outlet key={`${scopeKey}:${location.pathname}`} context={{ openQuickTally }} />}
         </OrganizationAssignmentGate>
       </main>
 
       {/* QuickTally overlay (global) */}
-      {quickTallyOpen && outletScope === scopeKey && (
+      {!isSuperadmin && quickTallyOpen && outletScope === scopeKey && (
         <QuickTally onClose={() => setQuickTallyOpen(false)} onMinimize={minimizeQuickTally} />
       )}
-      {!restrictToPasswordChange && !!quickTallySession && !quickTallyOpen && (
+      {!isSuperadmin && !restrictToPasswordChange && !!quickTallySession && !quickTallyOpen && (
         <QuickTallyMinimizedPill onRestore={openQuickTally} />
       )}
 
@@ -645,31 +648,12 @@ export default function Layout() {
       </Modal>
       {/* Org Scope Switcher Modal */}
       <Modal
-        open={scopeModalOpen}
+        open={canSwitchOrganization && scopeModalOpen}
         onClose={() => setScopeModalOpen(false)}
         title={autoT('ui_0cdb3ac56c8e')}
         maxWidth="sm"
       >
         <div className="space-y-3">
-          {user?.role === 'superadmin' && (
-            <div
-              className={`org-scope-option rounded-lg ${pendingScope === null ? 'org-scope-option-active' : ''}`}
-            >
-              <label className="flex w-full cursor-pointer items-center gap-3 text-sm">
-                <input
-                  type="radio"
-                  name="orgscope"
-                  checked={pendingScope === null}
-                  onChange={() => setPendingScope(null)}
-                  className="h-4 w-4 shrink-0"
-                />
-                <span className="org-scope-icon-shell">
-                  <Settings className="h-4 w-4" />
-                </span>
-                <span className="min-w-0 flex-1 font-medium">{autoT('ui_d672fc0dd1fd')}</span>
-              </label>
-            </div>
-          )}
           {organizations.isError && (
             <Button variant="ghost" onClick={() => void organizations.refetch()}>
               {t('shell.retryOrganizations')}

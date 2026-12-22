@@ -3,7 +3,7 @@ import { BadRequestException, Body, Controller, Get, NotFoundException, Param, P
 import { ApiConsumes, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { Throttle } from '@nestjs/throttler';
 import { JwtAuthGuard } from '../auth/jwt.guard';
-import { OrgScopeGuard } from '../auth/org-scope.guard';
+import { Administration, OrgScopeGuard } from '../auth/org-scope.guard';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { memoryStorage } from 'multer';
 import { randomUUID } from 'crypto';
@@ -72,6 +72,7 @@ function getProcessFileContentType(filename: string) {
 export class UploadsController {
   constructor(private readonly uploadsService: UploadsService) {}
 
+  @Administration()
   @Get('images/:filename')
   @ApiOperation({ summary: 'Bild laden (auth-geschützt)' })
   async getImage(
@@ -98,6 +99,7 @@ export class UploadsController {
     return new StreamableFile(createReadStream(filePath));
   }
 
+  @Administration()
   @Post('images')
   @Throttle(UPLOAD_RATE_LIMIT)
   @ApiOperation({
@@ -168,6 +170,7 @@ export class UploadsController {
     return { url, size: info.size };
   }
 
+  @Administration()
   @Get('files/:filename')
   @ApiOperation({ summary: 'Prozess-Datei laden (auth-geschützt)' })
   async getProcessFile(

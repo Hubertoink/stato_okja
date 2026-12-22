@@ -19,7 +19,7 @@ import { OrgMasterDataService } from './org-master-data.service';
 import { JwtAuthGuard } from '../auth/jwt.guard';
 import { Roles } from '../auth/roles.decorator';
 import { RolesGuard } from '../auth/roles.guard';
-import { OrgScopeGuard } from '../auth/org-scope.guard';
+import { Administration, OrgScopeGuard } from '../auth/org-scope.guard';
 import { toPublicUser } from '../common/public-response';
 import { SUPPORTED_LOCALES } from '../users/entities/user.entity';
 import {
@@ -65,12 +65,14 @@ export class OrgsController {
   }
 
   @Roles('superadmin')
+  @Administration()
   @Get()
   list() {
     return this.service.findAll();
   }
 
   @Roles('superadmin', 'org_admin')
+  @Administration()
   @Post()
   async create(
     @Body() body: CreateOrganizationDto,
@@ -94,6 +96,7 @@ export class OrgsController {
   }
 
   @Roles('superadmin')
+  @Administration()
   @Post(':id/move-preview')
   previewMove(@Param('id') id: string, @Body() body: MoveOrganizationDto) {
     if (!orgMoveFeatureEnabled())
@@ -102,6 +105,7 @@ export class OrgsController {
   }
 
   @Roles('superadmin')
+  @Administration()
   @Patch(':id/move')
   move(@Param('id') id: string, @Body() body: MoveOrganizationDto) {
     if (!orgMoveFeatureEnabled())
@@ -173,6 +177,7 @@ export class OrgsController {
   }
 
   @Roles('superadmin')
+  @Administration()
   @Delete(':id')
   async remove(@Param('id') id: string) {
     const ok = await this.service.removeOrg(id);
@@ -184,6 +189,7 @@ export class OrgsController {
   }
 
   @Roles('superadmin', 'org_admin')
+  @Administration()
   @Patch(':id/default-locale')
   async updateDefaultLocale(
     @Param('id') id: string,
@@ -198,6 +204,7 @@ export class OrgsController {
   }
 
   @Roles('superadmin', 'org_admin')
+  @Administration()
   @Patch(':id/branding')
   async updateBranding(
     @Param('id') id: string,
@@ -214,12 +221,14 @@ export class OrgsController {
   }
 
   @Roles('superadmin')
+  @Administration()
   @Patch(':id/modules')
   updateModule(@Param('id') id: string, @Body() body: UpdateOrganizationModuleDto) {
     return this.service.updateModule(id, body.module, body.enabled);
   }
 
   @Roles('superadmin')
+  @Administration()
   @Patch(':id/processes-enabled')
   updateProcessesEnabled(
     @Param('id') id: string,
@@ -229,6 +238,7 @@ export class OrgsController {
   }
 
   // List users for an org (optionally include subtree)
+  @Administration()
   @Get(':id/users')
   async usersByOrg(
     @Param('id') id: string,
@@ -255,6 +265,7 @@ export class OrgsController {
 
   // Return selectable organizations. Non-superadmins receive only explicit
   // memberships, never the structural organization subtree.
+  @Administration()
   @Get('subtree')
   async subtree(
     @Req() req: { user: { id?: string; role: string; orgId?: string | null } },

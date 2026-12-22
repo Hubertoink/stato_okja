@@ -62,17 +62,14 @@ describe('direct sidebar organization switching', () => {
     expect(trigger).toHaveFocus();
     expect(setScope).not.toHaveBeenCalled();
   });
-  it('offers the global scope only to superadmins', async () => {
+  it('shows a static administration context for superadmins', () => {
     vi.mocked(useAuth).mockReturnValue({ user: { id: 'admin', role: 'superadmin' } } as ReturnType<
       typeof useAuth
     >);
     renderSwitcher();
-    await waitFor(() =>
-      expect(screen.getByRole('button', { name: 'Organisation auswählen' })).toBeEnabled(),
-    );
-    fireEvent.click(screen.getByRole('button', { name: 'Organisation auswählen' }));
-    expect(screen.getByRole('menuitemradio', { name: 'Superadmin-Bereich' })).toBeInTheDocument();
-    expect(listOrgs).toHaveBeenCalled();
+    expect(screen.getByText('Superadmin-Bereich')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Organisation auswählen' })).not.toBeInTheDocument();
+    expect(listOrgs).not.toHaveBeenCalled();
     expect(listAccessibleOrgs).not.toHaveBeenCalled();
   });
   it('shows a static organization for accounts without switching permission', () => {

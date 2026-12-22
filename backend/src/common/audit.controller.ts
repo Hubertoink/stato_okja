@@ -2,7 +2,7 @@ import { Controller, Get, Query, Req, UseGuards } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiQuery } from '@nestjs/swagger';
 import { AuditService } from './audit.service';
 import { JwtAuthGuard } from '../auth/jwt.guard';
-import { OrgScopeGuard } from '../auth/org-scope.guard';
+import { Administration, OrgScopeGuard } from '../auth/org-scope.guard';
 import { Roles } from '../auth/roles.decorator';
 import { RolesGuard } from '../auth/roles.guard';
 import { AuditAction } from './enums';
@@ -34,6 +34,7 @@ export class AuditController {
     return parsed.length > 0 ? Array.from(new Set(parsed)) : undefined;
   }
 
+  @Administration()
   @Get()
   @ApiOperation({ summary: 'Letzte Aktionen (Audit-Logs) auflisten' })
   @ApiQuery({ name: 'limit', required: false })
@@ -49,6 +50,14 @@ export class AuditController {
     return this.audit.list({ orgId, orgIds, limit: l, actions: this.parseActions(actions) });
   }
 
+  @Administration()
+  @Get('overview')
+  @Roles('superadmin')
+  overview() {
+    return this.audit.overview();
+  }
+
+  @Administration()
   @Get('metrics')
   @ApiOperation({ summary: 'Audit-Metriken (Superadmin Dashboard)' })
   @ApiQuery({ name: 'orgLimit', required: false, description: 'Max. Orgs in der Liste (Default 200, max 500)' })

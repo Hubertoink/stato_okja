@@ -1,5 +1,5 @@
 import { InvitationMessageField } from '@/components/InvitationMessageField';
-import { invitationFeedback } from '@/lib/invitationFeedback';
+import CreateUserModal from '@/components/CreateUserModal';
 import RemoveUserModal from '@/components/RemoveUserModal';
 import { useEffect, useRef, useState, type ChangeEvent } from 'react';
 import { useAuth, type Role } from '@/lib/auth';
@@ -11,7 +11,7 @@ import {
   updateUserApi,
   type UserDto,
 } from '@/lib/users';
-import { createLocalUserApi, inviteUserApi, listAccessibleOrgs, listOrgs, type OrgDto } from '@/lib/orgs';
+import { listAccessibleOrgs, listOrgs, type OrgDto } from '@/lib/orgs';
 import { useOrgScope } from '@/lib/orgScope';
 import {
   Trash2,
@@ -41,7 +41,6 @@ import AssignOrgModal from '@/components/AssignOrgModal';
 import { useIsMobile } from '@/lib/useIsMobile';
 import PasswordRequirementsHint from '@/components/PasswordRequirementsHint';
 import { buildTemporaryPassword, getPasswordValidationMessage } from '@/lib/passwordPolicy';
-import { getEmailValidationMessage } from '@/lib/emailValidation';
 import { autoT } from '@/i18n/auto';
 import { useTranslation } from 'react-i18next';
 import './OrgUserManagement.css';
@@ -49,7 +48,7 @@ import { UserActions } from '@/components/UserActions';
 import { MenuItem } from '@/components/ui/Menu';
 import { DirectoryHeader } from '@/components/DirectoryHeader';
 import { Button } from '@/components/ui/Button';
-import { FieldError, FieldLabel, Input, Select } from '@/components/ui/Field';
+import { FieldLabel, Select } from '@/components/ui/Field';
 
 type DirectoryFilter = 'all' | 'active' | 'invited';
 
@@ -69,15 +68,7 @@ function UserDirectory() {
   const isScopedOrgView = typeof scope === 'string';
   const isGlobalSuperadminView = user?.role === 'superadmin' && scope === null;
 
-  // Create user modal state
-  const [personalMessage, setPersonalMessage] = useState('');
   const [createModalOpen, setCreateModalOpen] = useState(false);
-  const [email, setEmail] = useState('');
-  const [name, setName] = useState('');
-  const [role, setRole] = useState<Exclude<Role, 'superadmin'>>('user');
-  const [targetOrgId, setTargetOrgId] = useState<string | ''>('');
-  const [temporaryPassword, setTemporaryPassword] = useState('');
-  const [creating, setCreating] = useState(false);
 
   // User list state
   const [users, setUsers] = useState<UserDto[]>([]);
@@ -136,12 +127,6 @@ function UserDirectory() {
     })();
   }, [user?.id, user?.role, user?.memberships]);
 
-  // Organisation admins always create or add users in the active scope. Keep
-  // the form state in sync when they switch between two admin memberships.
-  useEffect(() => {
-    if (user?.role !== 'superadmin') setTargetOrgId(user?.orgId ?? '');
-  }, [user?.role, user?.orgId]);
-
   useEffect(() => {
     let cancelled = false;
     void (async () => {
@@ -179,83 +164,8 @@ function UserDirectory() {
     invited: matches.filter(person => person.accountStatus === 'invited'),
   };
   const filteredUsers = groups[filter];
-  const emailValidationMessage = getEmailValidationMessage(email);
-
-  // Reset create form
-  const resetCreateForm = () => {
-    setPersonalMessage('');
-    setEmail('');
-    setName('');
-    setRole('user');
-    setTargetOrgId(user?.role !== 'superadmin' ? (user?.orgId ?? '') : '');
-    setTemporaryPassword('');
-  };
-
-  // Handle create user
-  const handleCreate = async () => {
-    if (!email.trim() || !targetOrgId) return;
-    if (emailValidationMessage) return;
-    const localProvisioning = publicConfig.userProvisioningMode === 'local';
-    if (
-      localProvisioning &&
-      (!temporaryPassword || getPasswordValidationMessage(temporaryPassword))
-    )
-      return;
-
-    setCreating(true);
-    try {
-      const selectedOrgId =
-        user?.role === 'superadmin'
-          ? targetOrgId || null
-          : (targetOrgId as string) || (user?.orgId ?? null);
-      let invitationMessage = '';
-      if (localProvisioning) {
-        await createLocalUserApi({
-          email: email.trim(),
-          name: name.trim() || email.split('@')[0],
-          role,
-          orgId: selectedOrgId as string,
-          temporaryPassword,
-        });
-      } else {
-        const invitation = await inviteUserApi({
-          email: email.trim(),
-          name: name.trim() || email.split('@')[0],
-          role,
-          orgId: selectedOrgId,
-          message: personalMessage,
-        });
-        invitationMessage = invitationFeedback(invitation);
-      }
-
-      resetCreateForm();
-      setFilter('all');
-      setSearchQuery('');
-      setCreateModalOpen(false);
-      await reload();
-      showToast(localProvisioning ? autoT('ui_3e9d9ed6bfed') : invitationMessage, {
-        type: 'success',
-      });
-    } catch (e: unknown) {
-      const msg =
-        (e as { response?: { data?: { message?: unknown } } })?.response?.data?.message ||
-        autoT('ui_afe7111f97a8');
-      showToast(
-        Array.isArray(msg as unknown as unknown[]) ? (msg as unknown[]).join(', ') : String(msg),
-        { type: 'error', durationMs: 3500 },
-      );
-    } finally {
-      setCreating(false);
-    }
-  };
 
   if (!user) return null;
-
-  // An organisation admin manages users only in the active organisation. A
-  // different organisation requires an explicit scope switch first.
-  const availableOrgs = user?.role === 'superadmin'
-    ? orgs
-    : orgs.filter((org) => org.id === (user?.orgId ?? scope));
 
   return (
     <div className="user-directory mx-auto px-3 sm:px-4">
@@ -276,10 +186,7 @@ function UserDirectory() {
         }
         createLabel={publicConfig.userProvisioningMode === 'local' ? autoT('ui_1614f4af1460') : autoT('ui_744a87e36886')}
         createAriaLabel={publicConfig.userProvisioningMode === 'local' ? autoT('ui_464d554f6c6d') : undefined}
-        onCreate={() => {
-          resetCreateForm();
-          setCreateModalOpen(true);
-        }}
+        onCreate={() => setCreateModalOpen(true)}
         placeholder={t('userManagement.search')}
         query={searchQuery}
         onQueryChange={setSearchQuery}
@@ -336,150 +243,19 @@ function UserDirectory() {
         )}
       </section>
 
-      {/* Create User Modal */}
-      <Modal
-        open={createModalOpen}
-        onClose={() => setCreateModalOpen(false)}
-        title={
-          publicConfig.userProvisioningMode === 'local'
-            ? autoT('ui_d18b3ef3514d')
-            : autoT('ui_be454fe3dbfd')
-        }
-        maxWidth="lg"
-      >
-        <div className="space-y-4">
-          <div className="grid grid-cols-1 gap-4">
-            <div>
-              <FieldLabel className="mb-1">{autoT('ui_709a23220f2c')}</FieldLabel>
-              <Input
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-                className="w-full"
-                placeholder={autoT('ui_57d950a48336')}
-              />
-              <p className="mt-1 text-xs text-[var(--text-muted)]">{autoT('ui_14c8987e027b')}</p>
-            </div>
-            <div>
-              <FieldLabel className="mb-1">{autoT('ui_9811c39359c5')}</FieldLabel>
-              <Input
-                type="email"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                className="w-full"
-                placeholder={autoT('ui_15c8c90e4b60')}
-                autoFocus
-                invalid={Boolean(emailValidationMessage)}
-              />
-              {emailValidationMessage && <FieldError>{emailValidationMessage}</FieldError>}
-            </div>
-          </div>
-
-          {publicConfig.userProvisioningMode !== 'local' && (
-            <InvitationMessageField value={personalMessage} onChange={setPersonalMessage} />
-          )}
-          {publicConfig.userProvisioningMode === 'local' && (
-            <div className="rounded-lg border border-[var(--status-warning-border)] bg-[var(--status-warning-bg)] p-3">
-              <FieldLabel className="mb-1 text-[var(--status-warning-text)]">
-                {autoT('ui_c07dc032f12a')}
-              </FieldLabel>
-              <Input
-                type="password"
-                value={temporaryPassword}
-                onChange={(event) => setTemporaryPassword(event.target.value)}
-                className="w-full"
-                autoComplete="new-password"
-              />
-              <PasswordRequirementsHint password={temporaryPassword} className="mt-2" />
-              <p className="mt-2 text-xs text-[var(--status-warning-text)]">
-                {autoT('ui_3402fb901043')}
-              </p>
-            </div>
-          )}
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <div>
-              <FieldLabel className="mb-1">{autoT('ui_695feaaed412')}</FieldLabel>
-              <Select
-                className="w-full"
-                value={targetOrgId}
-                onChange={(e) => setTargetOrgId(e.target.value)}
-                disabled={user?.role !== 'superadmin'}
-              >
-                <option value="">{autoT('ui_4b0896060a4d')}</option>
-                {availableOrgs.map((o) => (
-                  <option key={o.id} value={o.id}>
-                    {o.name}
-                  </option>
-                ))}
-              </Select>
-            </div>
-            <div>
-              <FieldLabel className="mb-1">{autoT('ui_6237f0afe77f')}</FieldLabel>
-              <Select
-                value={role}
-                onChange={(e) => setRole(e.target.value as Exclude<Role, 'superadmin'>)}
-                className="w-full"
-              >
-                <option value="user">{autoT('ui_bd26f3d230af')}</option>
-                <option value="editor">Editor</option>
-                <option value="org_admin">{autoT('ui_1eda23758be9')}</option>
-              </Select>
-            </div>
-          </div>
-
-          {/* Role explanation */}
-          <div className="rounded-lg bg-[var(--surface-2)] p-3 text-sm text-[var(--text-secondary)]">
-            <div className="flex items-start gap-2 mb-2">
-              <UserIcon className="mt-0.5 h-4 w-4 shrink-0 text-[var(--text-muted)]" />
-              <div>
-                <strong>{autoT('ui_e8321efba4c2')}</strong> {autoT('ui_c9319abe9cdf')}
-              </div>
-            </div>
-            <div className="flex items-start gap-2 mb-2">
-              <Pencil className="mt-0.5 h-4 w-4 shrink-0 text-viridian" />
-              <div>
-                <strong>Editor:</strong> {autoT('role_editor_description')}
-              </div>
-            </div>
-            <div className="flex items-start gap-2">
-              <Shield className="w-4 h-4 mt-0.5 shrink-0 text-viridian" />
-              <div>
-                <strong>{autoT('ui_9e2aeb7aa5cc')}</strong> {autoT('ui_32a6e772e5c4')}
-              </div>
-            </div>
-          </div>
-
-          {/* Buttons */}
-          <div className="flex items-center justify-end gap-3 border-t border-[var(--border-subtle)] pt-2">
-            <Button variant="secondary" onClick={() => setCreateModalOpen(false)}>
-              {autoT('ui_07af7cb30fca')}
-            </Button>
-            <Button
-              disabled={
-                !email.trim() ||
-                Boolean(emailValidationMessage) ||
-                !targetOrgId ||
-                creating ||
-                (publicConfig.userProvisioningMode === 'local' &&
-                  (!temporaryPassword || Boolean(getPasswordValidationMessage(temporaryPassword))))
-              }
-              onClick={handleCreate}
-            >
-              {creating && (
-                <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-white"></div>
-              )}
-              {publicConfig.userProvisioningMode === 'local' ? (
-                <KeyRound className="w-4 h-4" />
-              ) : (
-                <Mail className="w-4 h-4" />
-              )}
-              {publicConfig.userProvisioningMode === 'local'
-                ? autoT('ui_464d554f6c6d')
-                : autoT('ui_39e31ae7a854')}
-            </Button>
-          </div>
-        </div>
-      </Modal>
+      {createModalOpen && (
+        <CreateUserModal
+          orgs={orgs}
+          publicConfig={publicConfig}
+          onClose={() => setCreateModalOpen(false)}
+          onCreated={() => {
+            setFilter('all');
+            setSearchQuery('');
+            setCreateModalOpen(false);
+            void reload();
+          }}
+        />
+      )}
 
       {/* Delete confirmation modal */}
       <RemoveUserModal

@@ -9,6 +9,25 @@ und dieses Projekt hält sich an [Semantic Versioning](https://semver.org/lang/d
 
 ## [Unreleased]
 
+## [1.27.7] - 2026-12-22
+
+### Systemverwaltung
+
+- Superadmins starten in einer Systemübersicht mit Organisations- und Benutzerzahlen, offenen Einladungen, Anmeldungen und technischen Statusangaben.
+- Der Wechsel in eine Organisation entfällt für Superadmins. Die Fachbereiche einschließlich Stammdaten, Betrieb und Statistik sind auch über direkte API-Aufrufe gesperrt. Für die fachliche Arbeit ist ein separates Organisationskonto erforderlich.
+- Benutzer, Organisationen, Rechtstexte, Audit und Datenverwaltung bleiben verfügbar. Die Datenverwaltung erlaubt weiterhin Zugriff auf Rohdaten, Uploads, Exporte, Importe und Löschfunktionen.
+
+### Organisationen und Rechtstexte
+
+- Die Benutzerliste einer Organisation öffnet den vollständigen Einladungsdialog mit vorausgewählter Organisation und Rollenwahl. Superadmins können das Ziel wechseln.
+- Auf kleinen Bildschirmen zeigt die Organisationsübersicht die Hierarchie als aufklappbare Karten. Aktionsmenüs und die erste Organisationszeile in der Benutzerverwaltung bleiben beim Öffnen an ihrer Position.
+- Der Importbutton für Rechtstexte erscheint erst nach der Dateiauswahl.
+
+### Hinweise zum Update
+
+- Vor dem Update Datenbank und Uploads sichern. Der Wechsel von 1.27.6 auf 1.27.7 erfordert keine neue Datenbankmigration.
+- Die Windows-App aktualisiert Electron auf 45.8.2. Für die neuen Verwaltungsfunktionen muss auch der verbundene Server aktualisiert werden.
+
 ## [1.27.6] - 2026-12-21
 
 ### Benutzerverwaltung

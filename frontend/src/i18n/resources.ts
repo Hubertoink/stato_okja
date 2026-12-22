@@ -15,6 +15,13 @@ export const resources = {
         completed: 'Die Adresse wurde geändert. Bitte melde dich mit deiner neuen E-Mail-Adresse und deinem bisherigen Passwort an.',
         cancelled: 'Die Änderung wurde abgebrochen.', invalid: 'Die Änderung ist mit diesem Link nicht möglich. Prüfe den Status in „Meine Daten“.', toLogin: 'Zu StatO',
       },
+      adminDashboard: {
+        title: 'Systemübersicht', home: 'Start', shortOrgs: 'Orgas', invited: 'Offene Einladungen', logins: 'Logins (7 Tage)',
+        system: 'Systemstatus', server: 'Server', online: 'Erreichbar', offline: 'Nicht erreichbar',
+        version: 'Serverversion', database: 'Datenbank', twoFactor: 'Zwei-Faktor-Anmeldung',
+        provisioning: 'Benutzer anlegen', local: 'Lokales Passwort', email: 'E-Mail-Einladung',
+        active: 'Aktiv', inactive: 'Inaktiv', refresh: 'Aktualisieren', failed: 'Einige Angaben konnten nicht geladen werden.',
+      },
       shell: { activeOrganization: 'Aktive Organisation', organizationContext: 'Organisationskontext', switchOrganization: 'Zu einer anderen Organisation wechseln', globalOrganization: 'Superadmin-Bereich', retryOrganizations: 'Organisationen erneut laden', navigation: 'Navigation', administration: 'Verwaltung', legal: 'Rechtstexte', expand: 'Seitenleiste ausklappen', collapse: 'Seitenleiste einklappen' },
       chartExport: {
         name: 'Bezeichnung', share: 'Anteil', noData: 'Keine Daten', bar: 'Balken',
@@ -130,6 +137,9 @@ export const resources = {
       orgDirectory: {
         roots: 'Hauptorganisationen',
         children: 'Unterorganisationen',
+        rootsShort: 'Hauptorg.',
+        childrenShort: 'Unterorg.',
+        belongsTo: 'Gehört zu {{name}}',
         root: 'Hauptorganisation',
         child: 'Unterorganisation',
         childOf: 'Unterorganisation von {{name}}',
@@ -1328,6 +1338,13 @@ export const resources = {
         completed: 'Your email address has changed. Sign in using your new email address and your existing password.',
         cancelled: 'The change has been cancelled.', invalid: 'This link cannot be used. Check the status on your profile.', toLogin: 'Go to StatO',
       },
+      adminDashboard: {
+        title: 'System overview', home: 'Home', shortOrgs: 'Orgs', invited: 'Pending invitations', logins: 'Sign-ins (7 days)',
+        system: 'System status', server: 'Server', online: 'Reachable', offline: 'Unreachable',
+        version: 'Server version', database: 'Database', twoFactor: 'Two-factor sign-in',
+        provisioning: 'User setup', local: 'Local password', email: 'Email invitation',
+        active: 'Enabled', inactive: 'Disabled', refresh: 'Refresh', failed: 'Some information could not be loaded.',
+      },
       shell: { activeOrganization: 'Active organization', organizationContext: 'Organization context', switchOrganization: 'Switch to another organization', globalOrganization: 'Superadmin area', retryOrganizations: 'Reload organizations', navigation: 'Navigation', administration: 'Administration', legal: 'Legal texts', expand: 'Expand sidebar', collapse: 'Collapse sidebar' },
       chartExport: {
         name: 'Label', share: 'Share', noData: 'No data', bar: 'Bar',
@@ -1441,6 +1458,9 @@ export const resources = {
       orgDirectory: {
         roots: 'Top-level organisations',
         children: 'Sub-organisations',
+        rootsShort: 'Top-level',
+        childrenShort: 'Sub-orgs',
+        belongsTo: 'Part of {{name}}',
         root: 'Top-level organisation',
         child: 'Sub-organisation',
         childOf: 'Part of {{name}}',

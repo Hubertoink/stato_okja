@@ -9,6 +9,24 @@ und dieses Projekt hält sich an [Semantic Versioning](https://semver.org/lang/d
 
 ## [Unreleased]
 
+## [1.27.8] - 2026-12-22
+
+### Aktivitäten und Kalender
+
+- Ein Klick auf eine Aktivität öffnet am Desktop zuerst die kompakte Detailansicht. Über den Stift neben dem Schließen-Symbol wechseln Sie zur Bearbeitung.
+- In der Aktivitätenübersicht sowie in der Monats-, Wochen- und Tagesansicht des Kalenders bietet das Drei-Punkte-Menü die Aktionen „Info“, „Bearbeiten“ und „Löschen“. Vor dem Löschen erscheint eine Rückfrage mit Name und Datum der Aktivität.
+- Besuchermerkmale stehen in der Detailansicht direkt unter den Teilnehmerzahlen. Bei Merkmalen mit mehreren Antwortmöglichkeiten zeigt die Übersicht auch die Anzahl ohne Angabe.
+
+### Darstellung
+
+- Die Oberfläche verwendet einheitlich die kompakte Darstellung. Die Auswahl der Ansichtsgröße entfällt. Der StatO-Schriftzug in der Seitenleiste ist größer.
+- In der Systemübersicht entfällt die Schaltfläche „Aktualisieren“.
+
+### Hinweise zum Update
+
+- Sichern Sie vor dem Update die Datenbank und die Uploads. Der Wechsel von 1.27.7 auf 1.27.8 erfordert keine neue Datenbankmigration.
+- Die Windows-App zeigt die neue Oberfläche nach dem Update des verbundenen StatO-Servers an.
+
 ## [1.27.7] - 2026-12-22
 
 ### Systemverwaltung

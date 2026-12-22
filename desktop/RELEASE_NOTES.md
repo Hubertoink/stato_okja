@@ -2,9 +2,9 @@ StatO Desktop für Windows verbindet sich mit einer bestehenden StatO-Installati
 
 ### Version __VERSION__
 
-- Die Windows-App verwendet Electron 45.8.2.
-- Nach dem Serverupdate starten Superadmins in der Systemübersicht. Für die Arbeit in den Fachbereichen benötigen Sie ein separates Organisationskonto. Die Datenverwaltung bleibt vollständig verfügbar.
-- In der Benutzerliste einer Organisation können Sie beim Einladen die Rolle wählen. Die Organisation ist bereits vorausgewählt.
+- Nach dem Update des verbundenen StatO-Servers auf 1.27.8 öffnen Aktivitäten und Kalender zunächst die kompakte Detailansicht. Der Stift neben dem Schließen-Symbol führt zur Bearbeitung.
+- Über die drei Punkte können Sie eine Aktivität ansehen, direkt bearbeiten oder nach einer Rückfrage löschen.
+- Besuchermerkmale stehen direkt unter den Teilnehmerzahlen. Die Oberfläche verwendet einheitlich die kompakte Darstellung.
 
 ### Installation und einmaliger Umstieg
 

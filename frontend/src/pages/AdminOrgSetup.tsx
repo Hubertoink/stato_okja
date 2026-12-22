@@ -2,7 +2,7 @@ import { InvitationMessageField } from '@/components/InvitationMessageField';
 import { invitationFeedback } from '@/lib/invitationFeedback';
 import { OrganizationModuleControls } from '@/components/OrganizationModulesMenu';
 import { updateOrganizationModule, type OrganizationModule } from '@/lib/organizationModules';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import Modal from '@/components/Modal';
@@ -946,7 +946,7 @@ export default function AdminOrgSetup() {
   };
 
   return (
-    <div className="user-directory mx-auto px-3 sm:px-4">
+    <div className="user-directory org-page mx-auto px-3 sm:px-4">
       {new URLSearchParams(window.location.search).get('welcome') === '1' && (
         <section className="mb-6 rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-2)] p-5" aria-label="Erste Schritte">
           <h1 className="text-xl font-semibold">Willkommen bei StatO</h1>
@@ -971,28 +971,28 @@ export default function AdminOrgSetup() {
         filterLabel={t('orgDirectory.filter')}
         filters={[
           { key: 'all', label: t('orgDirectory.all'), count: orgs.length },
-          { key: 'roots', label: t('orgDirectory.roots'), count: roots },
-          { key: 'children', label: t('orgDirectory.children'), count: orgs.length - roots },
+          { key: 'roots', label: t('orgDirectory.roots'), shortLabel: t('orgDirectory.rootsShort'), count: roots },
+          { key: 'children', label: t('orgDirectory.children'), shortLabel: t('orgDirectory.childrenShort'), count: orgs.length - roots },
         ]}
         filter={filter}
         onFilterChange={setFilter}
       />
 
       <DemoHoverHint title={autoT('ui_d215130fe3a4')} description={autoT('ui_d390d709c7cd')}>
-        <section className="modern-card user-panel org-directory" aria-label={autoT('ui_4048d8ed39f2')}>
-          {loading ? <p role="status" className="p-8 text-center">{autoT('ui_240c23fcdd31')}</p> :
-            !visible.length ? <p className="p-8 text-center">{orgs.length ? t('orgDirectory.noResults') : autoT('ui_e7c1e646423c')}</p> :
-            <>
+        <section className="user-panel org-directory" aria-label={autoT('ui_4048d8ed39f2')}>
+          {loading ? <p role="status" className="modern-card p-8 text-center">{autoT('ui_240c23fcdd31')}</p> :
+            !visible.length ? <p className="modern-card p-8 text-center">{orgs.length ? t('orgDirectory.noResults') : autoT('ui_e7c1e646423c')}</p> :
+            <div className="modern-card org-frame">
               <div className="org-line org-labels" aria-hidden="true">
                 <span>{t('workflow.organization')}</span><span>{autoT('ui_bd26f3d230af')}</span><span>{t('orgDirectory.source')}</span>
               </div>
               <ul>
-                {visible.map(n => <OrgTree key={n.org.id} node={n} depth={0} filtered={filtered}
+                {visible.map(n => <OrgTree key={n.org.id} node={n} depth={0}
                   allOrgs={orgs} byId={byId} onMoved={reloadOrgs} onOpenSettings={setSettingsOrg}
                   onOpenBranding={setBrandingOrg} onSetModule={handleModule} onLocale={handleDefaultLocaleChange}
                   savingLocale={savingDefaultLocale} />)}
               </ul>
-            </>}
+            </div>}
         </section>
       </DemoHoverHint>
 
@@ -1194,18 +1194,24 @@ type DirectoryProps = {
   savingLocale: boolean;
 };
 
-function OrgTree({ node, depth, filtered, ...props }: DirectoryProps & {
+// Keep room for the action row on phones. Deeper cards name their parent instead.
+const mobileIndentLimit = 2;
+
+function OrgTree({ node, depth, ...props }: DirectoryProps & {
   node: OrgTreeNode;
   depth: number;
-  filtered: boolean;
 }) {
   const [expanded, setExpanded] = useState(true);
-  return <>
+  return <li>
     <OrgRow {...props} org={node.org} depth={depth} expanded={expanded}
-      childCount={node.children.length} onToggleExpand={filtered ? undefined : () => setExpanded(!expanded)} />
-    {!filtered && expanded && node.children.map(child =>
-      <OrgTree key={child.org.id} {...props} node={child} depth={depth + 1} filtered={false} />)}
-  </>;
+      childCount={node.children.length} onToggleExpand={node.children.length ? () => setExpanded(value => !value) : undefined} />
+    {expanded && node.children.length > 0 && (
+      <ul className={depth < mobileIndentLimit ? 'org-branch' : undefined}>
+        {node.children.map(child =>
+          <OrgTree key={child.org.id} {...props} node={child} depth={depth + 1} />)}
+      </ul>
+    )}
+  </li>;
 }
 
 function OrgActions({ org, close, branding, move, remove, onLocale, onSetModule, savingLocale }:
@@ -1250,6 +1256,8 @@ function OrgRow({
   const canConfigure = superadmin || (user?.role === 'org_admin' && org.id === user.orgId);
   const parent = org.parentId ? byId.get(org.parentId) : undefined;
   const source = sourceOf(org, byId);
+  const typeLabel = t(org.parentId ? 'orgDirectory.child' : 'orgDirectory.root');
+  const childLabel = t('orgDirectory.direct', { count: childCount });
   const [memberCount, setMemberCount] = useState<number | null>(null);
   const [copyMsg, setCopyMsg] = useState<string | null>(null);
   const [open, setOpen] = useState(false);
@@ -1373,23 +1381,31 @@ function OrgRow({
   };
 
   return (
-    <li>
+    <>
       <div className="org-line">
-        <div className="org-name" data-nested={!!depth} style={{ paddingInlineStart: `${Math.min(depth, 4) * 1.8}rem` }}>
+        <div className="org-name" data-nested={!!depth}
+          style={{ '--org-indent': `${Math.min(depth, 4) * 1.8}rem` } as CSSProperties}>
           <span className="org-symbol" data-child={!!org.parentId}>{org.parentId ? <House /> : <Building2 />}</span>
           <div className="min-w-0">
+            <span className="org-type">{typeLabel}</span>
             <Button className="org-link" variant="ghost" onClick={openMembers}>{org.name}</Button>
-            {childCount > 0 && onToggleExpand ?
-              <Button variant="ghost" className="org-link org-desc" onClick={onToggleExpand} aria-expanded={expanded}>
-                {expanded ? <ChevronDown /> : <ChevronRight />}{t('orgDirectory.direct', { count: childCount })}
+            {onToggleExpand ?
+              <Button variant="ghost" className="org-link org-desc" onClick={onToggleExpand} aria-expanded={expanded}
+                aria-label={childLabel} aria-description={org.name}>
+                {expanded ? <ChevronDown /> : <ChevronRight />}<span>{childLabel}</span>
               </Button> :
-              <span className="org-desc">{parent ? t('orgDirectory.childOf', { name: parent.name })
-                : t(org.parentId ? 'orgDirectory.child' : 'orgDirectory.root')}</span>}
+              <span className="org-desc">{parent ? t('orgDirectory.childOf', { name: parent.name }) : typeLabel}</span>}
+            {parent && (!depth || depth > mobileIndentLimit) && (
+              <span className="org-parent"><CornerDownRight />{t('orgDirectory.belongsTo', { name: parent.name })}</span>
+            )}
           </div>
         </div>
         <Button className="org-members" variant="ghost" aria-label={t('orgDirectory.usersFor', { name: org.name })} onClick={openMembers}>
           <Users />{memberCount ?? '–'}<span>{autoT('ui_bd26f3d230af')}</span>
         </Button>
+        {onToggleExpand && !expanded && (
+          <span className="org-source org-collapsed"><CornerDownRight />{childLabel}</span>
+        )}
         <span className="org-source">
           {source.type === 'from' ? <CornerDownRight /> : <Settings2 />}
           {source.type === 'unknown' ? '–' : source.type === 'from' ? t('orgDirectory.from', { name: source.name }) :
@@ -1708,7 +1724,7 @@ function OrgRow({
           }}
             />
         )}
-    </li>
+    </>
   );
 }
 

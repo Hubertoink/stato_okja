@@ -130,6 +130,9 @@ export const resources = {
       orgDirectory: {
         roots: 'Hauptorganisationen',
         children: 'Unterorganisationen',
+        rootsShort: 'Hauptorg.',
+        childrenShort: 'Unterorg.',
+        belongsTo: 'Gehört zu {{name}}',
         root: 'Hauptorganisation',
         child: 'Unterorganisation',
         childOf: 'Unterorganisation von {{name}}',
@@ -1441,6 +1444,9 @@ export const resources = {
       orgDirectory: {
         roots: 'Top-level organisations',
         children: 'Sub-organisations',
+        rootsShort: 'Top-level',
+        childrenShort: 'Sub-orgs',
+        belongsTo: 'Part of {{name}}',
         root: 'Top-level organisation',
         child: 'Sub-organisation',
         childOf: 'Part of {{name}}',

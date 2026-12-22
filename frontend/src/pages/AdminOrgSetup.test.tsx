@@ -64,6 +64,27 @@ beforeEach(() => {
 });
 
 describe('organisation directory', () => {
+  it('keeps siblings visible when a branch closes and identifies parents in flat results', async () => {
+    vi.mocked(listOrgs).mockResolvedValue([
+      root, child, { id: 'c', name: 'West', parentId: 'b' },
+      { id: 'd', name: 'Nord', parentId: 'a' }, { id: 'e', name: 'Treff', parentId: 'c' },
+    ]);
+    vi.mocked(listUsersByOrg).mockResolvedValue([]);
+    render(<QueryClientProvider client={new QueryClient()}><AdminOrgSetup /></QueryClientProvider>);
+    const branch = (await screen.findByText('Dudu')).closest('li')!;
+    expect(within(branch).getByText('Gehört zu West')).toBeInTheDocument();
+    const toggle = within(branch).getAllByRole('button', { name: '1 Unterorganisation' })[0];
+    fireEvent.click(toggle);
+    expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    expect(screen.queryByText('West')).not.toBeInTheDocument();
+    expect(screen.getByText('Nord')).toBeVisible();
+    fireEvent.click(toggle);
+    expect(screen.getByText('Treff')).toBeVisible();
+    click('Unterorganisationen (4)');
+    expect(screen.getByText('Gehört zu Dudu')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: '1 Unterorganisation' })).not.toBeInTheDocument();
+  });
+
   it('shows the hierarchy pills above the directory and selects one level at a time', async () => {
     vi.mocked(listOrgs).mockResolvedValue(orgs);
     vi.mocked(listUsersByOrg).mockResolvedValue([]);

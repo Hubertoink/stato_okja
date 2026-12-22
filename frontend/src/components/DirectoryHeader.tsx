@@ -19,7 +19,7 @@ type DirectoryHeaderProps<Key extends string> = {
   query: string;
   onQueryChange: (value: string) => void;
   filterLabel: string;
-  filters: { key: Key; label: string; count: number }[];
+  filters: { key: Key; label: string; shortLabel?: string; count: number }[];
   filter: Key;
   onFilterChange: (key: Key) => void;
 };
@@ -69,10 +69,14 @@ export function DirectoryHeader<Key extends string>({
       secondaryActions={
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="overview-filters" role="group" aria-label={filterLabel}>
-            {filters.map(({ key, label, count }) => (
+            {filters.map(({ key, label, shortLabel, count }) => (
               <Button key={key} size="sm" variant={filter === key ? 'primary' : 'secondary'}
+                aria-label={shortLabel ? `${label} (${count})` : undefined}
                 aria-pressed={filter === key} onClick={() => onFilterChange(key)}>
-                {label} ({count})
+                {shortLabel ? <>
+                  <span className="hidden min-[440px]:inline">{label} ({count})</span>
+                  <span className="min-[440px]:hidden">{shortLabel} ({count})</span>
+                </> : `${label} (${count})`}
               </Button>
             ))}
           </div>

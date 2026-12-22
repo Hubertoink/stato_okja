@@ -18,6 +18,11 @@ on:
 permissions:
   contents: read
 
+# Keep two pushes from changing the shared :dev tags during a rollout.
+concurrency:
+  group: ${{ github.event_name == 'push' && github.ref == 'refs/heads/dev' && 'stato-dev-publish' || github.run_id }}
+  cancel-in-progress: false
+
 env:
   # Avoid the pull-through mirror: missing cached layers return 404 without fallback.
   TRIVY_DB_REPOSITORY: ghcr.io/aquasecurity/trivy-db:2,public.ecr.aws/aquasecurity/trivy-db:2
@@ -323,6 +328,78 @@ jobs:
           api-base-url: ${{ (github.ref_type == 'tag' || github.ref == 'refs/heads/demo' || github.ref == 'refs/heads/dev') && '/api' || env.FRONTEND_API_BASE_URL }}
           dev-tools: ${{ github.ref == 'refs/heads/dev' && 'true' || 'false' }}
           demo-mode: ${{ github.ref == 'refs/heads/demo' && 'true' || 'false' }}
+
+  deploy-dev:
+    name: Deploy and verify StatO Dev
+    if: github.event_name == 'push' && github.ref == 'refs/heads/dev' && github.repository == 'Hubertoink/stato_okja'
+    needs: [backend, frontend, backup, frontend-onprem, distribution-test, security-scan]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    environment:
+      name: mittwald-dev
+      url: https://devapp.stato-okja.de
+    steps:
+      - name: Pull only Dev services and check the published revision
+        env:
+          BACKEND_PULL: ${{ secrets.MW_BACKEND_DEV_PULL }}
+          FRONTEND_PULL: ${{ secrets.MW_FRONTEND_DEV_PULL }}
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          node --input-type=module <<'JS'
+          import { setTimeout as sleep } from 'node:timers/promises';
+          const { GITHUB_SHA: sha, GITHUB_REPOSITORY: repo, GH_TOKEN: token } = process.env;
+          const get = (url, headers = {}) => fetch(url, {
+            headers: { 'cache-control': 'no-cache', ...headers },
+            redirect: 'error', signal: AbortSignal.timeout(12000)
+          });
+          const hooks = ['BACKEND_PULL', 'FRONTEND_PULL'].map(key => {
+            let url;
+            try { url = new URL(process.env[key]); } catch { throw Error('Missing Dev configuration'); }
+            if (url.origin !== 'https://api.mittwald.de' ||
+                !/^\/v2\/stacks\/[a-f0-9-]+\/webhooks\/pull-image$/.test(url.pathname) ||
+                !url.searchParams.get('token')) throw Error('Unexpected Dev webhook');
+            return url;
+          });
+          const ref = await get(`https://api.github.com/repos/${repo}/git/ref/heads/dev`,
+                                { Authorization: 'Bearer ' + token });
+          if (!ref.ok) throw Error('Cannot verify branch head');
+          if ((await ref.json()).object.sha !== sha) {
+            console.log('Superseded by another push');
+            process.exit(0);
+          }
+          async function pull(url) {
+            const response = await get(url).catch(() => null);
+            if (response?.status !== 204) throw Error('Dev image pull failed');
+          }
+          async function waitFor(name, check) {
+            for (let i = 0; i < 30; i++) {
+              await sleep(5000);
+              if (await check().catch(() => false)) return console.log(name + ' OK');
+            }
+            throw Error(name + ' check failed');
+          }
+          async function healthy(host) {
+            const response = await get('https://' + host + '/api/health');
+            return response.ok && (await response.json()).status === 'ok';
+          }
+          await pull(hooks[0]);
+          await sleep(15000);
+          await waitFor('Dev API', () => healthy('devapi.stato-okja.de'));
+          await pull(hooks[1]);
+          await waitFor('Dev frontend and API proxy', async () => {
+            const origin = 'https://devapp.stato-okja.de/';
+            const page = await get(origin + '?deploy=' + sha);
+            if (!page.ok) return false;
+            const asset = (await page.text()).match(/assets\/index-[\w-]+\.js/)?.[0];
+            if (!asset) return false;
+            const bundle = await get(origin + asset);
+            return bundle.ok && (await bundle.text()).includes(sha) && healthy('devapp.stato-okja.de');
+          });
+          JS
 
   frontend-stack:
     permissions:

@@ -2,9 +2,8 @@ StatO Desktop für Windows verbindet sich mit einer bestehenden StatO-Installati
 
 ### Version __VERSION__
 
-- Nach dem Update des verbundenen StatO-Servers auf 1.27.8 öffnen Aktivitäten und Kalender zunächst die kompakte Detailansicht. Der Stift neben dem Schließen-Symbol führt zur Bearbeitung.
-- Über die drei Punkte können Sie eine Aktivität ansehen, direkt bearbeiten oder nach einer Rückfrage löschen.
-- Besuchermerkmale stehen direkt unter den Teilnehmerzahlen. Die Oberfläche verwendet einheitlich die kompakte Darstellung.
+- Mit StatO-Server 1.27.9 benötigt die Animation auf der Anmeldeseite weniger Rechenleistung. Der Farbverlauf reagiert weiterhin auf Mausbewegungen.
+- Wenn Sie reduzierte Bewegung aktiviert haben, bleibt der Hintergrund ruhig. Die Änderung wird mit dem Server-Update wirksam.
 
 ### Installation und einmaliger Umstieg
 

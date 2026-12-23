@@ -373,9 +373,7 @@
 }
 
 .login-fluid-background {
-  /* Match the transparent export's scheme so dark themes do not give the
-   * iframe an opaque white canvas at the document boundary. */
-  color-scheme: normal;
+  /* The unpainted area shows the current login theme. */
   position: fixed;
   inset: 0;
   z-index: -1;

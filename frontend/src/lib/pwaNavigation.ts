@@ -1,6 +1,6 @@
 // Workbox matches pathname + search, so token query strings must be included.
 export const networkOnlyNavigationPatterns = [
-  // The animation has its own HTML document; never replace it with the SPA shell.
+  // Keep older clients from loading the app shell inside the retired login iframe.
   /^\/login-fluid\//,
   /^\/survey\//,
   /^\/(?:email-change|accept-invite|reset-password|reset-password-request)(?:[/?]|$)/,

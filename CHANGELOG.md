@@ -9,6 +9,18 @@ und dieses Projekt hält sich an [Semantic Versioning](https://semver.org/lang/d
 
 ## [Unreleased]
 
+## [1.27.9] - 2026-12-24
+
+### Anmeldung
+
+- Der animierte Farbverlauf auf der Anmeldeseite benötigt weniger Rechenleistung. Besonders auf hochauflösenden Bildschirmen und bei Mausbewegungen läuft die Animation flüssiger.
+- Farben und Bildausschnitt bleiben erhalten. Die Körnung bleibt jetzt an Ort und Stelle. Bei aktivierter Einstellung für reduzierte Bewegung erscheint ein Standbild.
+
+### Hinweise zum Update
+
+- Sichern Sie vor dem Update die Datenbank und die Uploads. Der Wechsel von 1.27.8 auf 1.27.9 erfordert keine neue Datenbankmigration.
+- Die Windows-App zeigt die optimierte Anmeldung nach dem Update des verbundenen StatO-Servers an.
+
 ## [1.27.8] - 2026-12-22
 
 ### Aktivitäten und Kalender

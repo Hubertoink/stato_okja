@@ -4,6 +4,7 @@ import {
   useRef,
   useState,
   type ButtonHTMLAttributes,
+  type CSSProperties,
   type RefObject,
 } from 'react';
 import { createPortal } from 'react-dom';
@@ -32,7 +33,7 @@ export function SelectTrigger({ field, label, className, ...props }: Props) {
   const search = useRef({ text: '', time: 0 });
   const position = useAnchoredPopoverPosition(open, panel, button);
   const [options, setOptions] = useState<HTMLOptionElement[]>([]);
-  const [width, setWidth] = useState(220);
+  const [triggerWidth, setTriggerWidth] = useState(0);
 
   useLayoutEffect(() => {
     if (!open) return;
@@ -77,7 +78,7 @@ export function SelectTrigger({ field, label, className, ...props }: Props) {
   function expand() {
     const select = field.current;
     if (!select || select.disabled) return;
-    setWidth(Math.max(220, button.current?.offsetWidth ?? 0));
+    setTriggerWidth(button.current?.offsetWidth ?? 0);
     search.current = { text: '', time: 0 };
     const current = select.selectedOptions[0];
     setActive(
@@ -168,7 +169,7 @@ export function SelectTrigger({ field, label, className, ...props }: Props) {
               props['aria-label'] ? undefined : props['aria-labelledby'] || triggerId
             }
             aria-label={props['aria-label']}
-            style={{ width, ...position }}
+            style={{ '--select-trigger-width': `${triggerWidth}px`, ...position } as CSSProperties}
             onPointerDown={(event) => event.stopPropagation()}
             onMouseDown={(event) => event.preventDefault()}
             onClick={(event) => event.stopPropagation()}

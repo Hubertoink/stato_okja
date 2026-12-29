@@ -1,3 +1,4 @@
+import { Select } from '@/components/ui/Field';
 import { useState, useMemo } from 'react';
 import { createPortal } from 'react-dom';
 import { Clock3, Play, Users, CheckCircle, Minimize2, ChevronRight } from 'lucide-react';
@@ -181,7 +182,7 @@ export default function QuickTally({ onClose, onMinimize }: QuickTallyProps) {
             {/* Location */}
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-2">{autoT('ui_f06eb42b42fa')}</label>
-              <select
+              <Select
                 value={selectedLocationId}
                 onChange={(e) => setSelectedLocationId(e.target.value)}
                 className="w-full border border-gray-300 rounded-xl px-4 py-3 text-lg focus:ring-2 focus:ring-viridian focus:border-viridian transition-colors"
@@ -192,7 +193,7 @@ export default function QuickTally({ onClose, onMinimize }: QuickTallyProps) {
                     {l.name}
                   </option>
                 ))}
-              </select>
+              </Select>
             </div>
 
             {/* Start Time */}

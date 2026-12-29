@@ -1026,7 +1026,7 @@ export default function AdminOrgSetup() {
             </label>
             {isSuperadmin ? (
               <>
-                <select
+                <Select
                   value={parentId}
                   onChange={(e) => setParentId((e.target.value || 'root') as 'root' | string)}
                   className="border rounded-lg px-3 py-2 w-full focus:ring-2 focus:ring-viridian focus:border-viridian"
@@ -1037,7 +1037,7 @@ export default function AdminOrgSetup() {
                       {o.name}
                     </option>
                   ))}
-                </select>
+                </Select>
                 <p className="text-xs text-gray-500 mt-1">{autoT('ui_79f38132024b')}</p>
               </>
             ) : (
@@ -1503,7 +1503,7 @@ function OrgRow({
             <label className="block text-sm font-medium text-gray-700 mb-2">
               {autoT('ui_a8f567062b93')}
             </label>
-            <select
+            <Select
               className="w-full border rounded-lg px-3 py-2 bg-white"
               value={movePicker.targetParentId ?? ''}
               onChange={(event) => {
@@ -1514,7 +1514,7 @@ function OrgRow({
               {validParents.map(({ o, depth: d }) => (
                 <option key={o.id} value={o.id}>{`${'  '.repeat(d)}${o.name}`}</option>
               ))}
-            </select>
+            </Select>
             <p className="text-xs text-gray-500 mt-2">
               {autoT('ui_ef3870c3c5d7')}
               <strong>

@@ -1,3 +1,4 @@
+import { chooseOption } from '@/test/chooseOption';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import OrgUserManagement, { UserRow } from './OrgUserManagement';
@@ -122,10 +123,10 @@ describe('pending invitations in the user list', () => {
     openMenu();
     expect(screen.getByRole('button', { name: 'Benutzerkonto löschen' })).toBeVisible();
     fireEvent.click(screen.getByRole('button', { name: 'Rolle ändern' }));
-    fireEvent.change(screen.getByRole('combobox', { name: 'Organisation' }), { target: { value: 'west' } });
+    chooseOption(screen.getByRole('combobox', { name: 'Organisation' }), 'west');
     const role = screen.getByRole('combobox', { name: 'Neue Rolle' });
     expect(role).toHaveValue('org_admin');
-    fireEvent.change(role, { target: { value: 'user' } });
+    chooseOption(role, 'user');
     fireEvent.click(screen.getByRole('button', { name: 'Rolle ändern' }));
     await waitFor(() => expect(updateUserApi).toHaveBeenCalledExactlyOnceWith('pending', { orgId: 'west', role: 'user' }));
   });

@@ -1,3 +1,5 @@
+import { EditorFold, MobileChoice, useMobileEditor } from '@/components/MobileEditorFields';
+import MobileProjectMedia from './MobileProjectMedia';
 import { CategoryChips } from '@/components/CategoryChips';
 import { TimeRangeFields, useTimeRangeFields } from '@/components/TimeRangeFields';
 import AnnualTargetCards from '@/components/AnnualTargetCards';
@@ -20,6 +22,7 @@ import {
   useRemoveProject,
 } from '@/lib/projects';
 import {
+  Clock, Folder, Palette, Tags,
   Layers,
   X,
   Users,
@@ -91,7 +94,7 @@ import {
   IconButton,
 } from '@/components/ui/Button';
 import { EditorActions } from '@/components/ui/EditorFrame';
-import { fieldControlClassName } from '@/components/ui/Field';
+import { Select, fieldControlClassName } from '@/components/ui/Field';
 import { HeaderFilterButton, HeaderSearchAction } from '@/components/ui/HeaderActions';
 import ProjectsFilterDrawer from '@/components/ProjectsFilterDrawer';
 import { matchesProjectFilters } from '@/lib/projectsFilters';
@@ -767,6 +770,8 @@ function ProjectForm({
   const documentInputRef = useRef<HTMLInputElement | null>(null);
   const templateRunIdRef = useRef(0);
   const [selectedTemplateKey, setSelectedTemplateKey] = useState<string>('');
+  const mobile = useMobileEditor();
+  const [uploading, setUploading] = useState(false);
   const [applyingTemplate, setApplyingTemplate] = useState(false);
   const [showTemplates, setShowTemplates] = useState(false);
   const [archiving, setArchiving] = useState(false);
@@ -833,8 +838,18 @@ function ProjectForm({
   const canCreateOwnCategories = Boolean(taxonomyAccess?.categories.canCreateOwn);
   const canManageStaff = Boolean(user && (user.role === 'superadmin' || user.role === 'org_admin'));
 
-  const uploadImage = useCallback(async (file: File) => {
+  const uploadImage = useCallback(async (source: File | ProjectTemplate['image']) => {
+    setUploading(true);
     try {
+      let file: File;
+      if (source instanceof File) {
+        file = source;
+      } else {
+        const response = await fetch(source.fetchUrl);
+        if (!response.ok) throw new Error(autoT('ui_8f4c305e8e67'));
+        const blob = await response.blob();
+        file = new File([blob], source.filename, { type: blob.type || 'image/jpeg' });
+      }
       const processed = await processImageForUpload(file);
       const fd = new FormData();
       fd.append('file', processed.file);
@@ -862,6 +877,8 @@ function ProjectForm({
         title: autoT('ui_8f4c305e8e67'),
         message: `${msg} (Max ${Math.round(MAX_IMAGE_BYTES / (1024 * 1024))}MB, wird auf ${600}px Breite reduziert)`,
       });
+    } finally {
+      setUploading(false);
     }
   }, []);
 
@@ -1183,7 +1200,7 @@ function ProjectForm({
   }, [documentIssue.open, imageIssue.open, onCancel, requestDiscard]);
 
   const handleSave = useCallback(() => {
-    if (saving || submitLockedRef.current) return;
+    if (saving || uploading || submitLockedRef.current) return;
 
     if (isTitleMissing) {
       setShowTitleValidation(true);
@@ -1269,7 +1286,7 @@ function ProjectForm({
       pendingDocuments,
       removedDocumentIds,
     });
-  }, [form, isTitleMissing, onSubmit, pendingDocuments, removedDocumentIds, saving, staff, timeRange.validate]);
+  }, [form, isTitleMissing, onSubmit, pendingDocuments, removedDocumentIds, saving, uploading, staff, timeRange.validate]);
 
   useEffect(() => {
     // Existing projects must remain untouched while opening the editor. The
@@ -1351,7 +1368,7 @@ function ProjectForm({
               style={{ color: 'var(--text-primary)' }}
             >
               <Paperclip className="w-4 h-4" style={{ color: 'var(--viridian)' }} />
-              {autoT('ui_69b8dc1598cc')}
+              {mobile ? t('common:mobileEditor.documents') : autoT('ui_69b8dc1598cc')}
             </span>
             {documentsExpanded && (
               <span className="mt-1 block text-xs" style={{ color: 'var(--text-muted)' }}>
@@ -1360,6 +1377,7 @@ function ProjectForm({
             )}
           </span>
         </button>
+        {(!mobile || documentsExpanded) && (
         <button
           type="button"
           onClick={() => {
@@ -1375,6 +1393,7 @@ function ProjectForm({
         >
           {autoT('ui_68c7239005dd')}
         </button>
+        )}
         <input
           ref={documentInputRef}
           type="file"
@@ -1821,6 +1840,68 @@ function ProjectForm({
     );
   };
 
+  const standardTimes = (
+    <TimeRangeFields
+      range={timeRange}
+      startLabel={autoT('ui_4aa533c84189')}
+      endLabel={autoT('ui_352471b9c9cc')}
+      columns="grid-cols-1 md:grid-cols-2"
+      onStartChange={(value) => update('defaultStartTime', value)}
+      onEndChange={(value) => update('defaultEndTime', value)}
+    />
+  );
+
+  const staffFields = (
+    <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
+      {renderStaffSelectorCard({
+        label: autoT('ui_93d76ef57f64'),
+        field: 'defaultStaff',
+        roles: ['lead', 'employee'],
+        emptyLabel: autoT('ui_05425eed16e6'),
+        createRole: 'employee',
+      })}
+      {renderStaffSelectorCard({
+        label: autoT('ui_03c0ef3f0a42'),
+        field: 'defaultVolunteers',
+        roles: ['volunteer', 'helper'],
+        emptyLabel: autoT('ui_191d98a5f4a2'),
+        createRole: 'volunteer',
+      })}
+    </div>
+  );
+
+  const descriptionField = (
+    <div>
+      <label id="project-description-label" className="block text-sm font-medium mb-1">
+        {autoT('ui_b3c8defcacc0')}
+      </label>
+      <RichTextEditor
+        value={normalizeProjectDescriptionHtml(form.description)}
+        onChange={handleDescriptionChange}
+        placeholder={autoT('ui_76aff3f51c45')}
+        containerProps={{
+          className: 'project-rich-text-editor',
+          'aria-labelledby': 'project-description-label',
+        }}
+      >
+        <Toolbar>
+          <BtnUndo title={autoT('ui_b626f2e45925')} />
+          <BtnRedo title={autoT('ui_6a36d3b72de1')} />
+          <Separator />
+          <BtnStyles title={autoT('ui_041a5dec481d')} />
+          <Separator />
+          <BtnBold title={autoT('ui_acf4dbde9afe')} />
+          <BtnItalic title={autoT('ui_8a921708bc72')} />
+          <Separator />
+          <BtnBulletList title={autoT('ui_4231be174728')} />
+          <BtnNumberedList title={autoT('ui_2f862a25f3a2')} />
+          <Separator />
+          <BtnClearFormatting title={autoT('ui_938bacda8725')} />
+        </Toolbar>
+      </RichTextEditor>
+    </div>
+  );
+
   return (
     <>
       <Modal
@@ -1829,6 +1910,7 @@ function ProjectForm({
         title={initial?.id ? autoT('ui_82ef22dfb102') : autoT('ui_4bc9d33f94ce')}
         maxWidth="5xl"
         variant="form"
+        mobileEditor="project"
         headerActions={
           initial?.id ? (
             <span
@@ -1853,17 +1935,17 @@ function ProjectForm({
           onDragOver={(e) => e.preventDefault()}
           onDrop={onDrop}
         >
-          <div className="min-h-0 flex-1 overflow-y-auto px-4 py-4 md:px-5 md:py-5">
+          <div className={mobile ? 'me-scroll' : 'min-h-0 flex-1 overflow-y-auto px-4 py-4 md:px-5 md:py-5'}>
             {initial?.id && <AnnualTargetCards compact scope={{ projectId: initial.id }} />}
             {!initial?.id && (
               <div className="mb-4">
                 <button
                   type="button"
                   onClick={() => setShowTemplates((s) => !s)}
-                  className="flex items-center gap-2 text-sm font-medium text-viridian hover:underline"
+                  className={mobile ? 'me-template' : 'flex items-center gap-2 text-sm font-medium text-viridian hover:underline'}
                 >
                   <Layers className="w-4 h-4" />
-                  {showTemplates ? autoT('ui_7ab64d33d06d') : autoT('ui_78704e7ad37d')}
+                  {showTemplates ? autoT('ui_7ab64d33d06d') : mobile ? t('common:mobileEditor.template') : autoT('ui_78704e7ad37d')}
                   <span className="text-xs text-gray-500">
                     {selectedTemplateKey ? autoT('ui_5f38ce090c08') : ''}
                   </span>
@@ -1898,7 +1980,7 @@ function ProjectForm({
                             ? 'border-viridian ring-2 ring-viridian/30'
                             : 'border-gray-200'
                         }`}
-                        disabled={applyingTemplate}
+                        disabled={applyingTemplate || uploading}
                         title={autoT('ui_8165a84b8a72')}
                       >
                         {autoT('ui_8165a84b8a72')}
@@ -1913,7 +1995,7 @@ function ProjectForm({
                               ? 'border-viridian ring-2 ring-viridian/30'
                               : 'border-gray-200'
                           }`}
-                          disabled={applyingTemplate}
+                          disabled={applyingTemplate || uploading}
                           title={tpl.label}
                         >
                           <img
@@ -1945,7 +2027,7 @@ function ProjectForm({
                                 ? 'border-viridian ring-2 ring-viridian/30'
                                 : 'border-gray-200'
                             }`}
-                            disabled={applyingTemplate}
+                            disabled={applyingTemplate || uploading}
                             title={t.title}
                           >
                             {t.imageUrl ? (
@@ -1978,9 +2060,9 @@ function ProjectForm({
             )}
 
             <div className="space-y-3">
-              <section className={projectSectionClassName} style={projectSectionStyle}>
-                {renderSectionHeader('Basisinformationen')}
-                <div className="space-y-3">
+              <section className={mobile ? 'me-card me-project-info' : projectSectionClassName} style={mobile ? undefined : projectSectionStyle}>
+                {!mobile && renderSectionHeader('Basisinformationen')}
+                <div className={mobile ? '' : 'space-y-3'}>
                   <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
                     <div>
                       <label className="block text-sm font-medium mb-1" htmlFor="project-title">
@@ -2013,7 +2095,7 @@ function ProjectForm({
                       <label className="block text-sm font-medium mb-1" htmlFor="project-type">
                         {autoT('ui_79a5c2576972')}
                       </label>
-                      <select
+                      <Select
                         id="project-type"
                         value={form.type || 'project_open'}
                         onChange={(e) => {
@@ -2032,7 +2114,7 @@ function ProjectForm({
                         <option value="project_closed">{autoT('ui_8f256393653e')}</option>
                         <option value="event">{autoT('ui_e6fdb4cc8ce5')}</option>
                         <option value="outreach">{autoT('ui_3c1538690eb7')}</option>
-                      </select>
+                      </Select>
                     </div>
                   </div>
                   <div>
@@ -2050,24 +2132,49 @@ function ProjectForm({
                       className={projectFieldClassName}
                     />
                   </div>
-                  {form.type !== 'open_door' ? renderCategorySelector() : null}
-                  {renderTagSelector()}
-                  <div className="border-t border-[var(--border-subtle)] pt-3">
+                  {mobile ? <>
+                    {form.type !== 'open_door' && <MobileChoice label={t('common:mobileEditor.category')} icon={Folder}
+                      items={categories} ids={form.categoryId ? [form.categoryId] : []}
+                      onChange={([id]) => update('categoryId', id || null)}
+                      onCreate={canCreateOwnCategories ? () => setCategoryCreateOpen(true) : undefined} />}
+                    <MobileChoice label={t('filters.tags')} icon={Tags} multiple
+                      items={tags?.map(tag => ({ ...tag, id: tag.name }))} ids={Array.from(selectedTags)}
+                      onChange={names => update('tag', names.join(', '))}
+                      onCreate={canCreateOwnTags ? () => setTagCreateOpen(true) : undefined} />
+                  </> : <>
+                    {form.type !== 'open_door' ? renderCategorySelector() : null}
+                    {renderTagSelector()}
+                  </>}
+                  {!mobile && <div className="border-t border-[var(--border-subtle)] pt-3">
                     <h5 className="mb-2 text-sm font-semibold text-[var(--text-primary)]">
                       Standardzeiten für Aktivitäten
                     </h5>
-                    <TimeRangeFields
-                      range={timeRange}
-                      startLabel={autoT('ui_4aa533c84189')}
-                      endLabel={autoT('ui_352471b9c9cc')}
-                      columns="grid-cols-1 md:grid-cols-2"
-                      onStartChange={(value) => update('defaultStartTime', value)}
-                      onEndChange={(value) => update('defaultEndTime', value)}
-                    />
-                  </div>
+                    {standardTimes}
+                  </div>}
                 </div>
               </section>
 
+              {mobile ? <>
+                <h3 className="me-section">{t('common:mobileEditor.projectDetails')}</h3>
+                <section className="me-card">
+                  <EditorFold icon={Clock} label={t('common:mobileEditor.times')}
+                    value={[form.defaultStartTime, form.defaultEndTime].filter(Boolean).join(' – ')}>
+                    {standardTimes}
+                  </EditorFold>
+                  <EditorFold icon={Users} label={t('common:mobileEditor.team')}
+                    value={[form.defaultStaff, form.defaultVolunteers].filter(Boolean).join(', ')}>
+                    {staffFields}
+                  </EditorFold>
+                  <EditorFold icon={Palette} label={t('common:mobileEditor.appearance')}
+                    value={<span className="me-dot" style={{ backgroundColor: form.color || '#7aa39a' }} />}>
+                    <MobileProjectMedia image={form.imageUrl} color={form.color || '#7aa39a'} busy={uploading || applyingTemplate}
+                      onColor={color => update('color', color)} onImage={uploadImage}
+                      onRemove={() => setForm(f => ({ ...f, imageUrl: '', imageSize: null }))} />
+                  </EditorFold>
+                  <div className="me-docs">{renderDocumentManager()}</div>
+                  <EditorFold icon={FileText} label={autoT('ui_b3c8defcacc0')}>{descriptionField}</EditorFold>
+                </section>
+              </> : <>
               <div className="grid grid-cols-1 items-start gap-3 xl:grid-cols-2">
                 <section className={projectSectionClassName} style={projectSectionStyle}>
                   {renderSectionHeader('Bild & Farbe')}
@@ -2088,22 +2195,7 @@ function ProjectForm({
 
                 <section className={projectSectionClassName} style={projectSectionStyle}>
                   {renderSectionHeader('Team & Rollen')}
-                  <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
-                    {renderStaffSelectorCard({
-                      label: autoT('ui_93d76ef57f64'),
-                      field: 'defaultStaff',
-                      roles: ['lead', 'employee'],
-                      emptyLabel: autoT('ui_05425eed16e6'),
-                      createRole: 'employee',
-                    })}
-                    {renderStaffSelectorCard({
-                      label: autoT('ui_03c0ef3f0a42'),
-                      field: 'defaultVolunteers',
-                      roles: ['volunteer', 'helper'],
-                      emptyLabel: autoT('ui_191d98a5f4a2'),
-                      createRole: 'volunteer',
-                    })}
-                  </div>
+                  {staffFields}
                 </section>
               </div>
 
@@ -2114,36 +2206,9 @@ function ProjectForm({
 
               <section className={projectSectionClassName} style={projectSectionStyle}>
                 {renderSectionHeader('Beschreibung')}
-                <div>
-                  <label id="project-description-label" className="block text-sm font-medium mb-1">
-                    {autoT('ui_b3c8defcacc0')}
-                  </label>
-                  <RichTextEditor
-                    value={normalizeProjectDescriptionHtml(form.description)}
-                    onChange={handleDescriptionChange}
-                    placeholder={autoT('ui_76aff3f51c45')}
-                    containerProps={{
-                      className: 'project-rich-text-editor',
-                      'aria-labelledby': 'project-description-label',
-                    }}
-                  >
-                    <Toolbar>
-                      <BtnUndo title={autoT('ui_b626f2e45925')} />
-                      <BtnRedo title={autoT('ui_6a36d3b72de1')} />
-                      <Separator />
-                      <BtnStyles title={autoT('ui_041a5dec481d')} />
-                      <Separator />
-                      <BtnBold title={autoT('ui_acf4dbde9afe')} />
-                      <BtnItalic title={autoT('ui_8a921708bc72')} />
-                      <Separator />
-                      <BtnBulletList title={autoT('ui_4231be174728')} />
-                      <BtnNumberedList title={autoT('ui_2f862a25f3a2')} />
-                      <Separator />
-                      <BtnClearFormatting title={autoT('ui_938bacda8725')} />
-                    </Toolbar>
-                  </RichTextEditor>
-                </div>
+                  {descriptionField}
               </section>
+              </>}
             </div>
           </div>
 
@@ -2175,7 +2240,7 @@ function ProjectForm({
                 onClick={handleSave}
                 disabled={
                   isTitleMissing ||
-                  saving ||
+                  saving || uploading ||
                   applyingTemplate ||
                   archiving ||
                   deleting

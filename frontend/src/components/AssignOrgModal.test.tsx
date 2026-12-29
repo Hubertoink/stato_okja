@@ -1,3 +1,4 @@
+import { chooseOption } from '@/test/chooseOption';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import AssignOrgModal from './AssignOrgModal';
@@ -24,10 +25,10 @@ describe('organisation access management', () => {
     expect(screen.queryByLabelText('Zugang zu Nord entfernen')).toBeNull();
     const save = screen.getByRole('button', { name: 'Zugänge speichern' });
     expect(save).toBeDisabled();
-    fireEvent.change(screen.getByLabelText('Rolle für West'), { target: { value: 'org_admin' } });
+    chooseOption(screen.getByLabelText('Rolle für West'), 'org_admin');
     fireEvent.click(screen.getByRole('checkbox', { name: /Ost/ }));
     expect(screen.getByLabelText('Rolle für Ost')).toHaveValue('user');
-    fireEvent.change(screen.getByLabelText('Rolle für Ost'), { target: { value: 'editor' } });
+    chooseOption(screen.getByLabelText('Rolle für Ost'), 'editor');
     fireEvent.click(save);
     expect(onAssign).toHaveBeenCalledExactlyOnceWith([
       { orgId: 'West', role: 'org_admin' },

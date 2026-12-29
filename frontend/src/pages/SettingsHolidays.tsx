@@ -1,3 +1,4 @@
+import { Select } from '@/components/ui/Field';
 import type React from 'react';
 import { useEffect, useMemo, useState } from 'react';
 import { germanStates as states, type StateCode } from '@/lib/holidays';
@@ -52,7 +53,7 @@ export default function SettingsHolidays() {
 
       <div className="flex flex-col sm:flex-row gap-3 items-start sm:items-center">
         <label className="text-gray-700 font-medium">{t('holidays.state')}</label>
-        <select
+        <Select
           className="border rounded px-3 py-2"
           value={selected}
           onChange={(e: React.ChangeEvent<HTMLSelectElement>) =>
@@ -65,7 +66,7 @@ export default function SettingsHolidays() {
               {s.name}
             </option>
           ))}
-        </select>
+        </Select>
         <label className="inline-flex items-center gap-2 text-gray-700">
           <input
             type="checkbox"

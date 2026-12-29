@@ -9,6 +9,24 @@ und dieses Projekt hält sich an [Semantic Versioning](https://semver.org/lang/d
 
 ## [Unreleased]
 
+## [1.27.11] - 2026-12-29
+
+### Mobile Formulare
+
+- Aktivitäten, Logbucheinträge, Umfragen und Projekte haben auf dem Smartphone einen einheitlichen Aufbau. Der Titel erscheint in der gewählten Akzentfarbe und die Schaltfläche zum Speichern bleibt beim Scrollen erreichbar.
+- Den Titel einer Aktivität können Sie direkt in der Kopfzeile bearbeiten. Die Kategorie steht unter dem Standort. Bei Aktivitäten und Projekten zeigt die Auswahl die Farben der Kategorien.
+- Für Projektbilder gibt es eine eigene Dateiauswahl. In Umfragen lassen sich die Grunddaten und Fragen in getrennten Ansichten bearbeiten.
+
+### Auswahlmenüs
+
+- Eintragsart und Sichtbarkeit im Logbuch, Antwortformate in Umfragen und weitere Auswahlfelder verwenden das StatO-Design. Auf dem Desktop orientieren sich Schriftgröße und Zeilenhöhe am Statusmenü „Stattgefunden“. Auf Touchgeräten bleiben die Einträge größer.
+- Mit den Pfeiltasten können Sie durch die Liste navigieren. Die Eingabetaste übernimmt die Auswahl, die Escape-Taste schließt die Liste und lässt das Formular geöffnet.
+
+### Hinweise zum Update
+
+- Sichern Sie vor dem Update die Datenbank und die Uploads. Der Wechsel von 1.27.10 auf 1.27.11 erfordert keine neue Datenbankmigration.
+- Die Windows-App zeigt die neuen Auswahlmenüs nach dem Update des verbundenen StatO-Servers an.
+
 ## [1.27.10] - 2026-12-29
 
 ### Statistik

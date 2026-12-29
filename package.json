@@ -1,6 +1,6 @@
 {
   "name": "stato",
-  "version": "1.27.10",
+  "version": "1.27.11",
   "description": "OKJA Statistik- und Dokumentationssystem",
   "private": true,
   "workspaces": [

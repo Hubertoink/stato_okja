@@ -506,7 +506,7 @@ export function UserRow({
                 <HelpCircle className="h-4 w-4" />
               </button>
             </div>
-            <select
+            <Select
               className="border rounded-lg px-3 py-2 w-full focus:ring-2 focus:ring-viridian focus:border-viridian"
               aria-label={autoT('ui_1fca361cd80f')}
               disabled={savingRole}
@@ -516,7 +516,7 @@ export function UserRow({
               <option value="user">{autoT('ui_bd26f3d230af')}</option>
               <option value="editor">Editor</option>
               <option value="org_admin">{autoT('ui_1eda23758be9')}</option>
-            </select>
+            </Select>
             {roleHelpOpen && (
               <div className="mt-3 space-y-2 rounded-lg border border-gray-200 bg-gray-50 px-3 py-3 text-xs text-gray-600">
                 <p className="font-semibold text-gray-800">{t('roles.descriptions.title')}</p>

@@ -284,7 +284,7 @@
 .rule-origin + p, .rule-changes:not(:empty) { margin-top: .625rem; }
 .rule-changes p { color: var(--viridian); }
 .rule-target { justify-content: space-between; margin-bottom: 1rem; }
-.rule-target select { max-width: 64%; }
+.rule-target .stato-select { max-width: 64%; }
 .rule-bar { padding: .625rem 1.5rem; font-size: .8125rem; flex-wrap: wrap; }
 .rule-bar > button { margin-left: auto; }
 .rule-permission { gap: .625rem; }

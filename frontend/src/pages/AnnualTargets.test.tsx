@@ -1,3 +1,4 @@
+import { chooseOption } from '@/test/chooseOption';
 import DashboardAnnualTargets from '@/components/DashboardAnnualTargets';
 import { cleanup, fireEvent, render, screen, within, waitFor } from '@testing-library/react';
 import { MemoryRouter, useLocation } from 'react-router-dom';
@@ -329,7 +330,7 @@ describe('Annual target UI permissions and flows', () => {
     fireEvent.change(screen.getByLabelText('Titel'), {
       target: { value: 'Medienwerkstatt Besuche' },
     });
-    fireEvent.change(screen.getByLabelText('Kennzahl'), { target: { value: 'participant_total' } });
+    chooseOption(screen.getByLabelText('Kennzahl'), 'participant_total');
     fireEvent.change(screen.getByLabelText('Zielwert'), { target: { value: '250' } });
     fireEvent.click(screen.getByRole('button', { name: 'Entwurf speichern' }));
     expect(state.mutate).toHaveBeenCalledWith(
@@ -518,9 +519,9 @@ describe('Annual target UI permissions and flows', () => {
     fireEvent.change(screen.getByLabelText('Titel'), {
       target: { value: 'Medienwerkstatt Besuche' },
     });
-    fireEvent.change(screen.getByLabelText('Kennzahl'), { target: { value: 'participant_total' } });
+    chooseOption(screen.getByLabelText('Kennzahl'), 'participant_total');
     fireEvent.change(screen.getByLabelText('Zielwert'), { target: { value: '250' } });
-    fireEvent.change(screen.getByLabelText('Geltungsbereich'), { target: { value: 'project' } });
+    chooseOption(screen.getByLabelText('Geltungsbereich'), 'project');
     expect(screen.getByRole('button', { name: 'Entwurf speichern' })).toBeDisabled();
     fireEvent.click(screen.getByRole('button', { name: 'Projekt auswählen' }));
     fireEvent.click(screen.getByRole('button', { name: /Medienwerkstatt/ }));
@@ -591,13 +592,11 @@ describe('Annual target UI permissions and flows', () => {
     show();
     fireEvent.click(screen.getByRole('button', { name: 'Ziel hinzufügen' }));
     fireEvent.change(screen.getByLabelText('Titel'), { target: { value: 'Winterangebot' } });
-    fireEvent.change(screen.getByLabelText('Zielzeitraum'), { target: { value: 'custom' } });
+    chooseOption(screen.getByLabelText('Zielzeitraum'), 'custom');
     fireEvent.change(screen.getByLabelText('Von'), { target: { value: '2024-12-01' } });
     fireEvent.change(screen.getByLabelText('Bis'), { target: { value: '2025-03-31' } });
-    fireEvent.change(screen.getByLabelText('Kennzahl'), {
-      target: { value: 'female_share_percent' },
-    });
-    fireEvent.change(screen.getByLabelText('Vorgabe'), { target: { value: 'range' } });
+    chooseOption(screen.getByLabelText('Kennzahl'), 'female_share_percent');
+    chooseOption(screen.getByLabelText('Vorgabe'), 'range');
     expect(screen.getByLabelText('Untere Grenze (%)')).toHaveAttribute('max', '100');
     expect(screen.getByLabelText('Obere Grenze (%)')).toHaveAttribute('max', '100');
     fireEvent.change(screen.getByLabelText('Untere Grenze (%)'), { target: { value: '30' } });
@@ -615,7 +614,7 @@ describe('Annual target UI permissions and flows', () => {
       }),
       expect.anything(),
     );
-    fireEvent.change(screen.getByLabelText('Zielzeitraum'), { target: { value: 'year' } });
+    chooseOption(screen.getByLabelText('Zielzeitraum'), 'year');
     fireEvent.click(screen.getByRole('button', { name: 'Entwurf speichern' }));
     expect(state.mutate).toHaveBeenLastCalledWith(
       expect.objectContaining({

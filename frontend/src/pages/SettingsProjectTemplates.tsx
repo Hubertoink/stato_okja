@@ -1,3 +1,4 @@
+import { Select } from '@/components/ui/Field';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Save as SaveIcon } from 'lucide-react';
 import { api } from '@/lib/api';
@@ -413,7 +414,7 @@ export default function SettingsProjectTemplates() {
                 </div>
                 <div>
                   <label className="block text-sm font-medium mb-1">{autoT('ui_79a5c2576972')}</label>
-                  <select
+                  <Select
                     value={(form.type as string) || 'project_open'}
                     onChange={(e) =>
                       setForm((f) => ({ ...f, type: e.target.value as ProjectTemplateDto['type'] }))
@@ -425,7 +426,7 @@ export default function SettingsProjectTemplates() {
                     <option value="project_closed">{autoT('ui_8f256393653e')}</option>
                     <option value="event">{autoT('ui_e6fdb4cc8ce5')}</option>
                     <option value="outreach">{autoT('ui_3c1538690eb7')}</option>
-                  </select>
+                  </Select>
                 </div>
                 <div>
                   <label className="block text-sm font-medium mb-1">{autoT('ui_10f540533857')}</label>

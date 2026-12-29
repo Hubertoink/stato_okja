@@ -1,3 +1,4 @@
+import './mobileEditor.css';
 import type { HTMLAttributes, ReactNode } from 'react';
 import { ModalCloseButton } from './Button';
 

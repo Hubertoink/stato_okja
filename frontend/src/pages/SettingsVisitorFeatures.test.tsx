@@ -1,3 +1,4 @@
+import { chooseOption } from '@/test/chooseOption';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, expect, it, vi } from 'vitest';
 import SettingsVisitorFeatures from './SettingsVisitorFeatures';
@@ -62,11 +63,11 @@ it('creates a scoped distribution in its own dialog', () => {
   fireEvent.click(screen.getByRole('button', { name: 'Neues Besuchermerkmal' }));
   const dialog = within(screen.getByRole('dialog', { name: 'Neues Besuchermerkmal' }));
   fireEvent.change(dialog.getByLabelText(/Bezeichnung/), { target: { value: 'Weg' } });
-  fireEvent.change(dialog.getByLabelText('Erfassungsart'), { target: { value: 'distribution' } });
+  chooseOption(dialog.getByLabelText('Erfassungsart'), 'distribution');
   fireEvent.change(dialog.getByLabelText(/Antwortmöglichkeiten/), {
     target: { value: ' Bus\nRad ' },
   });
-  fireEvent.change(dialog.getByLabelText('Gültig für'), { target: { value: 'event' } });
+  chooseOption(dialog.getByLabelText('Gültig für'), 'event');
   fireEvent.click(dialog.getByRole('button', { name: 'Speichern' }));
   expect(state.mutate).toHaveBeenCalledWith(
     {

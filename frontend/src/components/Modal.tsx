@@ -139,6 +139,7 @@ export default function Modal({
   mobilePlacement = 'bottom',
   theme = 'app',
   fullScreen = false,
+  mobileEditor,
   contentClassName = '',
 }: {
   open: boolean;
@@ -162,6 +163,7 @@ export default function Modal({
   fullScreen?: boolean;
   /** Optional layout overrides for the scrollable information-modal content area. */
   contentClassName?: string;
+  mobileEditor?: 'survey' | 'logbook' | 'project';
 }) {
   const { t } = useTranslation('common');
   const dialogRef = useRef<HTMLDivElement | null>(null);
@@ -252,6 +254,7 @@ export default function Modal({
           can be clipped separately while a mobile browser moves its keyboard. */}
       <div
         ref={dialogRef}
+        data-mobile-editor={mobileEditor}
         aria-label={title ? undefined : t('dialog.ariaLabel')}
         aria-labelledby={title ? titleId : undefined}
         aria-modal="true"

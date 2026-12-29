@@ -21,7 +21,7 @@ import {
 import { autoT } from '@/i18n/auto';
 import { getCurrentIntlLocale } from '@/i18n/formatters';
 import { IconButton } from '@/components/ui/Button';
-import { fieldControlClassName } from '@/components/ui/Field';
+import { Select, fieldControlClassName } from '@/components/ui/Field';
 
 type CustomKpiCardsProps = {
   surface: Exclude<CustomKpiSurface, 'both'>;
@@ -522,7 +522,7 @@ export default function CustomKpiCards({
 
               <label className="block text-sm">
                 <span className="mb-1 block font-medium text-gray-700">{autoT('ui_99d216e15ec4')}</span>
-                <select
+                <Select
                   value={form.metric}
                   onChange={(event) =>
                     setForm((current) => ({
@@ -537,7 +537,7 @@ export default function CustomKpiCards({
                       {metric.label}
                     </option>
                   ))}
-                </select>
+                </Select>
                 <span className="mt-1 block text-xs text-gray-500">
                   {METRIC_OPTIONS.find((metric) => metric.value === form.metric)?.hint}
                 </span>
@@ -557,7 +557,7 @@ export default function CustomKpiCards({
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <label className="block text-sm">
                   <span className="mb-1 block font-medium text-gray-700">{autoT('ui_287a36892e96')}</span>
-                  <select
+                  <Select
                     value={form.surface}
                     onChange={(event) =>
                       setForm((current) => ({
@@ -570,12 +570,12 @@ export default function CustomKpiCards({
                     <option value="both">{autoT('ui_9ed1b4491ea9')}</option>
                     <option value="dashboard">{autoT('ui_d87f47b47e4d')}</option>
                     <option value="statistics">{autoT('ui_05fbbfe941ae')}</option>
-                  </select>
+                  </Select>
                 </label>
 
                 <label className="block text-sm">
                   <span className="mb-1 block font-medium text-gray-700">{autoT('ui_fe359159c8ad')}</span>
-                  <select
+                  <Select
                     value={form.dateMode}
                     onChange={(event) =>
                       setForm((current) => ({
@@ -590,7 +590,7 @@ export default function CustomKpiCards({
                         {option.label}
                       </option>
                     ))}
-                  </select>
+                  </Select>
                 </label>
               </div>
 
@@ -616,7 +616,7 @@ export default function CustomKpiCards({
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <label className="block text-sm">
                   <span className="mb-1 block font-medium text-gray-700">{autoT('ui_edcaf9aaa282')}</span>
-                  <select
+                  <Select
                     value={form.type}
                     onChange={(event) =>
                       setForm((current) => ({ ...current, type: event.target.value }))
@@ -628,7 +628,7 @@ export default function CustomKpiCards({
                         {option.label}
                       </option>
                     ))}
-                  </select>
+                  </Select>
                 </label>
 
                 <div className="min-w-0 text-sm">
@@ -677,7 +677,7 @@ export default function CustomKpiCards({
 
               <label className="block text-sm">
                 <span className="mb-1 block font-medium text-gray-700">{autoT('ui_bae7d5be7082')}</span>
-                <select
+                <Select
                   value={form.executionStatusMode}
                   onChange={(event) =>
                     setForm((current) => ({
@@ -691,7 +691,7 @@ export default function CustomKpiCards({
                   <option value="completed">{autoT('ui_c67eb2ee2fbc')}</option>
                   <option value="all">{autoT('ui_087a7dedf105')}</option>
                   <option value="cancelled">{autoT('ui_2826c5841061')}</option>
-                </select>
+                </Select>
               </label>
 
               <div>

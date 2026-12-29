@@ -1,3 +1,4 @@
+import { forwardRef } from 'react';
 import type { ButtonHTMLAttributes, ReactNode } from 'react';
 import { Archive, ArchiveRestore, Pencil, Plus, Trash2, X } from 'lucide-react';
 
@@ -30,7 +31,7 @@ const sizeClasses: Record<ButtonSize, string> = {
   'icon-touch': 'h-11 w-11 p-0 [&>svg]:h-5 [&>svg]:w-5',
 };
 
-export function Button({
+export const Button = forwardRef(function Button({
   children,
   className = '',
   size = 'md',
@@ -41,9 +42,9 @@ export function Button({
   children: ReactNode;
   size?: ButtonSize;
   variant?: ButtonVariant;
-}) {
+}, ref: React.ForwardedRef<HTMLButtonElement>) {
   return (
-    <button
+    <button ref={ref}
       type={type}
       className={`inline-flex items-center justify-center gap-2 rounded-xl font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)] focus-visible:ring-offset-2 disabled:pointer-events-none disabled:cursor-not-allowed disabled:opacity-60 ${variantClasses[variant]} ${sizeClasses[size]} ${className}`}
       {...props}
@@ -51,7 +52,7 @@ export function Button({
       {children}
     </button>
   );
-}
+});
 
 export function IconButton({
   'aria-label': ariaLabel,

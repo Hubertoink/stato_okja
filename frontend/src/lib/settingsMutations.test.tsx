@@ -1,3 +1,4 @@
+import { chooseOption } from '@/test/chooseOption';
 import { act, fireEvent, render, renderHook, screen, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { type ReactNode } from 'react';
@@ -73,7 +74,7 @@ describe('settings mutation payloads', () => {
     render(<Editor />, { wrapper });
     fireEvent.change(screen.getByDisplayValue('Team member'), { target: { value: 'Edited name' } });
     fireEvent.change(screen.getByDisplayValue('team@example.org'), { target: { value: '' } });
-    fireEvent.change(screen.getByRole('combobox'), { target: { value: 'helper' } });
+    chooseOption(screen.getByRole('combobox'), 'helper');
     fireEvent.click(screen.getByRole('button', { name: 'Speichern' }));
     expect(await screen.findByRole('alert')).toHaveTextContent('Speichern fehlgeschlagen.');
     expect(saved).not.toHaveBeenCalled();

@@ -1,8 +1,10 @@
+import { EditorFold, useMobileEditor } from '@/components/MobileEditorFields';
+import Toggle from '@/components/Toggle';
 import DemoHoverHint from '@/demo/DemoHoverHint';
 import { sortSurveysByStatus } from '@/lib/surveySort';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Archive, ArchiveRestore, ArrowLeft, ArrowDown, ArrowUp, ChevronRight, ClipboardList, Copy, Download, FileDown, Plus, Save, Trash2, Upload, X } from 'lucide-react';
+import { CalendarDays, Check, ArrowRight, Boxes, Layers, Archive, ArchiveRestore, ArrowLeft, ArrowDown, ArrowUp, ChevronRight, ClipboardList, Copy, Download, FileDown, Plus, Save, Trash2, Upload, X } from 'lucide-react';
 import Modal from '@/components/Modal';
 import ProjectPickerModal from './ProjectPickerModal';
 import { SurveyStatusBadge } from '@/components/SurveyStatusBadge';
@@ -53,26 +55,32 @@ function toEditor(t: TFunction, survey?: Survey, template?: Pick<SurveyInput, 't
   return { title: survey?.title || template?.title || '', introduction: survey?.introduction || template?.introduction || '', projectId: survey?.projectId || '', expectedParticipants: survey?.expectedParticipants ? String(survey.expectedParticipants) : '', startsAt: isoToLocal(survey?.startsAt), endsAt: isoToLocal(survey?.endsAt), allowMultiplePerDevice: survey?.allowMultiplePerDevice || false, questions: survey?.questions?.length ? survey.questions : template?.questions?.length ? template.questions : generalTemplate(t) };
 }
 
-function QuestionEditor({ value, index, errors, isOpen, onChange, onDuplicate, onRemove, onMoveUp, onMoveDown, onToggle, canMoveUp, canMoveDown }: { value: SurveyQuestion; index: number; errors?: QuestionValidation; isOpen: boolean; onChange: (next: SurveyQuestion) => void; onDuplicate: () => void; onRemove: () => void; onMoveUp: () => void; onMoveDown: () => void; onToggle: () => void; canMoveUp: boolean; canMoveDown: boolean }) {
+function QuestionEditor({ mobile, value, index, errors, isOpen, onChange, onDuplicate, onRemove, onMoveUp, onMoveDown, onToggle, canMoveUp, canMoveDown }: { mobile: boolean; value: SurveyQuestion; index: number; errors?: QuestionValidation; isOpen: boolean; onChange: (next: SurveyQuestion) => void; onDuplicate: () => void; onRemove: () => void; onMoveUp: () => void; onMoveDown: () => void; onToggle: () => void; canMoveUp: boolean; canMoveDown: boolean }) {
   const { t } = useTranslation('surveys');
   const setType = (type: SurveyQuestionType) => onChange({ ...question(type, value.label, t), id: value.id, required: value.required });
   const isChoice = value.type === 'single_choice' || value.type === 'multiple_choice';
   const fieldId = (name: string) => `survey-question-${value.id}-${name}`;
   const detailsId = `survey-question-${value.id}-details`;
   const typeLabel = t(`questionEditor.types.${value.type}`);
-  return <SurfaceCard padding="sm" className={`${isOpen ? 'survey-question-card-active' : ''} ${errors ? 'border-red-300' : ''}`}>
+  return <SurfaceCard padding="sm" className={`survey-editor-question ${isOpen ? 'survey-question-card-active' : ''} ${errors ? 'border-red-300' : ''}`}>
     <div className="flex items-center gap-2">
-      <button type="button" className="flex min-w-0 flex-1 items-start gap-2 text-left" onClick={onToggle} aria-expanded={isOpen} aria-controls={detailsId}>
+      <button type="button" className="flex min-w-0 flex-1 items-start gap-2 rounded-lg text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)]" onClick={onToggle} aria-expanded={isOpen} aria-controls={detailsId}>
+        {mobile && <span className="me-number">{index + 1}</span>}
         <ChevronRight className={`mt-0.5 h-4 w-4 shrink-0 text-[var(--text-muted)] transition-transform ${isOpen ? 'rotate-90' : ''}`} aria-hidden="true" />
-        <span className="min-w-0"><span className="block text-sm font-semibold text-viridian">{t('questionEditor.number', { number: index + 1 })} · {typeLabel}</span>
+        <span className="min-w-0"><span className="block text-sm font-semibold text-viridian">{!mobile && t('questionEditor.number', { number: index + 1 }) + ' · '}{typeLabel}</span>
         <span className="mt-1 block truncate text-sm font-medium text-[var(--text-primary)]">{value.label.trim() || t('questionEditor.untitled')}</span>
         <span className="mt-1 block text-xs text-[var(--text-secondary)]">{value.required ? t('questionEditor.requiredSummary') : t('questionEditor.optionalSummary')}</span></span>
       </button>
-      <div className="flex shrink-0 gap-1"><Button variant="ghost" size="icon" className="min-h-11 min-w-11" onClick={onMoveUp} disabled={!canMoveUp} aria-label={t('questionEditor.moveUp')} title={t('questionEditor.up')}><ArrowUp className="h-4 w-4" /></Button><Button variant="ghost" size="icon" className="min-h-11 min-w-11" onClick={onMoveDown} disabled={!canMoveDown} aria-label={t('questionEditor.moveDown')} title={t('questionEditor.down')}><ArrowDown className="h-4 w-4" /></Button></div>
+      {(!mobile || isOpen) && <div className="flex shrink-0 gap-1"><Button variant="ghost" size="icon" className="min-h-11 min-w-11" onClick={onMoveUp} disabled={!canMoveUp} aria-label={t('questionEditor.moveUp')} title={t('questionEditor.up')}><ArrowUp className="h-4 w-4" /></Button><Button variant="ghost" size="icon" className="min-h-11 min-w-11" onClick={onMoveDown} disabled={!canMoveDown} aria-label={t('questionEditor.moveDown')} title={t('questionEditor.down')}><ArrowDown className="h-4 w-4" /></Button></div>}
     </div>
     {isOpen ? <div id={detailsId} className="mt-4 space-y-3 border-t border-[var(--border-subtle)] pt-4">
       <div className="flex justify-end gap-2"><Button variant="secondary" size="sm" className="min-h-11" onClick={onDuplicate}>{t('questionEditor.duplicate')}</Button><Button variant="ghost" size="sm" className="min-h-11 text-[var(--status-danger-text)] hover:bg-[var(--status-danger-bg)] hover:text-[var(--status-danger-text)]" onClick={onRemove} aria-label={t('questionEditor.remove')}><Trash2 className="h-4 w-4" /> {t('questionEditor.remove')}</Button></div>
-      <div className="grid gap-3 md:grid-cols-[1fr_11rem]"><div><FieldLabel htmlFor={fieldId('label')}>{t('questionEditor.question')}</FieldLabel><Input id={fieldId('label')} value={value.label} onChange={(event) => onChange({ ...value, label: event.target.value })} placeholder={t('questionEditor.placeholder')} aria-invalid={Boolean(errors?.label)} aria-describedby={errors?.label ? fieldId('label-error') : undefined} />{errors?.label ? <p id={fieldId('label-error')} className="mt-1 text-sm text-red-700">{errors.label}</p> : null}</div><div><FieldLabel htmlFor={fieldId('type')}>{t('questionEditor.format')}</FieldLabel><Select id={fieldId('type')} value={value.type} onChange={(event) => setType(event.target.value as SurveyQuestionType)}><option value="single_choice">{t('questionEditor.single')}</option><option value="multiple_choice">{t('questionEditor.multiple')}</option><option value="scale">{t('questionEditor.scale')}</option><option value="text">{t('questionEditor.text')}</option></Select></div></div>
+      <div className="grid gap-3 md:grid-cols-[minmax(0,1fr)_14rem]"><div><FieldLabel htmlFor={fieldId('label')}>{t('questionEditor.question')}</FieldLabel>{mobile ? (
+        <Textarea id={fieldId('label')} rows={2} value={value.label}
+          onChange={event => onChange({ ...value, label: event.target.value })}
+          placeholder={t('questionEditor.placeholder')} aria-invalid={Boolean(errors?.label)}
+          aria-describedby={errors?.label ? fieldId('label-error') : undefined} />
+      ) : <Input id={fieldId('label')} value={value.label} onChange={(event) => onChange({ ...value, label: event.target.value })} placeholder={t('questionEditor.placeholder')} aria-invalid={Boolean(errors?.label)} aria-describedby={errors?.label ? fieldId('label-error') : undefined} />}{errors?.label ? <p id={fieldId('label-error')} className="mt-1 text-sm text-red-700">{errors.label}</p> : null}</div><div><FieldLabel htmlFor={fieldId('type')}>{t('questionEditor.format')}</FieldLabel><Select id={fieldId('type')} value={value.type} onChange={(event) => setType(event.target.value as SurveyQuestionType)}><option value="single_choice">{t('questionEditor.single')}</option><option value="multiple_choice">{t('questionEditor.multiple')}</option><option value="scale">{t('questionEditor.scale')}</option><option value="text">{t('questionEditor.text')}</option></Select></div></div>
       {isChoice ? <div className="space-y-2"><FieldLabel>{t('questionEditor.options')}</FieldLabel>{(value.options || []).map((entry, optionIndex) => <div key={entry.id} className="flex gap-2"><div className="min-w-0 flex-1"><Input id={fieldId(`option-${entry.id}`)} aria-label={t('questionEditor.option', { number: optionIndex + 1 })} value={entry.label} onChange={(event) => onChange({ ...value, options: (value.options || []).map((item, i) => i === optionIndex ? { ...item, label: event.target.value } : item) })} aria-invalid={Boolean(errors?.options?.[entry.id])} aria-describedby={errors?.options?.[entry.id] ? fieldId(`option-${entry.id}-error`) : undefined} />{errors?.options?.[entry.id] ? <p id={fieldId(`option-${entry.id}-error`)} className="mt-1 text-sm text-red-700">{errors.options[entry.id]}</p> : null}</div><Button size="icon" variant="ghost" className="min-h-11 min-w-11" onClick={() => onChange({ ...value, options: (value.options || []).filter((_, i) => i !== optionIndex) })} aria-label={t('questionEditor.removeOption')}><Trash2 className="h-4 w-4" /></Button></div>)}<Button size="sm" variant="secondary" className="min-h-11" onClick={() => onChange({ ...value, options: [...(value.options || []), option(t('questionEditor.option', { number: (value.options?.length || 0) + 1 }))] })}>{t('questionEditor.addOption')}</Button></div> : null}
       {value.type === 'scale' ? <div className="grid gap-3 md:grid-cols-2"><div><FieldLabel htmlFor={fieldId('scale-min')}>{t('questionEditor.leftLabel')}</FieldLabel><Input id={fieldId('scale-min')} value={value.scaleMinLabel || ''} onChange={(event) => onChange({ ...value, scaleMinLabel: event.target.value })} /></div><div><FieldLabel htmlFor={fieldId('scale-max')}>{t('questionEditor.rightLabel')}</FieldLabel><Input id={fieldId('scale-max')} value={value.scaleMaxLabel || ''} onChange={(event) => onChange({ ...value, scaleMaxLabel: event.target.value })} /></div></div> : null}
       <label className="flex min-h-11 items-center gap-2 text-sm text-[var(--text-secondary)]"><input type="checkbox" checked={!!value.required} onChange={(event) => onChange({ ...value, required: event.target.checked })} /> {t('questionEditor.required')}</label>
@@ -82,6 +90,7 @@ function QuestionEditor({ value, index, errors, isOpen, onChange, onDuplicate, o
 
 export function SurveyEditor({ open, survey, onClose, initialTemplate, instanceKey = 0 }: { open: boolean; survey?: Survey | null; onClose: () => void; initialTemplate?: Pick<SurveyInput, 'title' | 'introduction' | 'questions'> | null; instanceKey?: number }) {
   const { t } = useTranslation(['surveys', 'common']);
+  const mobile = useMobileEditor();
   const initialIdentity = `${survey?.id || 'new'}:${instanceKey}`;
   const [state, setState] = useState<EditorState>(() => toEditor(t, survey || undefined, initialTemplate));
   const [initialId, setInitialId] = useState(initialIdentity);
@@ -179,27 +188,83 @@ export function SurveyEditor({ open, survey, onClose, initialTemplate, instanceK
     try { const saved = survey ? await update.mutateAsync({ id: survey.id, data }) as Survey : await create.mutateAsync(data) as Survey; showToast(survey ? t('editor.saved') : t('editor.created')); reset(state); onClose(); navigate(`/surveys/${saved.id}`); } catch (error: unknown) { showToast((error as { response?: { data?: { message?: string } } })?.response?.data?.message || t('editor.saveError'), { type: 'error' }); }
   };
   const closeEditor = () => requestDiscard(onClose);
+  const questionActions = (
+    <div className="flex flex-wrap gap-2"><Button size="sm" className="min-h-11" variant={state.questions.some((entry) => entry.demographicKey === 'age_cohort') ? 'primary' : 'secondary'} onClick={() => addDemographic('age')}>+ {t('editor.age')}</Button><Button size="sm" className="min-h-11" variant={state.questions.some((entry) => entry.demographicKey === 'gender') ? 'primary' : 'secondary'} onClick={() => addDemographic('gender')}>+ {t('editor.gender')}</Button><Button size="sm" className="min-h-11" variant={state.questions.some((entry) => entry.demographicKey === 'origin_area') ? 'primary' : 'secondary'} onClick={() => addDemographic('origin')}>+ {t('editor.district')}</Button><Button size="sm" className="min-h-11" onClick={() => appendQuestion(question('single_choice', '', t))}><Plus className="h-4 w-4" /> {t('editor.question')}</Button></div>
+  );
+  const demographicHint = <FieldHint>{t('editor.demographicHint')}</FieldHint>;
+  const titleField = (
+    <div><FieldLabel htmlFor="survey-title">{t('editor.title')}{mobile && ' *'}</FieldLabel><Input id="survey-title" value={state.title} onChange={(event) => { set('title', event.target.value); setValidation((previous) => ({ ...previous, title: undefined })); }} placeholder={t('editor.titlePlaceholder')} aria-invalid={Boolean(validation.title)} aria-describedby={validation.title ? 'survey-title-error' : undefined} />{validation.title ? <p id="survey-title-error" className="mt-1 text-sm text-red-700">{validation.title}</p> : null}</div>
+  );
+  const introField = (
+    <div><FieldLabel htmlFor="survey-introduction">{t('editor.introduction')}</FieldLabel><Textarea id="survey-introduction" rows={3} value={state.introduction} onChange={(event) => set('introduction', event.target.value)} placeholder={t('editor.introductionPlaceholder')} /></div>
+  );
+  const projectField = (
+    <div><FieldLabel id="survey-project-label">{t('editor.project')}</FieldLabel><div className="flex gap-2"><Button className="min-h-11 min-w-0 flex-1 justify-start" variant="secondary" onClick={() => setProjectPickerOpen(true)} aria-labelledby="survey-project-label">{selectedProject ? <span className="flex min-w-0 items-center gap-2"><span className="h-8 w-8 shrink-0 overflow-hidden rounded-lg" style={{ backgroundColor: selectedProject.color || colorFromStringHash(selectedProject.title) }}>{selectedProject.imageUrl ? <ProtectedImage src={selectedProject.imageUrl} alt="" className="h-full w-full object-cover" /> : null}</span><span className="truncate">{selectedProject.title}</span></span> : t('editor.general')}</Button>{state.projectId ? <IconButton size="icon-touch" variant="danger-ghost" onClick={() => set('projectId', '')} aria-label={t('editor.unlinkProject')}><X /></IconButton> : null}</div><FieldHint>{t('editor.projectHint')}</FieldHint></div>
+  );
+  const planFields = (
+    <>
+        <div className="grid gap-4 md:grid-cols-3"><div><FieldLabel htmlFor="survey-expected-participants">{t('editor.expected')}</FieldLabel><Input id="survey-expected-participants" type="number" min="1" value={state.expectedParticipants} onChange={(event) => set('expectedParticipants', event.target.value)} /><FieldHint>{t('editor.expectedHint')}</FieldHint></div><div><FieldLabel htmlFor="survey-starts-at">{t('editor.starts')}</FieldLabel><Input id="survey-starts-at" type="datetime-local" value={state.startsAt} onChange={(event) => { set('startsAt', event.target.value); setValidation((previous) => ({ ...previous, dates: undefined })); }} /></div><div><FieldLabel htmlFor="survey-ends-at">{t('editor.ends')}</FieldLabel><Input id="survey-ends-at" type="datetime-local" value={state.endsAt} onChange={(event) => { set('endsAt', event.target.value); setValidation((previous) => ({ ...previous, dates: undefined })); }} aria-invalid={Boolean(validation.dates)} aria-describedby={validation.dates ? 'survey-dates-error' : undefined} /><FieldHint>{t('editor.endHint')}</FieldHint></div></div>
+        {validation.dates ? <p id="survey-dates-error" className="text-sm text-red-700">{validation.dates}</p> : null}
+</>
+  );
+  const templateButtons = (
+    <div className="flex flex-wrap gap-2"><Button size="sm" variant="secondary" className="min-h-11" onClick={() => replaceQuestions(generalTemplate(t))}>{t('editor.wishesTemplate')}</Button><Button size="sm" variant="secondary" className="min-h-11" onClick={() => replaceQuestions(projectTemplate(t))}>{t('editor.projectTemplate')}</Button><Button size="sm" variant="secondary" className="min-h-11" onClick={() => replaceQuestions([])}>{t('editor.emptyTemplate')}</Button></div>
+  );
   const actions = <EditorActions
     className="shrink-0"
     secondary={<Button variant="secondary" size="lg" onClick={step === 'basics' ? closeEditor : () => setStep('basics')}>{step === 'basics' ? t('common:actions.cancel') : t('editor.backToBasics')}</Button>}
-    primary={step === 'basics' ? <Button size="lg" onClick={() => setStep('questions')}>{t('editor.nextToQuestions')}</Button> : <Button size="lg" onClick={() => void save()} disabled={busy}>{busy ? t('editor.saving') : t('editor.saveDraft')}</Button>}
+    primary={!mobile && step === 'basics' ? <Button size="lg" onClick={() => setStep('questions')}>{t('editor.nextToQuestions')}</Button> : <Button size="lg" onClick={() => void save()} disabled={busy}>{mobile && <Check />}{busy ? t('editor.saving') : t('editor.saveDraft')}</Button>}
   />;
   const headerActions = <Button size="sm" className="min-h-11" onClick={() => void save()} disabled={busy} aria-label={t('editor.saveDraft')}><Save className="h-4 w-4" /><span className="hidden sm:inline">{busy ? t('editor.saving') : t('editor.saveDraft')}</span></Button>;
-  return <><Modal open={open} onClose={closeEditor} title={survey ? t('editor.edit') : initialTemplate ? t('editor.useTemplate') : t('editor.new')} maxWidth="5xl" variant="form" headerActions={headerActions}>
-    <div className="min-h-0 flex-1 overflow-y-auto md:flex md:flex-col md:overflow-hidden"><div className="space-y-5 px-4 py-5 md:min-h-0 md:flex-1 md:overflow-y-auto md:px-6">
+  return <><Modal open={open} onClose={closeEditor} title={survey ? t('editor.edit') : initialTemplate ? t('editor.useTemplate') : t('editor.new')} maxWidth="5xl" variant="form" mobileEditor="survey" headerActions={mobile ? undefined : headerActions}>
+    <div className="me-body min-h-0 flex-1 flex flex-col overflow-hidden"><div className={mobile ? 'me-scroll' : 'space-y-5 px-4 py-5 md:min-h-0 md:flex-1 md:overflow-y-auto md:px-6'}>
       <div className="grid grid-cols-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-2)] p-1" role="tablist" aria-label={t('editor.steps')}>
         <Button size="sm" className="min-h-11" variant={step === 'basics' ? 'primary' : 'ghost'} onClick={() => setStep('basics')} role="tab" aria-selected={step === 'basics'}>{t('editor.stepBasics')}</Button>
-        <Button size="sm" className="min-h-11" variant={step === 'questions' ? 'primary' : 'ghost'} onClick={() => setStep('questions')} role="tab" aria-selected={step === 'questions'}>{t('editor.stepQuestions')}</Button>
+        <Button size="sm" className="min-h-11" variant={step === 'questions' ? 'primary' : 'ghost'} onClick={() => setStep('questions')} role="tab" aria-selected={step === 'questions'}>{mobile ? t('editor.questions') + ' · ' + state.questions.length : t('editor.stepQuestions')}</Button>
       </div>
       {step === 'basics' ? <>
-        <div className="grid gap-4 md:grid-cols-2"><div><FieldLabel htmlFor="survey-title">{t('editor.title')}</FieldLabel><Input id="survey-title" value={state.title} onChange={(event) => { set('title', event.target.value); setValidation((previous) => ({ ...previous, title: undefined })); }} placeholder={t('editor.titlePlaceholder')} aria-invalid={Boolean(validation.title)} aria-describedby={validation.title ? 'survey-title-error' : undefined} />{validation.title ? <p id="survey-title-error" className="mt-1 text-sm text-red-700">{validation.title}</p> : null}</div><div><FieldLabel id="survey-project-label">{t('editor.project')}</FieldLabel><div className="flex gap-2"><Button className="min-h-11 min-w-0 flex-1 justify-start" variant="secondary" onClick={() => setProjectPickerOpen(true)} aria-labelledby="survey-project-label">{selectedProject ? <span className="flex min-w-0 items-center gap-2"><span className="h-8 w-8 shrink-0 overflow-hidden rounded-lg" style={{ backgroundColor: selectedProject.color || colorFromStringHash(selectedProject.title) }}>{selectedProject.imageUrl ? <ProtectedImage src={selectedProject.imageUrl} alt="" className="h-full w-full object-cover" /> : null}</span><span className="truncate">{selectedProject.title}</span></span> : t('editor.general')}</Button>{state.projectId ? <IconButton size="icon-touch" variant="danger-ghost" onClick={() => set('projectId', '')} aria-label={t('editor.unlinkProject')}><X /></IconButton> : null}</div><FieldHint>{t('editor.projectHint')}</FieldHint></div></div>
-        <div><FieldLabel htmlFor="survey-introduction">{t('editor.introduction')}</FieldLabel><Textarea id="survey-introduction" rows={3} value={state.introduction} onChange={(event) => set('introduction', event.target.value)} placeholder={t('editor.introductionPlaceholder')} /></div>
-        <div className="grid gap-4 md:grid-cols-3"><div><FieldLabel htmlFor="survey-expected-participants">{t('editor.expected')}</FieldLabel><Input id="survey-expected-participants" type="number" min="1" value={state.expectedParticipants} onChange={(event) => set('expectedParticipants', event.target.value)} /><FieldHint>{t('editor.expectedHint')}</FieldHint></div><div><FieldLabel htmlFor="survey-starts-at">{t('editor.starts')}</FieldLabel><Input id="survey-starts-at" type="datetime-local" value={state.startsAt} onChange={(event) => { set('startsAt', event.target.value); setValidation((previous) => ({ ...previous, dates: undefined })); }} /></div><div><FieldLabel htmlFor="survey-ends-at">{t('editor.ends')}</FieldLabel><Input id="survey-ends-at" type="datetime-local" value={state.endsAt} onChange={(event) => { set('endsAt', event.target.value); setValidation((previous) => ({ ...previous, dates: undefined })); }} aria-invalid={Boolean(validation.dates)} aria-describedby={validation.dates ? 'survey-dates-error' : undefined} /><FieldHint>{t('editor.endHint')}</FieldHint></div></div>
-        {validation.dates ? <p id="survey-dates-error" className="text-sm text-red-700">{validation.dates}</p> : null}
+        {mobile ? <>
+          {!survey && <div className="me-card me-template">
+            <EditorFold icon={Layers} label={t('editor.templates')}>{templateButtons}</EditorFold>
+          </div>}
+          <section className="me-card me-text">
+            {titleField}
+            {introField}
+            <div className="me-project-link"><Boxes size={17} />{projectField}</div>
+          </section>
+          <h3 className="me-section">{t('common:mobileEditor.participation')}</h3>
+          <section className="me-card">
+            <div className="me-row"><span>{t('editor.multiple')}</span>
+              <Toggle checked={state.allowMultiplePerDevice} ariaLabel={t('editor.multiple')}
+                onChange={value => set('allowMultiplePerDevice', value)} />
+            </div>
+            <EditorFold icon={CalendarDays} label={t('common:mobileEditor.planning')}
+              value={state.expectedParticipants} open={Boolean(validation.dates)}>
+              {planFields}
+            </EditorFold>
+          </section>
+          <FieldHint>{t('editor.multipleHint')}</FieldHint>
+          <Button className="w-full" variant="secondary" onClick={() => setStep('questions')}>
+            {t('editor.nextToQuestions')}<ArrowRight />
+          </Button>
+        </> : <>
+          <div className="grid gap-4 md:grid-cols-2">{titleField}{projectField}</div>
+          {introField}
+          {planFields}
         <label className="flex items-start gap-2 rounded-xl bg-[var(--surface-2)] p-3 text-sm"><input className="mt-1" type="checkbox" checked={state.allowMultiplePerDevice} onChange={(event) => set('allowMultiplePerDevice', event.target.checked)} /><span><span className="font-medium text-[var(--text-primary)]">{t('editor.multiple')}</span><br /><span className="text-[var(--text-secondary)]">{t('editor.multipleHint')}</span></span></label>
-        {!survey ? <section aria-labelledby="survey-template-heading"><FieldLabel id="survey-template-heading" className="mb-2">{t('editor.templates')}</FieldLabel><div className="flex flex-wrap gap-2"><Button size="sm" variant="secondary" className="min-h-11" onClick={() => replaceQuestions(generalTemplate(t))}>{t('editor.wishesTemplate')}</Button><Button size="sm" variant="secondary" className="min-h-11" onClick={() => replaceQuestions(projectTemplate(t))}>{t('editor.projectTemplate')}</Button><Button size="sm" variant="secondary" className="min-h-11" onClick={() => replaceQuestions([])}>{t('editor.emptyTemplate')}</Button></div></section> : null}
+        {!survey ? <section aria-labelledby="survey-template-heading"><FieldLabel id="survey-template-heading" className="mb-2">{t('editor.templates')}</FieldLabel>{templateButtons}</section> : null}
+        </>}
       </> : <>
-        <div className="space-y-3"><div className="flex flex-wrap items-center justify-between gap-2"><h4 className="font-semibold text-viridian">{t('editor.questions')}</h4><div className="flex flex-wrap gap-2"><Button size="sm" className="min-h-11" variant={state.questions.some((entry) => entry.demographicKey === 'age_cohort') ? 'primary' : 'secondary'} onClick={() => addDemographic('age')}>+ {t('editor.age')}</Button><Button size="sm" className="min-h-11" variant={state.questions.some((entry) => entry.demographicKey === 'gender') ? 'primary' : 'secondary'} onClick={() => addDemographic('gender')}>+ {t('editor.gender')}</Button><Button size="sm" className="min-h-11" variant={state.questions.some((entry) => entry.demographicKey === 'origin_area') ? 'primary' : 'secondary'} onClick={() => addDemographic('origin')}>+ {t('editor.district')}</Button><Button size="sm" className="min-h-11" onClick={() => appendQuestion(question('single_choice', '', t))}><Plus className="h-4 w-4" /> {t('editor.question')}</Button></div></div><FieldHint>{t('editor.demographicHint')}</FieldHint>{state.questions.map((entry, index) => <QuestionEditor key={entry.id} value={entry} index={index} errors={validation.questions[entry.id]} isOpen={openQuestionIds.has(entry.id)} onToggle={() => setOpenQuestionIds((previous) => { const next = new Set(previous); if (next.has(entry.id)) next.delete(entry.id); else next.add(entry.id); return next; })} onChange={(next) => updateQuestion(index, next)} onDuplicate={() => duplicateQuestion(index)} onRemove={() => set('questions', state.questions.filter((_, itemIndex) => itemIndex !== index))} onMoveUp={() => moveQuestion(index, index - 1)} onMoveDown={() => moveQuestion(index, index + 1)} canMoveUp={index > 0} canMoveDown={index < state.questions.length - 1} />)}</div>
+        <div className="space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h4 className="font-semibold text-viridian">{t('editor.questions')}</h4>
+            {!mobile && questionActions}
+          </div>
+          {!mobile && demographicHint}
+          {state.questions.map((entry, index) => <QuestionEditor mobile={mobile} key={entry.id} value={entry} index={index} errors={validation.questions[entry.id]} isOpen={openQuestionIds.has(entry.id)} onToggle={() => setOpenQuestionIds((previous) => { const next = new Set(previous); if (next.has(entry.id)) next.delete(entry.id); else next.add(entry.id); return next; })} onChange={(next) => updateQuestion(index, next)} onDuplicate={() => duplicateQuestion(index)} onRemove={() => set('questions', state.questions.filter((_, itemIndex) => itemIndex !== index))} onMoveUp={() => moveQuestion(index, index - 1)} onMoveDown={() => moveQuestion(index, index + 1)} canMoveUp={index > 0} canMoveDown={index < state.questions.length - 1} />)}
+          {mobile && questionActions}
+          {mobile && demographicHint}
+        </div>
         <details className="rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-2)] p-4"><summary className="cursor-pointer font-semibold text-viridian">{t('editor.preview')}</summary><ol className="mt-3 space-y-2 text-sm text-[var(--text-secondary)]">{state.questions.map((entry, index) => <li key={entry.id}><span className="font-medium text-[var(--text-primary)]">{index + 1}. {entry.label || t('questionEditor.untitled')}</span> · {t(`questionEditor.types.${entry.type}`)}{entry.required ? ` · ${t('questionEditor.requiredSummary')}` : ''}</li>)}</ol></details>
       </>}
     </div>

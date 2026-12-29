@@ -1,3 +1,4 @@
+import { Select } from '@/components/ui/Field';
 import EmailChangeField from '@/components/profile/EmailChangeField';
 import RoleInfo from '@/components/profile/RoleInfo';
 import { useEffect, useRef, useState } from 'react';
@@ -280,7 +281,7 @@ function ProfileCard({ userName, avatarUrl, onUpdated, email, role, locale }: { 
           <EmailChangeField email={email} />
           <div>
             <label className="block text-sm font-medium" htmlFor="profile-locale">{t('language.label')}</label>
-            <select
+            <Select
               id="profile-locale"
               className="mt-1 w-full rounded border px-3 py-2"
               value={selectedLocale}
@@ -302,7 +303,7 @@ function ProfileCard({ userName, avatarUrl, onUpdated, email, role, locale }: { 
               {APP_LOCALES.map((option) => (
                 <option key={option} value={option}>{t(`language.options.${option}`)}</option>
               ))}
-            </select>
+            </Select>
             <p className="mt-1 text-xs text-gray-500">{savingLocale ? t('language.saving') : t('language.help')}</p>
           </div>
 

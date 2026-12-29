@@ -1,3 +1,4 @@
+import { chooseOption } from '@/test/chooseOption';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, expect, it, vi } from 'vitest';
 import { useAuth } from '@/lib/auth';
@@ -18,7 +19,7 @@ it('persists appearance from settings', async () => {
   vi.mocked(api.patch).mockResolvedValue({ data: {} });
   render(<AppearanceSettings />);
   fireEvent.click(screen.getByRole('button', { name: /Darstellung anpassen/ }));
-  fireEvent.change(screen.getByLabelText('Helligkeit'), { target: { value: 'dark' } });
+  chooseOption(screen.getByLabelText('Helligkeit'), 'dark');
   await waitFor(() => expect(refresh).toHaveBeenCalledOnce());
   expect(api.patch).toHaveBeenCalledWith('/auth/me', { themeMode: 'dark' });
   expect(applyTheme).toHaveBeenCalledWith(DEFAULT_LIGHT_THEME, 'dark');
@@ -27,7 +28,7 @@ it('restores appearance when saving fails', async () => {
   vi.mocked(api.patch).mockRejectedValue(new Error('offline'));
   render(<AppearanceSettings />);
   fireEvent.click(screen.getByRole('button', { name: /Darstellung anpassen/ }));
-  fireEvent.change(screen.getByLabelText('Helligkeit'), { target: { value: 'dark' } });
+  chooseOption(screen.getByLabelText('Helligkeit'), 'dark');
   await waitFor(() => expect(screen.getByLabelText('Helligkeit')).toHaveValue('light'));
   expect(applyTheme).toHaveBeenLastCalledWith(DEFAULT_LIGHT_THEME, 'light');
 });

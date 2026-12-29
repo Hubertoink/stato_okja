@@ -13,6 +13,8 @@ export function useTimeRangeFields(start = '', end = '', required = false) {
     if (!issue) return true;
     setAttempted(true);
     const field = document.getElementById(`${id}-${!start ? 'start' : 'end'}`);
+    const section = field?.closest('details');
+    if (section) section.open = true;
     field?.scrollIntoView?.({ block: 'center' });
     field?.focus({ preventScroll: true });
     return false;

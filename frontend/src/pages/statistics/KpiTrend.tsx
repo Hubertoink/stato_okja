@@ -93,7 +93,11 @@ export function KpiTrend({ label, weeks, metric }: {
           );
         })}
       </svg>
-      {selected !== null && <span aria-hidden="true" data-html2canvas-ignore>{text}</span>}
+      {selected !== null && (
+        <span className="statistics-chart-tooltip" aria-hidden="true" data-html2canvas-ignore>
+          {text}
+        </span>
+      )}
     </div>
   );
 }

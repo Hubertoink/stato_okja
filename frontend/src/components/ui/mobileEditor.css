@@ -4,7 +4,6 @@
     --editor-bg: color-mix(in srgb, var(--app-bg) 48%, var(--surface-2));
     --editor-card: var(--surface-elevated);
     --editor-line: 1px solid var(--border-subtle);
-    --editor-accent: var(--viridian);
     display:flex;
     flex-direction:column;
     height:100%;
@@ -16,9 +15,6 @@
     border-radius:0;
     background:var(--editor-bg) !important;
   }
-  [data-mobile-editor=project] { --editor-accent:#db387b !important }
-  [data-mobile-editor=survey] { --editor-accent:#059688 !important }
-  [data-mobile-editor=logbook] { --editor-accent:#c56b0a !important }
   [data-mobile-editor] > .editor-modal-header {
     padding:calc(10px + env(safe-area-inset-top)) 58px 10px 16px;
     min-height:calc(66px + env(safe-area-inset-top));
@@ -28,7 +24,7 @@
   }
   [data-mobile-editor] .editor-modal-header h2 {
     flex:1;
-    color:var(--text-primary);
+    color:var(--viridian);
     font-size:clamp(16px,4.7vw,19px);
     line-height:1.2;
     letter-spacing:-.04em;
@@ -44,15 +40,13 @@
     background:var(--surface-3);
     border:4px solid var(--surface-elevated);
   }
-  .mobile-editor-icon, .me-picture {
+  .me-picture {
     display:grid;
     place-items:center;
     flex:none;
     width:36px;
     height:36px;
     border-radius:12px;
-    background:color-mix(in srgb,var(--editor-accent) 13%,var(--surface-elevated));
-    color:var(--editor-accent);
     overflow:hidden;
   }
   .me-body { display:flex; flex:1; min-height:0; flex-direction:column }
@@ -138,17 +132,16 @@
   .me-basics input::-webkit-date-and-time-value, .me-log input::-webkit-date-and-time-value { text-align:right }
   .me-basics .me-time input::-webkit-date-and-time-value { text-align:center }
   .me-time .time-placeholder { inset-inline:0; text-align:center }
-  .me-log > label > :is(input, select), .me-basics .me-row input[type=date], .me-project-info #project-type {
+  .me-log > label > :is(input, .stato-select), .me-basics .me-row input[type=date], .me-project-info #project-type {
     margin:0 0 0 auto; padding:0; width:auto; min-width:0; max-width:66%; font-size:14px; line-height:1.3;
     text-align:right; text-align-last:right; font-weight:600; color:var(--text-primary); min-height:40px;
     background:transparent !important; border:0; box-shadow:none !important;
   }
   .me-log > label:has([aria-invalid=true]) { flex-wrap:wrap }
   .me-log > label > span[role=alert] { width:100% }
-  .me-log > label > select, .me-project-info #project-type { padding-right:4px; appearance:auto }
+  .me-log > label > .stato-select, .me-project-info #project-type { justify-content:flex-end; gap:6px }
   .me-title, .me-inline { display:flex; align-items:center; gap:8px; width:100% }
   .editor-modal-header button.me-title { justify-content:flex-start; font:inherit; letter-spacing:inherit; padding:0; color:inherit; border:0 }
-  .me-title svg { color:var(--viridian); flex:none }
   .me-inline { border:2px solid var(--viridian); border-radius:12px; padding:3px 5px; background:var(--interactive-soft) }
   .me-inline textarea { padding:4px; min-width:0; min-height:32px; border:0; background:transparent !important; box-shadow:none !important; font-size:16px; font-weight:600; line-height:24px }
   .me-inline button { border-radius:50%; flex:none }
@@ -173,9 +166,9 @@
   .me-text > label, .me-text > div, .me-project-info > div > .grid > div, .me-project-info > div > div:not(.grid) {
     display:block; font-size:13px; font-weight:550; color:var(--text-secondary); padding:12px 0 6px;
   }
-  .me-project-info > div > .grid > div:has(select) { display:flex; align-items:center; padding:5px 0 }
+  .me-project-info > div > .grid > div:has(.stato-select) { display:flex; align-items:center; padding:5px 0 }
   .me-project-info label, .me-text label { color:var(--text-secondary); font-size:13px; font-weight:550; margin:0 }
-  .me-text :is(input,textarea), .me-project-info .project-form-field:not(select) {
+  .me-text :is(input,textarea), .me-project-info input.project-form-field {
     border:0; border-radius:6px; background:transparent !important; color:var(--text-primary); box-shadow:none !important;
     padding:6px 0; margin:0; min-height:36px; line-height:1.45; font-size:16px; font-weight:450;
   }

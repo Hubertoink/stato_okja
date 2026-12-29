@@ -1,3 +1,4 @@
+import { Select } from '@/components/ui/Field';
 import { EditorFold, useMobileEditor } from '@/components/MobileEditorFields';
 import { FormEvent, useEffect, useMemo, useState } from 'react';
 import {
@@ -410,7 +411,7 @@ function LogbookEntryForm(props: LogbookEntryPageProps = {}) {
       </label>
     );
     const typeField = (
-      <label className="text-sm font-medium text-gray-700">{mobile && <Layers />}{autoT('ui_f4b0e988965d')}<select
+      <label className="text-sm font-medium text-gray-700">{mobile && <Layers />}{autoT('ui_f4b0e988965d')}<Select
           value={form.type}
           onChange={(event) =>
             setForm({ ...form, type: event.target.value as LogbookEntryType })
@@ -422,7 +423,7 @@ function LogbookEntryForm(props: LogbookEntryPageProps = {}) {
               {label}
             </option>
           ))}
-        </select>
+        </Select>
       </label>
     );
     const textFields = (
@@ -554,7 +555,7 @@ function LogbookEntryForm(props: LogbookEntryPageProps = {}) {
     );
     const visibilityField = (
       isAdmin && (
-                        <label className="text-sm font-medium text-gray-700">{mobile && <Eye />}{autoT('ui_0218eb5cd0e8')}<select
+                        <label className="text-sm font-medium text-gray-700">{mobile && <Eye />}{autoT('ui_0218eb5cd0e8')}<Select
                             value={form.visibility}
                             onChange={(event) =>
                               setForm({ ...form, visibility: event.target.value as 'team' | 'admins' })
@@ -563,7 +564,7 @@ function LogbookEntryForm(props: LogbookEntryPageProps = {}) {
                           >
                             <option value="team">{autoT('ui_adc88eec60e4')}</option>
                             <option value="admins">{autoT('ui_db8e800f08e5')}</option>
-                          </select>
+                          </Select>
                         </label>
                       )
     );

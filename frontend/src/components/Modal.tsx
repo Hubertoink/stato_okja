@@ -266,7 +266,6 @@ export default function Modal({
       >
         {isStructuredModal ? (
           <EditorHeader
-            mobileEditor={mobileEditor}
             title={title}
             titleId={titleId}
             actions={typeof headerActions === 'function' ? headerActions(replaceDialog) : headerActions}

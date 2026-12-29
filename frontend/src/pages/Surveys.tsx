@@ -64,7 +64,7 @@ function QuestionEditor({ mobile, value, index, errors, isOpen, onChange, onDupl
   const typeLabel = t(`questionEditor.types.${value.type}`);
   return <SurfaceCard padding="sm" className={`survey-editor-question ${isOpen ? 'survey-question-card-active' : ''} ${errors ? 'border-red-300' : ''}`}>
     <div className="flex items-center gap-2">
-      <button type="button" className="flex min-w-0 flex-1 items-start gap-2 text-left" onClick={onToggle} aria-expanded={isOpen} aria-controls={detailsId}>
+      <button type="button" className="flex min-w-0 flex-1 items-start gap-2 rounded-lg text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)]" onClick={onToggle} aria-expanded={isOpen} aria-controls={detailsId}>
         {mobile && <span className="me-number">{index + 1}</span>}
         <ChevronRight className={`mt-0.5 h-4 w-4 shrink-0 text-[var(--text-muted)] transition-transform ${isOpen ? 'rotate-90' : ''}`} aria-hidden="true" />
         <span className="min-w-0"><span className="block text-sm font-semibold text-viridian">{!mobile && t('questionEditor.number', { number: index + 1 }) + ' · '}{typeLabel}</span>
@@ -75,7 +75,7 @@ function QuestionEditor({ mobile, value, index, errors, isOpen, onChange, onDupl
     </div>
     {isOpen ? <div id={detailsId} className="mt-4 space-y-3 border-t border-[var(--border-subtle)] pt-4">
       <div className="flex justify-end gap-2"><Button variant="secondary" size="sm" className="min-h-11" onClick={onDuplicate}>{t('questionEditor.duplicate')}</Button><Button variant="ghost" size="sm" className="min-h-11 text-[var(--status-danger-text)] hover:bg-[var(--status-danger-bg)] hover:text-[var(--status-danger-text)]" onClick={onRemove} aria-label={t('questionEditor.remove')}><Trash2 className="h-4 w-4" /> {t('questionEditor.remove')}</Button></div>
-      <div className="grid gap-3 md:grid-cols-[1fr_11rem]"><div><FieldLabel htmlFor={fieldId('label')}>{t('questionEditor.question')}</FieldLabel>{mobile ? (
+      <div className="grid gap-3 md:grid-cols-[minmax(0,1fr)_14rem]"><div><FieldLabel htmlFor={fieldId('label')}>{t('questionEditor.question')}</FieldLabel>{mobile ? (
         <Textarea id={fieldId('label')} rows={2} value={value.label}
           onChange={event => onChange({ ...value, label: event.target.value })}
           placeholder={t('questionEditor.placeholder')} aria-invalid={Boolean(errors?.label)}

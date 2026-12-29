@@ -94,7 +94,7 @@ import {
   IconButton,
 } from '@/components/ui/Button';
 import { EditorActions } from '@/components/ui/EditorFrame';
-import { fieldControlClassName } from '@/components/ui/Field';
+import { Select, fieldControlClassName } from '@/components/ui/Field';
 import { HeaderFilterButton, HeaderSearchAction } from '@/components/ui/HeaderActions';
 import ProjectsFilterDrawer from '@/components/ProjectsFilterDrawer';
 import { matchesProjectFilters } from '@/lib/projectsFilters';
@@ -2095,7 +2095,7 @@ function ProjectForm({
                       <label className="block text-sm font-medium mb-1" htmlFor="project-type">
                         {autoT('ui_79a5c2576972')}
                       </label>
-                      <select
+                      <Select
                         id="project-type"
                         value={form.type || 'project_open'}
                         onChange={(e) => {
@@ -2114,7 +2114,7 @@ function ProjectForm({
                         <option value="project_closed">{autoT('ui_8f256393653e')}</option>
                         <option value="event">{autoT('ui_e6fdb4cc8ce5')}</option>
                         <option value="outreach">{autoT('ui_3c1538690eb7')}</option>
-                      </select>
+                      </Select>
                     </div>
                   </div>
                   <div>

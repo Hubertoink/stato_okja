@@ -1,0 +1,90 @@
+button.stato-select {
+  display: inline-flex;
+  min-width: 0;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.6rem;
+  font-weight: 500;
+  text-align: left;
+}
+
+button.stato-select > svg {
+  flex: none;
+  color: var(--text-muted);
+  transition: transform 150ms ease;
+}
+
+button.stato-select[aria-expanded='true'] > svg {
+  transform: rotate(180deg);
+  color: var(--viridian);
+}
+
+button.stato-select:focus-visible,
+button.stato-select[aria-expanded='true'] {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 1px;
+}
+
+.stato-select-list {
+  position: fixed;
+  z-index: 1100;
+  max-width: calc(100vw - 32px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-surface);
+  background: linear-gradient(var(--surface-elevated), var(--surface-elevated)), var(--app-bg);
+  color: var(--text-primary);
+  padding: 5px;
+  scroll-padding: 5px;
+  box-shadow:
+    0 15px 32px rgb(15 23 42 / 14%),
+    0 3px 8px rgb(15 23 42 / 7%);
+}
+
+.stato-select-list [role='option'] {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 38px;
+  gap: 10px;
+  border-radius: 9px;
+  padding: 8px 11px;
+  font-size: 14px;
+  line-height: 1.4;
+  font-weight: 500;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+
+.stato-select-list [role='option'] > svg {
+  flex: none;
+}
+.stato-select-list [role='option'][aria-disabled='true'] {
+  opacity: 0.5;
+  cursor: default;
+}
+.stato-select-list [data-active='true'],
+.stato-select-list [role='option']:hover:not([aria-disabled='true']) {
+  background: var(--surface-2);
+}
+.stato-select-list [aria-selected='true'] {
+  color: var(--viridian);
+  background: var(--interactive-soft);
+  font-weight: 600;
+}
+.stato-select-list [data-active='true'][aria-selected='false'] {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: -2px;
+}
+.stato-select-group {
+  padding: 10px 11px 4px;
+  color: var(--text-muted);
+  font-size: 12px;
+  font-weight: 600;
+}
+@media (pointer: coarse), (max-width: 767px) {
+  .stato-select-list [role='option'] {
+    min-height: 46px;
+  }
+}

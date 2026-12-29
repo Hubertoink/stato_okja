@@ -1,3 +1,4 @@
+import { Select } from '@/components/ui/Field';
 import { ActivityBasics, ActivityHeading, AttendanceHeading, useAttendanceChange } from './MobileActivityEditor';
 import { useMobileEditor } from '@/components/MobileEditorFields';
 import { VisitorFeatureFields } from '@/components/VisitorFeatureFields';
@@ -386,7 +387,7 @@ export default function ActivityQuickAdd({
         className={`modal-panel-roomy modal-editor-surface bg-white w-full md:max-w-3xl lg:max-w-5xl rounded-t-2xl md:rounded-2xl px-3 sm:px-4 md:px-6 bottom-sheet-animate flex flex-col ${keyboardOpen ? 'overflow-y-auto' : 'overflow-hidden'}`}
       >
         {mobile ? (
-          <EditorHeader mobileEditor="activity" titleId="activity-editor-title"
+          <EditorHeader titleId="activity-editor-title"
             title={<ActivityHeading form={form} setForm={setForm} editing={Boolean(activity)} />}
             onClose={dismiss} closeLabel={t('quickAdd.close')} />
         ) : (<div className="editor-modal-header shrink-0 -mx-3 sm:-mx-4 md:-mx-6 flex items-start justify-between gap-3 border-b border-[var(--border-subtle)] px-3 pb-3 pt-4 sm:px-4 md:pt-6">
@@ -451,7 +452,7 @@ export default function ActivityQuickAdd({
                   <label className="block text-sm font-medium mb-1" htmlFor="location-select">
                     {t('quickAdd.location')}
                   </label>
-                  <select
+                  <Select
                     id="location-select"
                     value={form.locationId || ''}
                     onChange={(e: React.ChangeEvent<HTMLSelectElement>) =>
@@ -465,7 +466,7 @@ export default function ActivityQuickAdd({
                         {l.name}
                       </option>
                     ))}
-                  </select>
+                  </Select>
                 </div>
               </div>
               {titleField}

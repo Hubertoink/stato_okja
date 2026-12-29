@@ -1,3 +1,4 @@
+import { Select } from '@/components/ui/Field';
 import { createPortal } from 'react-dom';
 import { useBodyScrollLock } from '@/lib/useBodyScrollLock';
 import { ActivityBasics, ActivityHeading, AttendanceHeading, useAttendanceChange } from './MobileActivityEditor';
@@ -274,7 +275,6 @@ export default function ActivityCreatePage() {
     <div ref={editorRef} onFocusCapture={handleFieldFocus} className={mobile ? 'visual-viewport-fixed z-[60]' : 'keyboard-aware-page max-w-4xl mx-auto px-3 sm:px-4 md:px-6 py-4'}>
       <EditorSurface data-mobile-editor={mobile ? 'activity' : undefined}>
         <EditorHeader
-          mobileEditor={mobile ? 'activity' : undefined}
           title={mobile ? <ActivityHeading form={form} setForm={setForm} /> : t('actions.new')}
           closeLabel={t('common:actions.cancel')}
           onClose={handleCancel}
@@ -342,7 +342,7 @@ export default function ActivityCreatePage() {
                 <label className="block text-sm font-medium mb-1" htmlFor="location-select">
                   {t('quickAdd.location')}
                 </label>
-                <select
+                <Select
                   id="location-select"
                   value={form.locationId || ''}
                   onChange={(e) => setForm({ ...form, locationId: e.target.value })}
@@ -354,7 +354,7 @@ export default function ActivityCreatePage() {
                       {l.name}
                     </option>
                   ))}
-                </select>
+                </Select>
               </div>
             </div>
 

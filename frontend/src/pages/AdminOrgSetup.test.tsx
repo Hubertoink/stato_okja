@@ -1,3 +1,4 @@
+import { chooseOption } from '@/test/chooseOption';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -80,12 +81,12 @@ describe('organisation directory', () => {
     click('Neuen Benutzer einladen');
     expect(screen.getAllByRole('dialog')).toHaveLength(1);
     expect(screen.getByLabelText('Organisation *')).toHaveValue(child.id);
-    fireEvent.change(screen.getByLabelText('Organisation *'), { target: { value: target.id } });
+    chooseOption(screen.getByLabelText('Organisation *'), target.id);
     click('Abbrechen');
     click('Neuen Benutzer einladen');
     expect(screen.getByLabelText('Organisation *')).toHaveValue(child.id);
-    fireEvent.change(screen.getByLabelText('Organisation *'), { target: { value: target.id } });
-    fireEvent.change(screen.getByLabelText('Rolle'), { target: { value: 'editor' } });
+    chooseOption(screen.getByLabelText('Organisation *'), target.id);
+    chooseOption(screen.getByLabelText('Rolle'), 'editor');
     fireEvent.change(screen.getByLabelText('E-Mail *'), { target: { value: email } });
     fireEvent.change(screen.getByLabelText(/Persönliche Nachricht/), { target: { value: 'Hallo!' } });
     click('Einladung erstellen');
@@ -252,7 +253,7 @@ describe('inheritance preview', () => {
     }));
     render(<RuleEditor snapshot={{ ...snapshot(), directChildCount: 2, descendantCount: 2 }}
       orgs={[...orgs, other]} onClose={vi.fn()} onSaved={vi.fn()} canInspectChildren />);
-    fireEvent.change(screen.getByRole('combobox'), { target: { value: 'c' } });
+    chooseOption(screen.getByRole('combobox'), 'c');
     expect(await screen.findByText('Nach dem Speichern bei Süd sichtbar')).toBeVisible();
     fireEvent.click(screen.getByLabelText('Keine'));
     click('Speichern');

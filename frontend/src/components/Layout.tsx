@@ -1,3 +1,4 @@
+import { Select } from '@/components/ui/Field';
 import OrganizationAssignmentGate from './OrganizationAssignmentGate';
 import { useQueryClient } from '@tanstack/react-query';
 import { useOrganizationModules } from '@/lib/organizationModules';
@@ -577,7 +578,7 @@ export default function Layout() {
               {autoT('ui_ff5ba4d2f6c1')}
             </label>
             {isSuperadmin ? (
-              <select
+              <Select
                 id="parent-org-select"
                 value={parentForNewOrg}
                 onChange={(e) =>
@@ -591,7 +592,7 @@ export default function Layout() {
                     {o.name}
                   </option>
                 ))}
-              </select>
+              </Select>
             ) : (
               <>
                 <input

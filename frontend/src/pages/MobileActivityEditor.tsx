@@ -10,7 +10,6 @@ import {
   Hand,
   Keyboard,
   MapPin,
-  Pencil,
   RotateCcw,
 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
@@ -53,7 +52,6 @@ export function ActivityHeading({ form, setForm, editing }: FormProps & { editin
         onClick={() => setOriginal(title)}
       >
         <span className="truncate">{title.trim() || placeholder}</span>
-        <Pencil aria-hidden="true" />
       </Button>
     );
   return (

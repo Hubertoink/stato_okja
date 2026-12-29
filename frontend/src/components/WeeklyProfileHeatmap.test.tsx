@@ -15,6 +15,40 @@ const profile: WeeklyProfile = {
   slots: [slot, { ...slot, startMinute: 630, endMinute: 660, averageOffers: 1.5, averageParticipants: 20.5 }],
 };
 
+describe('weekly profile tooltip', () => {
+  it('dismisses the mobile tooltip on outside taps, page and grid scrolls, and resize', () => {
+    render(<WeeklyProfileHeatmap profile={profile} selectedWeekdays={[]} isMobile />);
+    const cell = screen.getByRole('gridcell', { name: 'Mo 10:00' });
+    const grid = screen.getByRole('grid');
+    for (const dismiss of [
+      () => fireEvent.click(document.body),
+      () => fireEvent.scroll(window),
+      () => fireEvent.scroll(grid),
+      () => fireEvent.resize(window),
+      () => fireEvent.click(cell),
+    ]) {
+      fireEvent.click(cell);
+      expect(screen.getByRole('tooltip')).toHaveTextContent('Mo 10:00');
+      dismiss();
+      expect(screen.queryByRole('tooltip')).not.toBeInTheDocument();
+      expect(cell).not.toHaveAttribute('aria-describedby');
+    }
+  });
+
+  it('supports desktop hover and keyboard dismissal', () => {
+    render(<WeeklyProfileHeatmap profile={profile} selectedWeekdays={[]} isMobile={false} />);
+    const cell = screen.getByRole('gridcell', { name: 'Mo 10:00' });
+    fireEvent.mouseEnter(cell);
+    expect(screen.getByRole('tooltip')).toBeVisible();
+    fireEvent.mouseLeave(cell);
+    expect(screen.queryByRole('tooltip')).not.toBeInTheDocument();
+    fireEvent.focus(cell);
+    expect(screen.getByRole('tooltip')).toBeVisible();
+    fireEvent.keyDown(cell, { key: 'Escape' });
+    expect(screen.queryByRole('tooltip')).not.toBeInTheDocument();
+  });
+});
+
 describe('weekly profile export values', () => {
   it('matches the selected metric and resolution, with zeroes distinct from excluded days', () => {
     const { container } = render(<WeeklyProfileHeatmap profile={profile} selectedWeekdays={[1, 2]} isMobile={false} />);

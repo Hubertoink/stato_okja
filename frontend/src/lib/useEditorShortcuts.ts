@@ -16,6 +16,10 @@ export function useEditorShortcuts({
 
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.defaultPrevented || event.repeat) return;
+      if (event.key !== 'Escape' && event.key.toLowerCase() !== 's') return;
+      // A picker above the editor handles its own Escape and must not save the parent.
+      if (document.querySelector('[role="dialog"] .mobile-editor-picker')) return;
+      if (event.key === 'Escape' && event.target instanceof Element && event.target.closest('[data-inline-title]')) return;
 
       if (
         event.key === 'Escape' &&

@@ -1,7 +1,12 @@
+import { Activity, Boxes, ListChecks, NotebookPen } from 'lucide-react';
+import './mobileEditor.css';
 import type { HTMLAttributes, ReactNode } from 'react';
 import { ModalCloseButton } from './Button';
 
+const editorIcons = { activity: Activity, project: Boxes, survey: ListChecks, logbook: NotebookPen };
+
 export function EditorHeader({
+  mobileEditor,
   actions,
   className = '',
   closeLabel,
@@ -11,6 +16,7 @@ export function EditorHeader({
   title,
   titleId,
 }: {
+  mobileEditor?: keyof typeof editorIcons;
   actions?: ReactNode;
   className?: string;
   closeLabel: string;
@@ -20,8 +26,10 @@ export function EditorHeader({
   title: ReactNode;
   titleId?: string;
 }) {
+  const Icon = mobileEditor && editorIcons[mobileEditor];
   return (
     <header className={`editor-modal-header flex shrink-0 items-center justify-between gap-3 border-b border-[var(--border-subtle)] bg-[var(--surface-elevated)] px-4 py-2 md:px-6 ${className}`}>
+      {Icon && <span className="mobile-editor-icon md:hidden" aria-hidden="true"><Icon size={20} /></span>}
       <h2 id={titleId} className="min-w-0 truncate text-2xl font-bold text-viridian">{title}</h2>
       <div className="flex shrink-0 items-center gap-2">
         {actions}

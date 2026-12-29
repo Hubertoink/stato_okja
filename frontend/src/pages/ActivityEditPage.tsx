@@ -1,3 +1,7 @@
+import { createPortal } from 'react-dom';
+import { useBodyScrollLock } from '@/lib/useBodyScrollLock';
+import { ActivityBasics, ActivityHeading, AttendanceHeading, useAttendanceChange } from './MobileActivityEditor';
+import { useMobileEditor } from '@/components/MobileEditorFields';
 import { VisitorFeatureFields } from '@/components/VisitorFeatureFields';
 import { invalidVisitorCounts } from '@/lib/visitorFeatures';
 import { CategoryChips } from '@/components/CategoryChips';
@@ -54,7 +58,6 @@ import {
   getActivityEditorValidation,
   getActivityFormStateFromActivity,
   getFormAttendance,
-  setActivityCohortCount,
   getActivityFormSnapshot,
   type GenderKey,
   getStaffGroupMembers,
@@ -96,9 +99,11 @@ export default function ActivityEditPage() {
   const { user } = useAuth();
   const [picker, setPicker] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
+  const mobile = useMobileEditor();
   const { isMobile, tapModeEnabled, setTapModePreferred } = useActivityModalCountMode();
   const editorRef = useRef<HTMLDivElement>(null);
-  const handleFieldFocus = useFocusedFieldVisibility(editorRef, Boolean(activity), 'document');
+  useBodyScrollLock(mobile && Boolean(activity));
+  const handleFieldFocus = useFocusedFieldVisibility(editorRef, Boolean(activity), mobile ? 'container' : 'document');
 
   const returnTarget = getActivityEditorReturn(location.state as ActivityEditorNavigationState | null);
   const deletedReturnTarget = getActivityEditorReturn(location.state as ActivityEditorNavigationState | null, true);
@@ -161,6 +166,7 @@ export default function ActivityEditPage() {
   } = activityInlineCreation;
 
   const cohortSums = getFormAttendance(form);
+  const { changeCount, undo } = useAttendanceChange({ form, setForm }, mobile);
   const cohortTotal = cohortSums.total;
   const { countsLocked, mustClearCounts, tooManyCategories } = getActivityEditorValidation(form, categoryMode, selectedProject);
   const isCohortValueChanged = (cohortId: string, gender: GenderKey, value: number) =>
@@ -241,14 +247,30 @@ export default function ActivityEditPage() {
 
   if (!activity) return null;
 
-  return (
-    <div ref={editorRef} onFocusCapture={handleFieldFocus} className="keyboard-aware-page max-w-4xl mx-auto px-3 sm:px-4 md:px-6 py-4">
-      <EditorSurface>
+  const titleField = (
+    <div>
+      <label className="block text-sm font-medium mb-1" htmlFor="activity-title-edit">
+        {t('quickAdd.titleField')}
+      </label>
+      <SingleLineTextField
+        id="activity-title-edit"
+        value={form.title || ''}
+        onValueChange={(title) => setForm({ ...form, title })}
+        className="editor-field w-full border px-3 py-2"
+        placeholder={t('quickAdd.titlePlaceholder')}
+      />
+    </div>
+  );
+
+  const editor = (
+    <div ref={editorRef} onFocusCapture={handleFieldFocus} className={mobile ? 'visual-viewport-fixed z-[60]' : 'keyboard-aware-page max-w-4xl mx-auto px-3 sm:px-4 md:px-6 py-4'}>
+      <EditorSurface data-mobile-editor={mobile ? 'activity' : undefined}>
         <EditorHeader
-          title={t('common:routes.editActivity')}
+          mobileEditor={mobile ? 'activity' : undefined}
+          title={mobile ? <ActivityHeading form={form} setForm={setForm} editing /> : t('common:routes.editActivity')}
           closeLabel={t('common:actions.cancel')}
           onClose={handleClose}
-          actions={
+          actions={!mobile &&
             <ActivityExecutionStatusControl
               value={form.executionStatus}
               date={form.date}
@@ -259,8 +281,17 @@ export default function ActivityEditPage() {
           }
         />
 
-        <div className={contentSpacing}>
-          <div className={`p-4 md:p-6 ${contentSpacing}`}>
+        <div className={mobile ? 'me-body' : contentSpacing}>
+          <div className={mobile ? 'me-scroll' : `p-4 md:p-6 ${contentSpacing}`}>
+            {mobile ? (
+              <ActivityBasics form={form} setForm={setForm} project={selectedProject}
+                timeRange={timeRange} categories={categories} categoryMode={categoryMode} locations={locations}
+                onCreate={canCreateOwnCategories ? openCategoryCreate : undefined}
+                onPick={() => setPicker(true)}
+                dateRef={dateFieldRef} projectRef={projectFieldRef} errors={validationErrors}
+                onDateChange={() => setValidationErrors(errors => ({ ...errors, date: undefined }))}
+              />
+            ) : <>
             <div>
               <div className="mb-1 flex items-center justify-between gap-2">
                 <label className="block text-sm font-medium" htmlFor="activity-date-edit-page">
@@ -311,18 +342,7 @@ export default function ActivityEditPage() {
               </select>
             </div>
 
-            <div>
-              <label className="block text-sm font-medium mb-1" htmlFor="activity-title-edit">
-                {t('quickAdd.titleField')}
-              </label>
-              <SingleLineTextField
-                id="activity-title-edit"
-                value={form.title || ''}
-                onValueChange={(title) => setForm({ ...form, title })}
-                className="editor-field w-full border px-3 py-2"
-                placeholder={t('quickAdd.titlePlaceholder')}
-              />
-            </div>
+            {titleField}
 
             <div>
               <label className="block text-sm font-medium mb-1" htmlFor="activity-project-edit">
@@ -395,12 +415,14 @@ export default function ActivityEditPage() {
               onStartChange={(start) => setForm((current) => ({ ...current, start }))}
               onEndChange={(end) => setForm((current) => ({ ...current, end }))}
             />
+            </>}
 
             {/* Cohorts */}
             <ActivityPlanningNotice status={form.executionStatus} date={form.date} hasCounts={cohortTotal > 0}
                 onClearCounts={() => setForm((current) => ({ ...current, recordedAttendance: undefined, cohortCounts: {}, visitorFeatures: [] }))}
                 onDocument={() => setForm((current) => ({ ...current, executionStatus: 'completed' }))} />
-            <fieldset disabled={countsLocked} className="min-w-0">
+            <fieldset disabled={countsLocked} hidden={mobile && countsLocked && !cohortTotal} className="min-w-0">
+              {mobile ? <AttendanceHeading undo={undo} total={cohortTotal} tap={tapModeEnabled} onChange={setTapModePreferred} /> : (
               <div className="mb-1 flex items-center justify-between gap-3">
                 <label className="block text-sm font-medium">{autoT('ui_4d34ac48c54e')}</label>
                 {isMobile && (
@@ -412,8 +434,8 @@ export default function ActivityEditPage() {
                     className="shrink-0 gap-1 flex-row-reverse"
                   />
                 )}
-              </div>
-              <div className="text-xs text-gray-600 mb-2">
+              </div>)}
+              <div className="text-xs text-gray-600 mb-2 max-md:hidden">
                 {t('quickAdd.currentTotal', {
                   male: cohortSums.m ?? 0,
                   female: cohortSums.w ?? 0,
@@ -426,9 +448,9 @@ export default function ActivityEditPage() {
               {tapModeEnabled && (
                 <div className="mb-2 text-[11px] text-gray-500">{t('quickAdd.tapHelp')}</div>
               )}
-              <div className="space-y-2">
+              <div className={mobile ? 'me-card me-counts' : 'space-y-2'}>
                 <div className="activity-cohort-grid">
-                  <span className="text-xs text-gray-500" />
+                  <span className="text-xs text-gray-500">{mobile && t('common:mobileEditor.age')}</span>
                   <span
                     className="activity-cohort-column-icon"
                     title={t('quickAdd.male')}
@@ -461,8 +483,6 @@ export default function ActivityEditPage() {
                 {(cohorts || []).map((c: Cohort, rowIndex: number) => {
                   const entry = form.cohortCounts?.[c.id] || { m: 0, w: 0, d: 0 };
                   const rowTotal = (entry.m || 0) + (entry.w || 0) + (entry.d || 0);
-                  const updateC = (g: GenderKey, val: number) =>
-                    setForm(current => setActivityCohortCount(current, c.id, g, val));
                   const genders: GenderKey[] = ['m', 'w', 'd'];
                   const handleKeyDown = (
                     e: React.KeyboardEvent<HTMLInputElement>,
@@ -518,7 +538,7 @@ export default function ActivityEditPage() {
                     <div key={c.id} className="activity-cohort-grid">
                       <span className="min-w-0 text-sm text-gray-700 leading-tight">
                         <div className="break-words">{c.name}</div>
-                        {ageLabel && (
+                        {ageLabel && (!mobile || c.name.replace(/[-—]/g, '–').trim() !== ageLabel) && (
                           <div className="text-[11px] text-gray-500 leading-tight">{ageLabel}</div>
                         )}
                       </span>
@@ -528,14 +548,14 @@ export default function ActivityEditPage() {
                           key={g}
                           mode={tapModeEnabled ? 'tap' : 'input'}
                           value={entry[g] || 0}
-                          onChange={(value) => updateC(g, value)}
+                          onChange={(value) => changeCount(c.id, g, value)}
                           onKeyDown={
                             tapModeEnabled ? undefined : (e) => handleKeyDown(e, rowIndex, g)
                           }
                           cohortId={c.id}
                           gender={g}
                           changed={isCohortValueChanged(c.id, g, entry[g] || 0)}
-                          placeholder={g}
+                          placeholder={mobile ? '0' : g}
                           ariaLabel={`${c.name} ${g.toUpperCase()}`}
                         />
                       ))}
@@ -562,6 +582,7 @@ export default function ActivityEditPage() {
               <p className="text-sm text-amber-700">Beim Speichern werden die Besuchermerkmale entfernt.</p>
             )}
 
+            {mobile && <h3 className="me-section">{t('quickAdd.additionalDetails')}</h3>}
             <details className="rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-1)] p-3 md:p-4">
               <summary className="flex cursor-pointer list-none items-center justify-between gap-3 font-medium text-[var(--text-primary)]">
                 <span>{t('quickAdd.assignment')}</span>
@@ -574,7 +595,7 @@ export default function ActivityEditPage() {
               </summary>
               <div className="mt-4 space-y-4">
                 {/* Kategorien */}
-                {selectedProject?.type !== 'open_door' && (
+                {!mobile && selectedProject?.type !== 'open_door' && (
                   <div>
                     <div className="mb-1 flex flex-wrap items-center gap-x-3 gap-y-1">
                       <label className="block text-sm font-medium">{t('filters.categories')}</label>
@@ -777,11 +798,12 @@ export default function ActivityEditPage() {
 
             <details className="rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-1)] p-3 md:p-4">
               <summary className="flex cursor-pointer list-none items-center justify-between gap-3 font-medium text-[var(--text-primary)]">
-                <span>{t('quickAdd.additionalDetails')}</span>
+                <span>{mobile ? t('common:mobileEditor.titleNotes') : t('quickAdd.additionalDetails')}</span>
                 <span className="text-xs font-normal text-[var(--text-secondary)]">
-                  {t('quickAdd.notesSummary')}
+                  {mobile ? form.title : t('quickAdd.notesSummary')}
                 </span>
               </summary>
+            {mobile && titleField}
             <ActivityContributions value={form.contributions || []} onChange={contributions => setForm(current => ({ ...current, contributions }))}
               startTime={form.start} endTime={form.end} durationMinutes={activityFormMinutes(form)} completed={activityStatusForDate(form.executionStatus, form.date) === 'completed'} />
               <div className="mt-4">
@@ -829,7 +851,7 @@ export default function ActivityEditPage() {
       {picker && (
         <ProjectPickerModal
           onPick={(project) => {
-            setForm(form => applyActivityProjectDefaults(form, project, { tags, staff, categoryMode }));
+            setForm(form => applyActivityProjectDefaults(form, project, { tags, staff, categoryMode, previousProject: mobile ? selectedProject : undefined }));
             setValidationErrors((errors) => ({ ...errors, project: undefined }));
             setPicker(false);
           }}
@@ -864,4 +886,5 @@ export default function ActivityEditPage() {
       {discardDialog}
     </div>
   );
+  return mobile ? createPortal(editor, document.body) : editor;
 }

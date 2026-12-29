@@ -1,3 +1,4 @@
+import { applyActivityProjectDefaults } from './activityEditorShared';
 import { activityToday } from '@/lib/activityExecutionStatus';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -388,5 +389,69 @@ it.each(['page', 'calendar'])('requires a correction when attendance drops below
   fireEvent.click(screen.getByRole('button', { name: 'Speichern' }));
   expect(state.mutate.mock.calls[0][0].data).toMatchObject({
     countTotal: 3, visitorFeatures: [{ featureId: 'first', counts: [2] }],
+  });
+});
+
+describe('mobile activity editor', () => {
+  const project: Project = {
+    id: 'project-1', title: 'Sportgruppe', type: 'event', categoryId: 'c1',
+    defaultStartTime: '15:30', defaultEndTime: '17:00',
+  };
+
+  it('updates inherited categories on a project switch and preserves manual overrides', () => {
+    const next = { ...project, id: 'next', categoryId: 'c2' };
+    const defaults = { previousProject: project, categoryMode: 'single' as const };
+    const changeProject = (id: string) =>
+      applyActivityProjectDefaults({ projectId: project.id, categoryIds: [id] }, next, defaults);
+    expect(changeProject('c1').categoryIds).toEqual(['c2']);
+    expect(changeProject('custom').categoryIds).toEqual(['custom']);
+  });
+
+  function showMobileEditor() {
+    state.projects = [project];
+    vi.stubGlobal('innerWidth', 390);
+    try {
+      render(
+        <MemoryRouter initialEntries={['/activities/new?projectId=project-1&date=2026-03-01']}>
+          <ActivityCreatePage />
+        </MemoryRouter>,
+      );
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  }
+
+  it('synchronizes both title fields, cancels inline changes and undoes only attendance', () => {
+    showMobileEditor();
+    fireEvent.click(screen.getByText('Neue Aktivität'));
+    const heading = screen.getByLabelText('Titel bearbeiten');
+    fireEvent.change(heading, { target: { value: 'Ballspiele' } });
+    fireEvent.blur(heading);
+    fireEvent.click(screen.getByText('Titel & Notizen'));
+    const lowerTitle = screen.getByLabelText('Titel');
+    expect(lowerTitle).toHaveValue('Ballspiele');
+    fireEvent.change(screen.getByLabelText('6-9 Jahre W'), { target: { value: '3' } });
+    fireEvent.change(lowerTitle, { target: { value: 'Basketball' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Basketball' }));
+    const revised = screen.getByLabelText('Titel bearbeiten');
+    fireEvent.change(revised, { target: { value: 'Verwerfen' } });
+    fireEvent.keyDown(revised, { key: 'Escape' });
+    fireEvent.click(screen.getByRole('button', { name: 'Rückgängig' }));
+    expect(lowerTitle).toHaveValue('Basketball');
+    expect(screen.getByLabelText('6-9 Jahre W')).toHaveValue(null);
+    fireEvent.click(screen.getByRole('button', { name: 'Speichern' }));
+    expect(state.mutate.mock.calls[0][0]).toMatchObject({ title: 'Basketball', categoryIds: ['c1'] });
+  });
+
+  it.each(['single', 'multiple'])('respects %s category mode when overriding a project default', mode => {
+    state.categoryMode = mode;
+    showMobileEditor();
+    fireEvent.click(screen.getByRole('button', { name: /Kategorie Sport/ }));
+    expect(screen.getByText('Projektvorgabe')).toBeVisible();
+    fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'mus' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Musik' }));
+    if (mode === 'multiple') fireEvent.click(screen.getByRole('button', { name: 'Fertig' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Speichern' }));
+    expect(state.mutate.mock.calls[0][0].categoryIds).toEqual(mode === 'single' ? ['c2'] : ['c1', 'c2']);
   });
 });

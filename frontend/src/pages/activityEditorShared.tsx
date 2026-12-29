@@ -216,9 +216,9 @@ export function createActivityDraft(date: string, projectId?: string): ActivityF
   return { date: date.slice(0, 10), projectId, cohortCounts: {}, executionStatus: activityStatusForDate(undefined, date) };
 }
 
-type ProjectDefaults = { tags?: Tag[]; staff?: StaffMember[]; categoryMode?: ActivityCategoryMode };
+type ProjectDefaults = { previousProject?: Project; tags?: Tag[]; staff?: StaffMember[]; categoryMode?: ActivityCategoryMode };
 
-export function applyActivityProjectDefaults(form: ActivityFormState, project: Project, { tags, staff, categoryMode }: ProjectDefaults): ActivityFormState {
+export function applyActivityProjectDefaults(form: ActivityFormState, project: Project, { previousProject, tags, staff, categoryMode }: ProjectDefaults): ActivityFormState {
   const switched = form.projectId !== project.id;
   const patch: Partial<ActivityFormState> = {};
   if (switched) patch.projectId = project.id;
@@ -234,7 +234,10 @@ export function applyActivityProjectDefaults(form: ActivityFormState, project: P
   if (project.type === 'open_door') {
     if (form.categoryIds?.length) patch.categoryIds = [];
   } else if (categoryMode && (form.categoryIds === undefined || switched)) {
-    patch.categoryIds = mergeActivityCategoryDefaults(form.categoryIds, getProjectCategoryIds(project), categoryMode);
+    // A mobile project switch replaces the old suggestion, never a custom selection.
+    const suggested = getProjectCategoryIds(previousProject)[0];
+    const inherited = switched && suggested && form.categoryIds?.length === 1 && form.categoryIds[0] === suggested;
+    patch.categoryIds = mergeActivityCategoryDefaults(inherited ? [] : form.categoryIds, getProjectCategoryIds(project), categoryMode);
   }
   return Object.keys(patch).length ? { ...form, ...patch } : form;
 }

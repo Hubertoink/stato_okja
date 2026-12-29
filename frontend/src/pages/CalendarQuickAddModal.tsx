@@ -1,3 +1,5 @@
+import { ActivityBasics, ActivityHeading, AttendanceHeading, useAttendanceChange } from './MobileActivityEditor';
+import { useMobileEditor } from '@/components/MobileEditorFields';
 import { VisitorFeatureFields } from '@/components/VisitorFeatureFields';
 import { invalidVisitorCounts } from '@/lib/visitorFeatures';
 import { CategoryChips } from '@/components/CategoryChips';
@@ -68,14 +70,13 @@ import {
   getActivityFormStateFromActivity,
   getActivityFormSnapshot,
   getFormAttendance,
-  setActivityCohortCount,
   type GenderKey,
   getStaffGroupMembers,
   getWeekdayLabel,
 } from './activityEditorShared';
 import { autoT } from '@/i18n/auto';
 import { Button } from '@/components/ui/Button';
-import { EditorActions } from '@/components/ui/EditorFrame';
+import { EditorActions, EditorHeader } from '@/components/ui/EditorFrame';
 import ActivityTitleField from '@/components/ActivityTitleField';
 import { useUnsavedChangesGuard } from '@/lib/useUnsavedChangesGuard';
 import { useModalHistory } from '@/components/Modal';
@@ -126,6 +127,7 @@ export default function ActivityQuickAdd({
   const [errorOpen, setErrorOpen] = useState<string | null>(null);
   const { showToast } = useToast();
   const { user } = useAuth();
+  const mobile = useMobileEditor();
   const { isMobile, tapModeEnabled, setTapModePreferred } = useActivityModalCountMode();
   const [form, setForm] = useState<ActivityFormState>(() => {
     if (activity) {
@@ -159,6 +161,7 @@ export default function ActivityQuickAdd({
   );
   const selectedDateWeekday = useMemo(() => getWeekdayLabel(form.date, true), [form.date]);
   const cohortSums = getFormAttendance(form);
+  const { changeCount, undo } = useAttendanceChange({ form, setForm }, mobile);
   const cohortTotal = cohortSums.total;
   const { countsLocked, mustClearCounts, tooManyCategories } = getActivityEditorValidation(form, categoryMode, selectedProject);
   const isCohortValueChanged = (cohortId: string, gender: GenderKey, value: number) =>
@@ -348,6 +351,21 @@ export default function ActivityQuickAdd({
         : handleSave,
   });
 
+  const titleField = (
+    <div>
+      <label className="block text-sm font-medium mb-1" htmlFor="activity-title">
+        {t('quickAdd.titleField')}
+      </label>
+      <ActivityTitleField
+        id="activity-title"
+        value={form.title || ''}
+        onValueChange={(title) => setForm({ ...form, title })}
+        className="editor-field w-full border px-3 py-2"
+        placeholder={t('quickAdd.titlePlaceholder')}
+      />
+    </div>
+  );
+
   const content = (
     <div
       className="visual-viewport-fixed z-[60] bg-black/30 flex items-end md:items-center justify-center p-0 md:p-6 modal-overlay"
@@ -357,6 +375,7 @@ export default function ActivityQuickAdd({
       }}
     >
       <div
+        data-mobile-editor={mobile ? 'activity' : undefined}
         ref={panelRef}
         role="dialog"
         aria-modal="true"
@@ -366,7 +385,11 @@ export default function ActivityQuickAdd({
         onFocusCapture={handlePanelFocus}
         className={`modal-panel-roomy modal-editor-surface bg-white w-full md:max-w-3xl lg:max-w-5xl rounded-t-2xl md:rounded-2xl px-3 sm:px-4 md:px-6 bottom-sheet-animate flex flex-col ${keyboardOpen ? 'overflow-y-auto' : 'overflow-hidden'}`}
       >
-        <div className="editor-modal-header shrink-0 -mx-3 sm:-mx-4 md:-mx-6 flex items-start justify-between gap-3 border-b border-[var(--border-subtle)] px-3 pb-3 pt-4 sm:px-4 md:pt-6">
+        {mobile ? (
+          <EditorHeader mobileEditor="activity" titleId="activity-editor-title"
+            title={<ActivityHeading form={form} setForm={setForm} editing={Boolean(activity)} />}
+            onClose={dismiss} closeLabel={t('quickAdd.close')} />
+        ) : (<div className="editor-modal-header shrink-0 -mx-3 sm:-mx-4 md:-mx-6 flex items-start justify-between gap-3 border-b border-[var(--border-subtle)] px-3 pb-3 pt-4 sm:px-4 md:pt-6">
           <h2 id="activity-editor-title" className="text-2xl font-bold text-viridian">
             {t('quickAdd.title', {
               date: formatDate(form.date || dateISO, { dateStyle: 'short' }),
@@ -385,17 +408,24 @@ export default function ActivityQuickAdd({
               aria-label={t('quickAdd.close')}
             />
           </div>
-        </div>
+        </div>)}
         <div
           className={
-            keyboardOpen
+            mobile ? 'me-scroll' : keyboardOpen
               ? 'flex-none overflow-visible pb-4 pt-3 md:pb-6 md:pt-4'
               : 'activity-editor-scroll min-h-0 flex-1 overflow-y-auto pb-4 pt-3 md:pb-6 md:pt-4'
           }
         >
           <div className="space-y-3 lg:grid lg:grid-cols-2 lg:gap-6 lg:space-y-0 lg:items-start">
             <div className="space-y-3">
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            {mobile ? (
+              <ActivityBasics form={form} setForm={setForm} project={selectedProject}
+                timeRange={timeRange} categories={categories} categoryMode={categoryMode} locations={locations}
+                onCreate={canCreateOwnCategories ? openCategoryCreate : undefined}
+                onPick={() => setPicker(true)}
+              />
+            ) : <>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <div className="mb-1 flex flex-wrap items-baseline gap-2">
                     <label className="block text-sm font-medium" htmlFor="activity-date">
@@ -438,18 +468,7 @@ export default function ActivityQuickAdd({
                   </select>
                 </div>
               </div>
-              <div>
-                <label className="block text-sm font-medium mb-1" htmlFor="activity-title">
-                  {t('quickAdd.titleField')}
-                </label>
-                <ActivityTitleField
-                  id="activity-title"
-                  value={form.title || ''}
-                  onValueChange={(title) => setForm({ ...form, title })}
-                  className="editor-field w-full border px-3 py-2"
-                  placeholder={t('quickAdd.titlePlaceholder')}
-                />
-              </div>
+              {titleField}
               <div>
                 <label className="block text-sm font-medium mb-1">{t('quickAdd.project')}</label>
                 {selectedProject ? (
@@ -501,11 +520,14 @@ export default function ActivityQuickAdd({
                 onStartChange={(start) => setForm((current) => ({ ...current, start }))}
                 onEndChange={(end) => setForm((current) => ({ ...current, end }))}
               />
-              <ActivityPlanningNotice status={form.executionStatus} date={form.date} hasCounts={cohortTotal > 0}
+            </>}
+
+            <ActivityPlanningNotice status={form.executionStatus} date={form.date} hasCounts={cohortTotal > 0}
                 onClearCounts={() => setForm((current) => ({ ...current, recordedAttendance: undefined, cohortCounts: {}, visitorFeatures: [] }))}
                 onDocument={() => setForm((current) => ({ ...current, executionStatus: 'completed' }))} />
-            <fieldset disabled={countsLocked} className="min-w-0">
-                <div className="mb-1 flex items-center justify-between gap-3">
+            <fieldset disabled={countsLocked} hidden={mobile && countsLocked && !cohortTotal} className="min-w-0">
+                {mobile ? <AttendanceHeading undo={undo} total={cohortTotal} tap={tapModeEnabled} onChange={setTapModePreferred} /> : (
+              <div className="mb-1 flex items-center justify-between gap-3">
                   <label className="block text-sm font-medium">{t('quickAdd.ageCohorts')}</label>
                   {isMobile && (
                     <Toggle
@@ -516,16 +538,16 @@ export default function ActivityQuickAdd({
                       className="shrink-0 gap-1 flex-row-reverse"
                     />
                   )}
-                </div>
+                </div>)}
                 {form.recordedAttendance && cohortTotal > 0 && !Object.keys(form.cohortCounts || {}).length && (
                   <p className="mb-2 text-sm text-gray-600">{t('quickAdd.aggregateAttendanceHint')}</p>
                 )}
                 {tapModeEnabled && (
                   <div className="mb-2 text-[11px] text-gray-500">{t('quickAdd.tapHelp')}</div>
                 )}
-                <div className="space-y-2">
+                <div className={mobile ? 'me-card me-counts' : 'space-y-2'}>
                   <div className="activity-cohort-grid">
-                    <span className="text-xs text-gray-500" />
+                    <span className="text-xs text-gray-500">{mobile && t('common:mobileEditor.age')}</span>
                     <span
                       className="activity-cohort-column-icon"
                       title={t('quickAdd.male')}
@@ -558,9 +580,6 @@ export default function ActivityQuickAdd({
                   {(cohorts || []).map((c, rowIndex: number) => {
                     const entry = form.cohortCounts?.[c.id] || { m: 0, w: 0, d: 0 };
                     const rowTotal = (entry.m || 0) + (entry.w || 0) + (entry.d || 0);
-                    const update = (g: GenderKey, val: number) => {
-                      setForm(current => setActivityCohortCount(current, c.id, g, val));
-                    };
                     const genders: GenderKey[] = ['m', 'w', 'd'];
                     const handleKeyDown = (
                       e: KeyboardEvent<HTMLInputElement>,
@@ -647,14 +666,14 @@ export default function ActivityQuickAdd({
                             key={g}
                             mode={tapModeEnabled ? 'tap' : 'input'}
                             value={entry[g] || 0}
-                            onChange={(value) => update(g, value)}
+                            onChange={(value) => changeCount(c.id, g, value)}
                             onKeyDown={
                               tapModeEnabled ? undefined : (e) => handleKeyDown(e, rowIndex, g)
                             }
                             cohortId={c.id}
                             gender={g}
                             changed={isCohortValueChanged(c.id, g, entry[g] || 0)}
-                            placeholder={g}
+                            placeholder={mobile ? '0' : g}
                             ariaLabel={`${c.name} ${g.toUpperCase()}`}
                           />
                         ))}
@@ -684,7 +703,7 @@ export default function ActivityQuickAdd({
 
             <details open={!isMobile} className="space-y-3">
               <summary className="cursor-pointer font-medium md:hidden">{t('common:workflow.extraDetails')}</summary>
-              {(!selectedProject || selectedProject.type !== 'open_door') && (
+              {!mobile && (!selectedProject || selectedProject.type !== 'open_door') && (
                 <div>
                   <div className="mb-1 flex flex-wrap items-center gap-x-3 gap-y-1">
                     <label className="block text-sm font-medium">{t('filters.categories')}</label>
@@ -879,6 +898,7 @@ export default function ActivityQuickAdd({
                   </div>
                 </div>
               )}
+            {mobile && titleField}
             <ActivityContributions value={form.contributions || []}
               onChange={contributions => setForm(current => ({ ...current, contributions }))}
               startTime={form.start} endTime={form.end} durationMinutes={activityFormMinutes(form)} completed={activityStatusForDate(form.executionStatus, form.date) === 'completed'} />
@@ -934,7 +954,7 @@ export default function ActivityQuickAdd({
         {picker && (
           <ProjectPickerModal
             onPick={(project) => {
-              setForm(form => applyActivityProjectDefaults(form, project, { tags, staff, categoryMode }));
+              setForm(form => applyActivityProjectDefaults(form, project, { tags, staff, categoryMode, previousProject: mobile ? selectedProject : undefined }));
               setPicker(false);
             }}
             onClose={() => setPicker(false)}

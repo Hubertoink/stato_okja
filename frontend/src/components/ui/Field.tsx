@@ -1,3 +1,4 @@
+import { forwardRef } from 'react';
 import type {
   InputHTMLAttributes,
   LabelHTMLAttributes,
@@ -37,9 +38,9 @@ export function FieldLabel({ children, className = '', ...props }: LabelHTMLAttr
   );
 }
 
-export function Input({ className = '', invalid = false, size, ...props }: InputHTMLAttributes<HTMLInputElement> & FieldControlProps) {
-  return <input aria-invalid={invalid || props['aria-invalid']} className={fieldControlClassName({ className, invalid, size })} {...props} />;
-}
+export const Input = forwardRef(function Input({ className = '', invalid = false, size, ...props }: InputHTMLAttributes<HTMLInputElement> & FieldControlProps, ref: React.ForwardedRef<HTMLInputElement>) {
+  return <input ref={ref} aria-invalid={invalid || props['aria-invalid']} className={fieldControlClassName({ className, invalid, size })} {...props} />;
+});
 
 export function Select({ children, className = '', invalid = false, size, ...props }: SelectHTMLAttributes<HTMLSelectElement> & FieldControlProps) {
   return <select aria-invalid={invalid || props['aria-invalid']} className={fieldControlClassName({ className, invalid, size })} {...props}>{children}</select>;

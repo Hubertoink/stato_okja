@@ -48,7 +48,8 @@ describe('tenant scope at session bootstrap', () => {
     render(<QueryClientProvider client={new QueryClient()}><AuthProvider><OrgScopeProvider>
       <ScopedChild record={record} />
     </OrgScopeProvider></AuthProvider></QueryClientProvider>);
-    fireEvent.click(await screen.findByRole('button'));
+    await waitFor(() => expect(record).toHaveBeenNthCalledWith(1, 'null', 'superadmin'));
+    fireEvent.click(screen.getByRole('button'));
     expect(record).toHaveBeenLastCalledWith('null', 'superadmin');
     expect(localStorage.getItem('x_org_scope:account')).toBe('null');
   });

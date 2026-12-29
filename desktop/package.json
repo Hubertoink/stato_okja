@@ -1,6 +1,6 @@
 {
   "name": "stato-desktop",
-  "version": "1.27.9",
+  "version": "1.27.10",
   "description": "StatO Desktop – lokal installierter Client für bestehende StatO-Server",
   "author": "OKJA Team",
   "license": "MIT",
@@ -19,7 +19,7 @@
     "electron": "45.8.2",
     "electron-builder": "26.18.0",
     "eslint": "10.17.0",
-    "globals": "17.15.0",
+    "globals": "17.15.1",
     "playwright-core": "1.66.1"
   },
   "build": {

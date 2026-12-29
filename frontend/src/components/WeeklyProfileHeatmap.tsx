@@ -1,4 +1,4 @@
-import { useMemo, useState, type FocusEvent, type MouseEvent, type ReactNode } from 'react';
+import { useEffect, useMemo, useState, type FocusEvent, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { CalendarDays, ChevronLeft, ChevronRight } from 'lucide-react';
 import type { WeeklyProfile, WeeklyProfileSlot } from '@/lib/weeklyProfile';
@@ -31,7 +31,9 @@ type Props = {
   exportActions?: ReactNode;
 };
 
-type TooltipPosition = {
+type SlotTooltip = {
+  key: string;
+  target: HTMLElement;
   left: number;
   top: number;
   placement: 'above' | 'below';
@@ -55,8 +57,7 @@ export default function WeeklyProfileHeatmap({
   const { t } = useTranslation();
   const [mode, setMode] = useState<'offers' | 'participants'>('offers');
   const [fineGrained, setFineGrained] = useState(false);
-  const [activeKey, setActiveKey] = useState<string | null>(null);
-  const [tooltipPosition, setTooltipPosition] = useState<TooltipPosition | null>(null);
+  const [tooltip, setTooltip] = useState<SlotTooltip | null>(null);
   const [mobileDayStart, setMobileDayStart] = useState(0);
   const days = profile?.days || [];
   const visibleDays = useMemo(
@@ -154,12 +155,30 @@ export default function WeeklyProfileHeatmap({
       )[0],
     [displaySlots],
   );
-  const activeSlot = activeKey ? slotsByKey.get(activeKey) : undefined;
+  const activeSlot = tooltip ? slotsByKey.get(tooltip.key) : undefined;
 
-  const clearTooltip = () => {
-    setActiveKey(null);
-    setTooltipPosition(null);
-  };
+  const clearTooltip = () => setTooltip(null);
+
+  useEffect(() => {
+    if (!tooltip) return;
+    const dismissOutside = (event: MouseEvent) => {
+      if (event.target instanceof Node && !tooltip.target.contains(event.target)) clearTooltip();
+    };
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') clearTooltip();
+    };
+    document.addEventListener('click', dismissOutside, true);
+    document.addEventListener('keydown', onKeyDown);
+    // The portal is fixed to the viewport, including when a nested grid scrolls.
+    window.addEventListener('scroll', clearTooltip, true);
+    window.addEventListener('resize', clearTooltip);
+    return () => {
+      document.removeEventListener('click', dismissOutside, true);
+      document.removeEventListener('keydown', onKeyDown);
+      window.removeEventListener('scroll', clearTooltip, true);
+      window.removeEventListener('resize', clearTooltip);
+    };
+  }, [tooltip]);
 
   const showTooltip = (key: string, target: HTMLElement) => {
     const rect = target.getBoundingClientRect();
@@ -167,11 +186,12 @@ export default function WeeklyProfileHeatmap({
     const viewportHeight = window.innerHeight;
     const availableAbove = rect.top - TOOLTIP_GUTTER;
     const availableBelow = viewportHeight - rect.bottom - TOOLTIP_GUTTER;
-    const placement: TooltipPosition['placement'] =
+    const placement: SlotTooltip['placement'] =
       availableBelow >= TOOLTIP_HEIGHT || availableBelow >= availableAbove ? 'below' : 'above';
     const halfWidth = Math.min(TOOLTIP_WIDTH, viewportWidth - TOOLTIP_GUTTER * 2) / 2;
-    setActiveKey(key);
-    setTooltipPosition({
+    setTooltip({
+      key,
+      target,
       left: Math.min(
         viewportWidth - TOOLTIP_GUTTER - halfWidth,
         Math.max(TOOLTIP_GUTTER + halfWidth, rect.left + rect.width / 2),
@@ -206,17 +226,11 @@ export default function WeeklyProfileHeatmap({
     );
   }
 
-  const onCardClick = (event: MouseEvent<HTMLDivElement>) => {
-    const target = event.target as HTMLElement;
-    if (!target.closest('[data-weekly-profile-slot]')) clearTooltip();
-  };
-
   return (
     <div
       ref={chartRef}
       className="statistics-chart-card statistics-weekly-profile group/chart-card rounded-lg p-3 md:p-6"
       data-pdf-section
-      onClick={onCardClick}
     >
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
         <div>
@@ -348,7 +362,7 @@ export default function WeeklyProfileHeatmap({
                   slot && selected
                     ? `${Math.round((0.1 + Math.min(0.78, (value / maxValue) * 0.78)) * 100)}%`
                     : '0%';
-                const isActive = activeKey === key;
+                const isActive = tooltip?.key === key;
                 return (
                   <Button
                     key={key}
@@ -356,7 +370,6 @@ export default function WeeklyProfileHeatmap({
                     variant="ghost"
                     type="button"
                     role="gridcell"
-                    data-weekly-profile-slot="true"
                     data-export-preserve-background="true"
                     data-export-value={selected ? value.toLocaleString(getCurrentIntlLocale(), { maximumFractionDigits: 1 }) : '\u2014'}
                     aria-label={`${DAY_LABELS[weekday]} ${formatWeeklyProfileTime(minute)}`}
@@ -368,7 +381,7 @@ export default function WeeklyProfileHeatmap({
                     onFocus={(event: FocusEvent<HTMLButtonElement>) => {
                       if (slot && !isMobile) showTooltip(key, event.currentTarget);
                     }}
-                    onBlur={() => !isMobile && clearTooltip()}
+                    onBlur={clearTooltip}
                     onClick={(event) => {
                       if (!slot) return;
                       if (isActive) clearTooltip();
@@ -386,7 +399,7 @@ export default function WeeklyProfileHeatmap({
         </div>
       </div>
       {activeSlot &&
-        tooltipPosition &&
+        tooltip &&
         typeof document !== 'undefined' &&
         createPortal(
           <div
@@ -394,10 +407,10 @@ export default function WeeklyProfileHeatmap({
             role="tooltip"
             className="statistics-chart-tooltip fixed z-[80] w-[min(15rem,calc(100vw-1.5rem))] px-3 py-2 text-left text-sm leading-5"
             style={{
-              left: tooltipPosition.left,
-              top: tooltipPosition.top,
+              left: tooltip.left,
+              top: tooltip.top,
               transform:
-                tooltipPosition.placement === 'above'
+                tooltip.placement === 'above'
                   ? 'translate(-50%, -100%)'
                   : 'translate(-50%, 0)',
             }}

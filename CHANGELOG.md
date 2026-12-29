@@ -9,6 +9,23 @@ und dieses Projekt hält sich an [Semantic Versioning](https://semver.org/lang/d
 
 ## [Unreleased]
 
+## [1.27.10] - 2026-12-29
+
+### Statistik
+
+- Auf dem Smartphone schließt sich der Hinweis im Wochenprofil beim Scrollen oder beim Tippen außerhalb des gewählten Zeitfensters. Mit der Tastatur lässt er sich über die Escape-Taste schließen.
+- Die Hinweise in den vier kleinen Verlaufsdiagrammen für Aktivitäten, Teilnahmen, Teilnahmen pro Stunde und Gesamtstunden übernehmen die Farben der übrigen Diagramme im hellen und dunklen Design.
+- Die unten angedockte Filterleiste bleibt vor den Diagrammen sichtbar und bedienbar.
+
+### Wartung und Sicherheit
+
+- Die Updates für `postcss-selector-parser` und `parse5` schließen zwei Sicherheitslücken in den Build- und Testwerkzeugen. Außerdem wurden Abhängigkeiten von Backend, Frontend und Desktop aktualisiert.
+
+### Hinweise zum Update
+
+- Sichern Sie vor dem Update die Datenbank und die Uploads. Der Wechsel von 1.27.9 auf 1.27.10 erfordert keine neue Datenbankmigration.
+- Die Windows-App zeigt die Änderungen an der Statistik nach dem Update des verbundenen StatO-Servers an.
+
 ## [1.27.9] - 2026-12-24
 
 ### Anmeldung

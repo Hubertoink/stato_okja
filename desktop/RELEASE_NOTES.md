@@ -2,8 +2,8 @@ StatO Desktop für Windows verbindet sich mit einer bestehenden StatO-Installati
 
 ### Version __VERSION__
 
-- Mit StatO-Server 1.27.9 benötigt die Animation auf der Anmeldeseite weniger Rechenleistung. Der Farbverlauf reagiert weiterhin auf Mausbewegungen.
-- Wenn Sie reduzierte Bewegung aktiviert haben, bleibt der Hintergrund ruhig. Die Änderung wird mit dem Server-Update wirksam.
+- Mit StatO-Server __VERSION__ bleibt die angedockte Filterleiste in der Statistik vor den Diagrammen sichtbar und bedienbar.
+- Die Hinweise in den vier Verlaufsdiagrammen passen sich dem hellen und dunklen Design an. Im Wochenprofil schließen Sie den Hinweis durch Scrollen, einen Klick außerhalb des Zeitfensters oder die Escape-Taste.
 
 ### Installation und einmaliger Umstieg
 
